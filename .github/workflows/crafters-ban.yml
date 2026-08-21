@@ -25,14 +25,21 @@ jobs:
         cache: 'maven' # Almacena las dependencias de Spigot/Paper para que compile más rápido la próxima vez
 
     # 3. Entra a la carpeta específica y compila el archivo .jar
-    - name: Compilar Plugin
+    - name: Compilar Plugin con Maven
       run: |
         cd CraftersBan
         mvn clean package
 
-    # 4. Guarda el archivo .jar listo para que lo descargues desde GitHub
+    - name: Buscar y renombrar el archivo JAR con su versión
+      id: find_jar
+      run: |
+        cd CraftersBan/target
+        JAR_FILE=$(ls *.jar | grep -v '^original-' | head -n 1)
+        echo "Encontrado: $JAR_FILE"
+        echo "jar_name=$JAR_FILE" >> $GITHUB_OUTPUT
+
     - name: Guardar archivo compilado
       uses: actions/upload-artifact@v4
       with:
-        name: CraftersBan-Compilado
-        path: CraftersBan/target/*.jar
+        name: ${{ steps.find_jar.outputs.jar_name }}
+        path: CraftersBan/target/${{ steps.find_jar.outputs.jar_name }}
