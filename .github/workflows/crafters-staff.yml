@@ -5,6 +5,7 @@ on:
     branches: [ "main" ]
     paths:
       - 'CraftersStaff/**' # Reemplaza por el nombre de tu carpeta
+  workflow_dispatch:
 
 jobs:
   build:
