@@ -1,0 +1,25 @@
+# CraftersAds Messages Configuration
+
+prefix: "<gradient:#00c6ff:#0072ff>CraftersAds</gradient> <dark_gray>»</dark_gray> "
+
+errors:
+  no-permission: "<red>You don't have permission to do this."
+  invalid-tier: "<red>You do not have permission for that duration. Available: <yellow>%available%</yellow>."
+  missing-message: "<red>You must write the advertisement message at the end of the command."
+  invalid-flag: "<red>Unknown flag: <yellow>%flag%</yellow>. Valid flags: -color, -title, -discord"
+  message-too-long: "<red>Your message is too long (max %max% characters)."
+  message-banned-words: "<red>Your message contains banned words."
+  insufficient-funds: "<red>You need <green>%price%</green> to publish this ad."
+  cooldown-active: "<red>You must wait <yellow>%time%</yellow> before posting another ad."
+  input-timeout: "<red>Input session timed out."
+  ad-not-found: "<red>Ad not found."
+  cannot-cancel: "<red>You cannot cancel this ad."
+
+input:
+  prompt: "<white>Type the value for <yellow>%field%</yellow> in chat.\n<gray>Type <red>cancel</red> to go back without changes. You have 60 seconds."
+  cancelled: "<yellow>Input cancelled."
+  success: "<green>Successfully set <yellow>%field%</yellow> to <white>%value%</white>."
+
+success:
+  published: "<green>Your ad has been published for <yellow>%price%</yellow>!"
+  cancelled: "<yellow>Your ad has been cancelled."

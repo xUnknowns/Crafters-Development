@@ -1,0 +1,397 @@
+package dev.xunknown.craftersban.config;
+
+import dev.xunknown.craftersban.CraftersBan;
+import org.bukkit.configuration.file.FileConfiguration;
+import org.bukkit.configuration.file.YamlConfiguration;
+
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.List;
+import java.util.logging.Level;
+
+/**
+ * CraftersBan — ConfigManager (v2.0)
+ *
+ * <p>Centralizes loading, versioning, migration, and typed access for all
+ * plugin configuration files. Each file carries a {@code config-version} key.
+ * When a file is found to be older than the current version the manager will:
+ * <ol>
+ *   <li>Create a timestamped backup of the old file.</li>
+ *   <li>Add any missing keys from the bundled resource defaults.</li>
+ *   <li>Update {@code config-version} and save the file.</li>
+ * </ol>
+ *
+ * <p><strong>File ownership:</strong>
+ * <ul>
+ *   <li>{@code config.yml}              — Server identity (v2)</li>
+ *   <li>{@code settings/database.yml}  — Database &amp; HikariCP pool (v1)</li>
+ *   <li>{@code settings/punishments.yml} — Punishment rules, tracks, quick-reasons (v1)</li>
+ *   <li>{@code settings/modules.yml}   — Feature toggles (v1)</li>
+ * </ul>
+ */
+public final class ConfigManager {
+
+    // ── Config-version constants ──────────────────────────────────────────────
+    private static final int VERSION_MAIN          = 2;
+    private static final int VERSION_DATABASE      = 1;
+    private static final int VERSION_PUNISHMENTS   = 1;
+    private static final int VERSION_MODULES       = 1;
+
+    private static final DateTimeFormatter BACKUP_TIMESTAMP =
+        DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss");
+
+    // ── Resource paths (relative inside the plugin data folder) ──────────────
+    private static final String PATH_MAIN          = "config.yml";
+    private static final String PATH_DATABASE      = "settings/database.yml";
+    private static final String PATH_PUNISHMENTS   = "settings/punishments.yml";
+    private static final String PATH_MODULES       = "settings/modules.yml";
+    private static final String PATH_LOGS_MENU     = "menus/logs.yml";
+
+    // ── State ─────────────────────────────────────────────────────────────────
+    private final CraftersBan plugin;
+
+    private FileConfiguration mainConfig;
+    private FileConfiguration databaseConfig;
+    private FileConfiguration punishmentsConfig;
+    private FileConfiguration modulesConfig;
+    private FileConfiguration logsMenuConfig;
+
+    // ─────────────────────────────────────────────────────────────────────────
+    //  Construction & lifecycle
+    // ─────────────────────────────────────────────────────────────────────────
+
+    public ConfigManager(CraftersBan plugin) {
+        this.plugin = plugin;
+    }
+
+    /**
+     * Loads (or creates) all configuration files. Safe to call on reload.
+     */
+    public void loadAll() {
+        ensureSettingsDirectory();
+
+        mainConfig        = load(PATH_MAIN,        VERSION_MAIN);
+        databaseConfig    = load(PATH_DATABASE,    VERSION_DATABASE);
+        punishmentsConfig = load(PATH_PUNISHMENTS, VERSION_PUNISHMENTS);
+        modulesConfig     = load(PATH_MODULES,     VERSION_MODULES);
+        logsMenuConfig    = loadMenu(PATH_LOGS_MENU);
+
+        dev.xunknown.craftersban.utils.TimeFormatter.setFormats(
+            getDateFormat(),
+            getTimeFormat()
+        );
+
+        plugin.getLogger().info("[ConfigManager] All configuration files loaded successfully.");
+    }
+
+    /** Convenience alias for reloading. */
+    public void reload() {
+        loadAll();
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    //  Menu loading logic (no versioning needed for GUI config files)
+    // ─────────────────────────────────────────────────────────────────────────
+
+    /**
+     * Loads a menu configuration file. If it doesn't exist on disk it is
+     * extracted from the JAR. No version migration is applied — menu files
+     * are purely cosmetic and safe to overwrite.
+     */
+    private FileConfiguration loadMenu(String resourcePath) {
+        File file = new File(plugin.getDataFolder(), resourcePath);
+
+        // Ensure parent directories exist (e.g. plugins/CraftersBan/menus/)
+        if (!file.getParentFile().exists()) {
+            file.getParentFile().mkdirs();
+        }
+
+        if (!file.exists()) {
+            try {
+                plugin.saveResource(resourcePath, false);
+                plugin.getLogger().info("[ConfigManager] Created default menu: " + resourcePath);
+            } catch (IllegalArgumentException e) {
+                plugin.getLogger().warning("[ConfigManager] Menu resource not found in JAR: " + resourcePath);
+                // Fall back to reading directly from the JAR stream
+                InputStream in = plugin.getResource(resourcePath);
+                if (in != null) {
+                    return YamlConfiguration.loadConfiguration(
+                        new InputStreamReader(in, StandardCharsets.UTF_8));
+                }
+                return new YamlConfiguration();
+            }
+        }
+
+        FileConfiguration config = YamlConfiguration.loadConfiguration(file);
+        // Inject JAR defaults so newly added keys are always available
+        InputStream defaultStream = plugin.getResource(resourcePath);
+        if (defaultStream != null) {
+            YamlConfiguration defaults = YamlConfiguration.loadConfiguration(
+                new InputStreamReader(defaultStream, StandardCharsets.UTF_8));
+            config.setDefaults(defaults);
+        }
+        return config;
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    //  Core loading logic
+    // ─────────────────────────────────────────────────────────────────────────
+
+    private FileConfiguration load(String resourcePath, int expectedVersion) {
+        File file = new File(plugin.getDataFolder(), resourcePath);
+
+        // Extract the default from the jar if the file does not exist yet.
+        if (!file.exists()) {
+            try {
+                plugin.saveResource(resourcePath, false);
+                plugin.getLogger().info("[ConfigManager] Created default: " + resourcePath);
+            } catch (IllegalArgumentException e) {
+                plugin.getLogger().warning("[ConfigManager] Resource not found in JAR: " + resourcePath);
+                return new YamlConfiguration(); // Empty config — won't crash the plugin
+            }
+        }
+
+        FileConfiguration config = YamlConfiguration.loadConfiguration(file);
+        injectDefaults(config, resourcePath);
+
+        int fileVersion = config.getInt("config-version", 0);
+
+        if (fileVersion < expectedVersion) {
+            plugin.getLogger().warning(
+                "[ConfigManager] '" + resourcePath + "' is outdated (v" + fileVersion
+                + " → v" + expectedVersion + "). Backing up and migrating…"
+            );
+            backupFile(file, fileVersion);
+            config = migrate(file, config, resourcePath, expectedVersion);
+
+        } else if (fileVersion > expectedVersion) {
+            plugin.getLogger().warning(
+                "[ConfigManager] '" + resourcePath + "' version (v" + fileVersion
+                + ") is NEWER than expected (v" + expectedVersion
+                + "). Plugin may behave unexpectedly."
+            );
+        }
+
+        return config;
+    }
+
+    /**
+     * Sets default values from the bundled JAR resource so that
+     * {@code config.get("missing.key")} still returns a sensible value.
+     */
+    private void injectDefaults(FileConfiguration config, String resourcePath) {
+        InputStream defaultStream = plugin.getResource(resourcePath);
+        if (defaultStream == null) {
+            return;
+        }
+        YamlConfiguration defaults = YamlConfiguration.loadConfiguration(
+            new InputStreamReader(defaultStream, StandardCharsets.UTF_8)
+        );
+        config.setDefaults(defaults);
+    }
+
+    /**
+     * Adds every key that exists in the bundled default but is absent from the
+     * user's file, then bumps {@code config-version} and saves.
+     */
+    private FileConfiguration migrate(File file, FileConfiguration current, String resourcePath, int targetVersion) {
+        InputStream defaultStream = plugin.getResource(resourcePath);
+        if (defaultStream == null) {
+            return current;
+        }
+
+        YamlConfiguration defaults = YamlConfiguration.loadConfiguration(
+            new InputStreamReader(defaultStream, StandardCharsets.UTF_8)
+        );
+
+        boolean changed = false;
+        for (String key : defaults.getKeys(true)) {
+            if (!current.contains(key)) {
+                current.set(key, defaults.get(key));
+                plugin.getLogger().info("[ConfigManager] Migration — added key: '" + key + "' to " + resourcePath);
+                changed = true;
+            }
+        }
+
+        // Always write the new version number.
+        current.set("config-version", targetVersion);
+
+        if (changed || current.getInt("config-version", 0) != targetVersion) {
+            try {
+                current.save(file);
+                plugin.getLogger().info("[ConfigManager] Migration complete for: " + resourcePath);
+            } catch (IOException e) {
+                plugin.getLogger().log(Level.WARNING,
+                    "[ConfigManager] Could not save migrated config: " + resourcePath, e
+                );
+            }
+        }
+
+        return current;
+    }
+
+    /**
+     * Copies the original file to a backup named
+     * {@code filename.bak.v<version>_<timestamp>} in the same directory.
+     */
+    private void backupFile(File original, int version) {
+        if (!original.exists()) {
+            return;
+        }
+        String stamp = LocalDateTime.now().format(BACKUP_TIMESTAMP);
+        File backup = new File(
+            original.getParentFile(),
+            original.getName() + ".bak.v" + version + "_" + stamp
+        );
+        try {
+            Files.copy(original.toPath(), backup.toPath(), StandardCopyOption.REPLACE_EXISTING);
+            plugin.getLogger().info("[ConfigManager] Backup created: " + backup.getName());
+        } catch (IOException e) {
+            plugin.getLogger().log(Level.WARNING,
+                "[ConfigManager] Could not create backup for: " + original.getName(), e
+            );
+        }
+    }
+
+    private void ensureSettingsDirectory() {
+        File settingsDir = new File(plugin.getDataFolder(), "settings");
+        if (!settingsDir.exists() && !settingsDir.mkdirs()) {
+            plugin.getLogger().warning("[ConfigManager] Could not create settings/ directory.");
+        }
+    }
+
+    // =========================================================================
+    //  TYPED ACCESSORS — settings/database.yml
+    // =========================================================================
+
+    /** Returns the configured DB type in lowercase, e.g. {@code "h2"} or {@code "mysql"}. */
+    public String getDatabaseType() {
+        return databaseConfig.getString("type", "h2").toLowerCase().trim();
+    }
+
+    /**
+     * Returns {@code true} when the database type is H2 (local).
+     * Used by {@code BackendNetworkBridge} to conditionally activate
+     * the Plugin Messaging Channel synchronization layer.
+     */
+    public boolean isLocalDatabase() {
+        return "h2".equals(getDatabaseType());
+    }
+
+    public String getDatabaseHost()     { return databaseConfig.getString("host", "localhost"); }
+    public int    getDatabasePort()     { return databaseConfig.getInt("port", 3306); }
+    public String getDatabaseName()     { return databaseConfig.getString("name", "craftersban"); }
+    public String getDatabaseUsername() { return databaseConfig.getString("username", "sa"); }
+    public String getDatabasePassword() { return databaseConfig.getString("password", ""); }
+
+    public int  getPoolMaxSize()           { return databaseConfig.getInt("pool.maximum-pool-size", 10); }
+    public int  getPoolMinIdle()           { return databaseConfig.getInt("pool.minimum-idle", 2); }
+    public long getPoolConnectionTimeout() { return databaseConfig.getLong("pool.connection-timeout", 30_000L); }
+    public long getPoolIdleTimeout()       { return databaseConfig.getLong("pool.idle-timeout", 600_000L); }
+    public long getPoolMaxLifetime()       { return databaseConfig.getLong("pool.max-lifetime", 1_800_000L); }
+
+    // =========================================================================
+    //  TYPED ACCESSORS — config.yml (server identity)
+    // =========================================================================
+
+    public String getServerName()  { return mainConfig.getString("server-name", "Server"); }
+    public String getNetworkName() { return mainConfig.getString("network-name", "Network"); }
+    public String getAppealUrl()   { return mainConfig.getString("appeal-url", "appeal.yourserver.com"); }
+    public String getLanguage()    { return mainConfig.getString("language", "en"); }
+    public String getDateFormat()  { return mainConfig.getString("date-format", "dd/MM/yyyy"); }
+    public String getTimeFormat()  { return mainConfig.getString("time-format", "HH:mm:ss"); }
+
+    // =========================================================================
+    //  TYPED ACCESSORS — settings/punishments.yml
+    // =========================================================================
+
+    public String  getDefaultReason()       { return punishmentsConfig.getString("default-reason", "Inappropriate conduct"); }
+    public long    getExpiryCheckInterval() { return punishmentsConfig.getLong("expiry-check-interval", 60L); }
+    public boolean isBroadcastPublic()      { return punishmentsConfig.getBoolean("broadcast-public", true); }
+    public boolean isAllowStacking()        { return punishmentsConfig.getBoolean("allow-stacking", false); }
+    public boolean isNotifyOnExpiry()       { return punishmentsConfig.getBoolean("notify-on-expiry", true); }
+    public boolean isKickOnAllServers()     { return punishmentsConfig.getBoolean("kick-on-all-servers", true); }
+
+    // Protected players
+    public boolean      isProtectedPlayersEnabled()          { return punishmentsConfig.getBoolean("protected-players.enabled", true); }
+    public String       getProtectedPlayersBypassPermission() { return punishmentsConfig.getString("protected-players.bypass-permission", "craftersban.bypass.protection"); }
+    public String       getProtectedPlayersMessage()          { return punishmentsConfig.getString("protected-players.message", "&cYou cannot punish that player, they are protected."); }
+    public List<String> getProtectedPlayersList()             { return punishmentsConfig.getStringList("protected-players.players"); }
+
+    // Quick reasons
+    public String getQuickReason(int id) {
+        return punishmentsConfig.getString("quick-reasons." + id, null);
+    }
+
+    public List<String> getPunishDurations() {
+        return punishmentsConfig.getStringList("punish-durations");
+    }
+
+    // Tracks
+    public boolean isTracksEnabled() { return punishmentsConfig.getBoolean("tracks.enabled", false); }
+
+    // =========================================================================
+    //  TYPED ACCESSORS — settings/modules.yml
+    // =========================================================================
+
+    // GeoIP
+    public boolean      isGeoIpEnabled()                { return modulesConfig.getBoolean("geoip.enabled", false); }
+    public String       getGeoIpDatabasePath()          { return modulesConfig.getString("geoip.database-path", "plugins/CraftersBan/geoip/GeoLite2-City.mmdb"); }
+    public boolean      isGeoIpCountryBlacklistEnabled() { return modulesConfig.getBoolean("geoip.country-blacklist.enabled", false); }
+    public List<String> getGeoIpBlacklistedCountries()  { return modulesConfig.getStringList("geoip.country-blacklist.countries"); }
+
+    // Feature toggles
+    public boolean isDiscordEnabled()        { return modulesConfig.getBoolean("discord.enabled", true); }
+    public boolean isUpdateCheckerEnabled()  { return modulesConfig.getBoolean("update-checker.enabled", true); }
+    public boolean isUpdateCheckerNotifyOnJoin() { return modulesConfig.getBoolean("update-checker.notify-on-join", true); }
+    public boolean isShadowBanEnabled()      { return modulesConfig.getBoolean("shadow-ban.enabled", true); }
+
+    // Logging
+    public boolean isLoggingEnabled()    { return modulesConfig.getBoolean("logging.enabled", true); }
+    public String  getLogFile()          { return modulesConfig.getString("logging.file", "plugins/CraftersBan/logs/punishments.log"); }
+    public String  getLogFormat()        { return modulesConfig.getString("logging.format", "[{date} {time}] [{type}] {staff} -> {player} | Reason: {reason} | Duration: {duration} | ID: #{id}"); }
+    public int     getLogMaxFileSizeMb() { return modulesConfig.getInt("logging.max-file-size", 10); }
+
+    // Notifications
+    public boolean isNotifyStaffOnJoin()     { return modulesConfig.getBoolean("notifications.notify-staff-on-join", true); }
+    public String  getNotifyStaffPermission() { return modulesConfig.getString("notifications.notify-staff-on-join-permission", "craftersban.notify"); }
+    public boolean isShowPunishmentCount()   { return modulesConfig.getBoolean("notifications.show-punishment-count", true); }
+
+    // Lockdown
+    public boolean isLockdownPersistAcrossRestarts() { return modulesConfig.getBoolean("lockdown.persist-across-restarts", false); }
+    public String  getLockdownBypassPermission()      { return modulesConfig.getString("lockdown.bypass-permission", "craftersban.lockdown.bypass"); }
+
+    // Chat control
+    public boolean      isChatCommandBlockingEnabled() { return modulesConfig.getBoolean("chat.block-commands-when-muted.enabled", true); }
+    public List<String> getMutedBlockedCommands()      { return modulesConfig.getStringList("chat.block-commands-when-muted.commands"); }
+    public List<String> getChatFilterBlockedWords()    { return modulesConfig.getStringList("chat-filter.blocked-words"); }
+
+    // Performance
+    public int  getCacheSize()           { return modulesConfig.getInt("performance.cache-size", 1000); }
+    public boolean isAsyncUuidLookup()   { return modulesConfig.getBoolean("performance.async-uuid-lookup", true); }
+    public long getMojangApiTimeout()    { return modulesConfig.getLong("performance.mojang-api-timeout", 5_000L); }
+
+    // Import
+    public int     getImportBatchSize()    { return modulesConfig.getInt("import.batch-size", 100); }
+    public boolean isImportSkipDuplicates() { return modulesConfig.getBoolean("import.skip-duplicates", true); }
+
+    // =========================================================================
+    //  RAW CONFIG ACCESS (for components not yet migrated)
+    // =========================================================================
+
+    /** Raw main {@code config.yml} — kept for backward-compat with legacy code paths. */
+    public FileConfiguration getMainConfig()        { return mainConfig; }
+    public FileConfiguration getDatabaseConfig()    { return databaseConfig; }
+    public FileConfiguration getPunishmentsConfig() { return punishmentsConfig; }
+    public FileConfiguration getModulesConfig()     { return modulesConfig; }
+
+    /** Returns the loaded {@code menus/logs.yml} configuration. */
+    public FileConfiguration getLogsMenuConfig()    { return logsMenuConfig; }
+}

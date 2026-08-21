@@ -1,0 +1,8 @@
+name: CraftersFastAuth
+version: 1.0
+api-version: 1.13
+main: dev.xunknown.craftersfastauth.CraftersFastAuth
+author: xUnknown
+description: Standalone premium authentication for CraftersLogin servers. Intercepts login packets to auto-authenticate premium players.
+depend: [ProtocolLib]
+softdepend: [CraftersLogin]

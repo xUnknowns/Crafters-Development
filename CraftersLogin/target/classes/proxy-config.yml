@@ -1,0 +1,69 @@
+# =============================================================================
+# CRAFTERS LOGIN — Proxy Configuration (v3.0)
+# Install this plugin on: Velocity / BungeeCord / Waterfall
+# =============================================================================
+
+config-version: 1
+
+# General proxy settings
+proxy:
+  # Identifier for this network (shown in logs and messages)
+  network-name: "Crafters Network"
+
+  # Auth servers: players must pass through these before reaching any other server
+  # CraftersLogin will intercept joins here and validate credentials
+  auth-servers:
+    - "auth"
+    - "login"
+
+  # Lobby servers: players are sent here after successful authentication
+  lobby-servers:
+    - "lobby1"
+    - "lobby2"
+
+  # Enable modern namespaced channels (Velocity 3.x+, Paper 1.19+)
+  enable-modern-channels: true   # crafterslogin:auth_state, crafterslogin:main
+
+  # Enable legacy BungeeCord channels (backwards compatibility)
+  enable-legacy-channels: true   # BungeeCord, bungeecord:main
+
+# =============================================================================
+# NETWORK SESSION MANAGER
+# =============================================================================
+network-session-manager:
+  # Master switch for network-wide session tracking
+  enable-global-sessions: true
+
+  # Remember authentication across sub-server changes while connected to the network
+  persist-session-across-subservers: true
+
+  # Destroy the session immediately upon network disconnect (recommended: true)
+  invalidate-on-network-disconnect: true
+
+  # Safety fallback: session expires after this many minutes even without an explicit disconnect
+  # (handles crashes, timeouts, etc.)
+  fallback-timeout-minutes: 60
+
+  # Storage backend for session state
+  # Options: MEMORY (single proxy), REDIS (multi-proxy / HA setup)
+  storage: "MEMORY"
+
+  redis:
+    host: "127.0.0.1"
+    port: 6379
+    password: ""
+    database: 0
+
+# =============================================================================
+# SECURITY
+# =============================================================================
+security:
+  # Block direct backend connections (players must go through the proxy)
+  prevent-direct-connect: true
+
+  # Shared secret between proxy and backend plugins for packet authentication
+  # Must match security.synergy.secret-key in the backend config.yml
+  secret-key: "CY-a8F9q2L7xK4mP1wV9zN3bT6vY0cS5dH8jR2eM4kQ7uX1pG9zA3cC5vB8nM2kW7e"
+
+  # Block players who are already connected from connecting again with the same account
+  prevent-duplicate-login: true

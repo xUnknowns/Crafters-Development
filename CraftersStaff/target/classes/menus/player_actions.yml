@@ -1,0 +1,66 @@
+# ========================================
+# 🚀 CraftersStaff - Player Actions Menu
+# ========================================
+# This menu appears when a staff member clicks on a player
+# in the Player List menu (/stafflist -> Online Players tab).
+#
+# Variables available:
+#   %player_name% - The target player's name
+# ========================================
+
+menu-title: "<#f5b841><b>Actions:</b> <white>%player_name%</white>"
+size: 27
+
+# Decorative filler items (cannot be taken)
+decoration:
+  material: "BLACK_STAINED_GLASS_PANE"
+  name: " "
+  slots: [0, 1, 2, 3, 5, 6, 7, 8, 9, 17, 18, 19, 20, 21, 23, 24, 25, 26]
+
+# Action items — both left and right click trigger the action
+items:
+  freeze:
+    material: "ICE"
+    name: "<#55ffff><b>❄ Freeze / Unfreeze</b>"
+    lore:
+      - "<gray>Click to toggle freeze on this player.</gray>"
+      - ""
+      - "<#f5b841><b>Left/Right Click</b> <gray>»</gray> <white>Toggle Freeze</white>"
+    slot: 10
+
+  teleport:
+    material: "ENDER_PEARL"
+    name: "<#d555ff><b>✦ Teleport</b>"
+    lore:
+      - "<gray>Teleport to this player's location.</gray>"
+      - ""
+      - "<#f5b841><b>Left/Right Click</b> <gray>»</gray> <white>Teleport</white>"
+    slot: 12
+
+  inventory:
+    material: "CHEST"
+    name: "<#f5b841><b>📦 View Inventory</b>"
+    lore:
+      - "<gray>Open this player's inventory.</gray>"
+      - ""
+      - "<#f5b841><b>Left/Right Click</b> <gray>»</gray> <white>Open Inventory</white>"
+    slot: 14
+
+  kill:
+    material: "STONE_SWORD"
+    name: "<#ff5555><b>⚔ Kill Player</b>"
+    lore:
+      - "<gray>Instantly kill this player.</gray>"
+      - ""
+      - "<#f5b841><b>Left/Right Click</b> <gray>»</gray> <white>Kill</white>"
+    slot: 16
+
+  ban:
+    material: "BARRIER"
+    name: "<#ff0000><b>🚫 Ban Player</b>"
+    lore:
+      - "<#ff5555>⚠ WARNING: This ban is PERMANENT"
+      - "<#ff5555>and cannot be undone."
+      - ""
+      - "<#f5b841><b>Left/Right Click</b> <gray>»</gray> <white>Ban</white>"
+    slot: 22

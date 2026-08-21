@@ -1,0 +1,37 @@
+# CraftersStaff Proxy Configuration
+# This file is generated when running in proxy mode (BungeeCord/Velocity)
+
+# Storage configuration
+storage:
+  # Type: LOCAL or MYSQL
+  type: LOCAL
+
+  # MySQL configuration (only used if type is MYSQL)
+  mysql:
+    host: localhost
+    port: 3306
+    database: craftersstaff
+    username: root
+    password: ""
+    use-ssl: false
+
+# Synchronization settings
+sync:
+  # Enable state synchronization across servers
+  enabled: true
+  # Sync staff mode state
+  staff-mode: true
+  # Sync vanish state
+  vanish: true
+  # Sync freeze state
+  freeze: true
+
+# Web interface settings
+web:
+  # Enable web console integration
+  enabled: true
+  # API endpoint for web panel
+  api-url: "https://crafters-api.ripdeath56.workers.dev"
+
+# Debug mode
+debug: false

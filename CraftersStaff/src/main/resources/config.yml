@@ -1,0 +1,196 @@
+# ========================================
+# 🚀 CraftersStaff v2.7 - Main Configuration
+# Premium Staff Management System
+# ========================================
+
+settings:
+  prefix: '&8[&6CraftersStaff&8]'
+  debug: false
+  console-clear-delay: 0
+  startup-branding:
+    enabled: true
+  server-name: Survival-1
+
+internal:
+  last-version: 2.7
+
+# ========================================
+# 💾 Database Configuration
+# ========================================
+database:
+  type: SQLITE
+  mysql:
+    host: localhost
+    port: 3306
+    database: craftersstaff
+    username: root
+    password: ''
+    use-ssl: false
+
+# ========================================
+# 🌐 Network / Proxy Configuration
+# ========================================
+network:
+  force-standalone: false
+  proxy-mode: false
+
+# ========================================
+# 🛠️ Features Configuration
+# ========================================
+features:
+  staff-chat:
+    log-to-console: true
+
+  command-whitelist:
+    enabled: true
+    allowed-commands:
+    - /staff
+    - /craftersstaff
+    - /mod
+    - /login
+    - /register
+
+  staff-mode:
+    change-to-creative: true
+    restore-on-rejoin: true
+    auto-nightvision: true
+    auto-spectator: false
+
+  vanish:
+    hide-from-tab: true
+    persist-on-staff-disable: true
+    auto-enable-on-staff-disable: false
+    effects:
+      invisibility:
+        enabled: true
+        amplifier: 0
+
+  freeze:
+    effects:
+      slowness:
+        enabled: true
+        amplifier: 10
+      blindness:
+        enabled: false
+        amplifier: 0
+    allow-bypass: true
+    bypass-permission: craftersstaff.freeze.bypass
+    freeze-time: 0
+    staff-notifications:
+      enabled: true
+      alert-staff: true
+    ban-on-quit:
+      enabled: true
+      command: ban %player% 10d Avoiding Sanction
+    repetitive-alerts:
+      enabled: true
+      interval: 10 # Seconds between alerts
+      max-count: 0 # 0 = infinite
+
+  reports:
+    categories:
+    - Hacks
+    - Scammer
+    - Griefing
+    - Insults
+    - Spam
+    - Other
+
+  discord-webhook:
+    url: none
+    events:
+      freeze: true
+      unfreeze: true
+      clearchat: true
+      mining: true
+      tps: true
+      report: true
+    use-embed: true
+    embed-color: 16711680 # Red
+    urls:
+      freeze: ''
+      unfreeze: ''
+      clearchat: ''
+      mining: ''
+      tps: ''
+      report: ''
+    messages:
+      report:
+        title: New Report
+        description: |-
+          **Reporter:** %craftersstaff_reporter%
+          **Reported:** %craftersstaff_reported%
+          **Category:** %craftersstaff_category%
+          **Reason:** %craftersstaff_reason%
+        content: 🚩 **Report** | New report from **%craftersstaff_reporter%** against **%craftersstaff_reported%** for **%craftersstaff_category%**.
+      freeze:
+        title: Player Frozen
+        description: '**%craftersstaff_target%** has been frozen by **%craftersstaff_staff%**.'
+        content: ❄️ **Freeze** | **%craftersstaff_target%** has been frozen by **%craftersstaff_staff%**.
+      unfreeze:
+        title: Player Unfrozen
+        description: '**%craftersstaff_target%** has been unfrozen by **%craftersstaff_staff%**.'
+        content: ❄️ **Unfreeze** | **%craftersstaff_target%** has been unfrozen by **%craftersstaff_staff%**.
+      clearchat:
+        title: Chat Cleared
+        description: '**%craftersstaff_staff%** has cleared the chat.'
+        content: 🧹 **ClearChat** | Chat has been cleared by **%craftersstaff_staff%**.
+      mining:
+        title: Mining Alert
+        description: '**%player_name%** is mining **%craftersstaff_ore%** excessively. Amount: **%craftersstaff_amount%**'
+        content: '⛏️ **Mining** | **%player_name%** is mining **%craftersstaff_ore%** excessively. Amount: **%craftersstaff_amount%**'
+      tps:
+        title: Low TPS Alert
+        description: Server TPS has dropped to **%craftersstaff_tps%**.
+        content: ⚠️ **TPS** | Server TPS has dropped to **%craftersstaff_tps%**.
+
+  mining-alerts:
+    enabled: true
+    alert-staff: true
+    check-interval: 60
+    threshold: 15
+    watched-blocks:
+    - DIAMOND_ORE
+    - DEEPSLATE_DIAMOND_ORE
+    - ANCIENT_DEBRIS
+    - EMERALD_ORE
+    - DEEPSLATE_EMERALD_ORE
+
+  tps-alerts:
+    enabled: true
+    alert-staff: true
+    check-interval: 60
+    threshold: 18.0
+
+  random-teleport:
+    cooldown: 5
+    min-distance: 10
+    max-distance: 100
+
+  noclip:
+    enabled: true
+    cooldown: 3
+
+  update-checker:
+    enabled: true
+    notify-admins: true
+
+  nightvision:
+    enabled: true
+
+  staff-inspect:
+    quick-actions: []
+
+# =========================================================
+# 🔗 CRAFTERS SYNERGY — Inter-Plugin API Security
+# =========================================================
+# Allows trusted Crafters Development plugins (e.g. CraftersLogin)
+# to control Staff Mode and Vanish programmatically.
+#
+# The 'secret-key' MUST be identical in the configuration of every
+# plugin that participates in the Synergy API.
+# Change this value before going live — the default key is BLOCKED.
+# =========================================================
+synergy:
+  enabled: true
+  secret-key: "CY-a8F9q2L7xK4mP1wV9zN3bT6vY0cS5dH8jR2eM4kQ7uX1pG9zA3cC5vB8nM2kW7e"

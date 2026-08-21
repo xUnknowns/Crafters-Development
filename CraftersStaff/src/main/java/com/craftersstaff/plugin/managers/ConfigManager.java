@@ -1,0 +1,247 @@
+package com.craftersstaff.plugin.managers;
+
+import com.craftersstaff.plugin.CraftersStaffPlugin;
+import org.bukkit.configuration.file.FileConfiguration;
+import org.bukkit.configuration.file.YamlConfiguration;
+
+import java.io.File;
+import java.io.FileWriter;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
+import java.util.Map;
+
+import com.google.inject.Inject;
+import com.google.inject.Singleton;
+
+@Singleton
+public class ConfigManager {
+
+    private final CraftersStaffPlugin plugin;
+    private final Map<String, FileConfiguration> configs;
+    private boolean configsUpdated;
+
+    @Inject
+    public ConfigManager(CraftersStaffPlugin plugin) {
+        this.plugin = plugin;
+        this.configs = new HashMap<>();
+        loadConfigs();
+        updateConfigs();
+    }
+
+    public void loadConfigs() {
+        // Charger config.yml
+        plugin.saveDefaultConfig();
+        configs.put("config", plugin.getConfig());
+
+        loadLanguage();
+        loadItems();
+        
+        // Load menus
+        loadMenus();
+        loadCommandsConfig();
+    }
+
+    private void loadMenus() {
+        File menuFolder = new File(plugin.getDataFolder(), "menus");
+        if (!menuFolder.exists()) {
+            menuFolder.mkdirs();
+        }
+        
+        saveResourceIfNotExists("menus/staff_list.yml");
+        saveResourceIfNotExists("menus/player_list.yml");
+        saveResourceIfNotExists("menus/notes.yml");
+        saveResourceIfNotExists("menus/staff_detail.yml");
+        saveResourceIfNotExists("menus/reports.yml");
+        saveResourceIfNotExists("menus/player_actions.yml");
+        
+        configs.put("menus/staff_list", YamlConfiguration.loadConfiguration(new File(plugin.getDataFolder(), "menus/staff_list.yml")));
+        configs.put("menus/player_list", YamlConfiguration.loadConfiguration(new File(plugin.getDataFolder(), "menus/player_list.yml")));
+        configs.put("menus/notes", YamlConfiguration.loadConfiguration(new File(plugin.getDataFolder(), "menus/notes.yml")));
+        configs.put("menus/staff_detail", YamlConfiguration.loadConfiguration(new File(plugin.getDataFolder(), "menus/staff_detail.yml")));
+        configs.put("menus/reports", YamlConfiguration.loadConfiguration(new File(plugin.getDataFolder(), "menus/reports.yml")));
+        configs.put("menus/player_actions", YamlConfiguration.loadConfiguration(new File(plugin.getDataFolder(), "menus/player_actions.yml")));
+    }
+
+    private void loadCommandsConfig() {
+        File commandsFile = new File(plugin.getDataFolder(), "commands.yml");
+        if (!commandsFile.exists()) {
+            saveResourceIfNotExists("commands.yml");
+        }
+        configs.put("commands", YamlConfiguration.loadConfiguration(commandsFile));
+    }
+
+    private void loadLanguage() {
+        saveResourceIfNotExists("messages.yml");
+
+        File langFile = new File(plugin.getDataFolder(), "messages.yml");
+        configs.put("messages", YamlConfiguration.loadConfiguration(langFile));
+    }
+
+    private void loadItems() {
+        saveResourceIfNotExists("items.yml");
+        File itemsFile = new File(plugin.getDataFolder(), "items.yml");
+        configs.put("items", YamlConfiguration.loadConfiguration(itemsFile));
+    }
+
+    private void saveResourceIfNotExists(String resourcePath) {
+        File file = new File(plugin.getDataFolder(), resourcePath);
+        if (!file.exists()) {
+            plugin.saveResource(resourcePath, false);
+        }
+    }
+    
+    public void updateConfigs() {
+        configsUpdated = false;
+        updateFileWithMerge("config.yml");
+        updateFileWithMerge("messages.yml");
+        updateFileWithMerge("items.yml");
+        updateFileWithMerge("menus/staff_list.yml");
+        updateFileWithMerge("menus/player_list.yml");
+        updateFileWithMerge("menus/notes.yml");
+        updateFileWithMerge("menus/staff_detail.yml");
+        updateFileWithMerge("menus/reports.yml");
+        updateFileWithMerge("menus/player_actions.yml");
+        updateFileWithMerge("commands.yml");
+        if (configsUpdated) {
+            com.craftersstaff.plugin.utils.ConsoleUtil.info(plugin, "Configuration files were updated to include new options without losing your changes.");
+        }
+    }
+    
+    private void updateFileWithMerge(String fileName) {
+        File file = new File(plugin.getDataFolder(), fileName);
+        if (!file.exists()) return;
+        
+        FileConfiguration fileConfig = YamlConfiguration.loadConfiguration(file);
+        
+        InputStream defConfigStream = plugin.getResource(fileName);
+        if (defConfigStream == null) return;
+        
+        FileConfiguration defConfig = YamlConfiguration.loadConfiguration(
+                new InputStreamReader(defConfigStream, StandardCharsets.UTF_8));
+        
+        StringBuilder appended = new StringBuilder();
+        boolean changed = false;
+        
+        for (String key : defConfig.getKeys(true)) {
+            if (fileConfig.contains(key)) {
+                continue;
+            }
+            
+            Object defValue = defConfig.get(key);
+            if (defValue == null) {
+                continue;
+            }
+            
+            fileConfig.set(key, defValue);
+            
+            YamlConfiguration single = new YamlConfiguration();
+            single.set(key, defValue);
+            String yaml = single.saveToString();
+            
+            if (appended.length() > 0 && !yaml.startsWith("\n")) {
+                appended.append("\n");
+            }
+            appended.append(yaml.trim()).append("\n");
+            changed = true;
+        }
+        
+        if (changed && appended.length() > 0) {
+            try (FileWriter writer = new FileWriter(file, true)) {
+                writer.write("\n");
+                writer.write("# --- CraftersStaff: new options were added automatically ---\n");
+                writer.write(appended.toString());
+            } catch (IOException e) {
+                com.craftersstaff.plugin.utils.ConsoleUtil.error(plugin, "Error merging/updating " + fileName + ": " + e.getMessage());
+            }
+            
+            if (fileName.equals("config.yml")) {
+                configs.put("config", fileConfig);
+            } else if (fileName.equals("messages.yml")) {
+                configs.put("messages", fileConfig);
+            } else if (fileName.equals("items.yml")) {
+                configs.put("items", fileConfig);
+            } else {
+                configs.put(fileName.replace(".yml", ""), fileConfig);
+            }
+            configsUpdated = true;
+        }
+    }
+
+    public FileConfiguration getConfig(String name) {
+        return configs.getOrDefault(name, plugin.getConfig());
+    }
+
+    public String getMessage(String path, String def) {
+        FileConfiguration messages = configs.get("messages");
+        if (messages != null && messages.contains(path)) {
+            return getMessage(path);
+        }
+        return def.replace("&", "§");
+    }
+
+    public String getMessage(String path) {
+        FileConfiguration messages = configs.get("messages");
+        if (messages != null && messages.contains(path)) {
+            String message = messages.getString(path);
+            
+            // Don't add prefix for items, formats, titles, menus, freeze or alert messages
+            boolean noPrefix = path.startsWith("items.") || path.startsWith("menus.") 
+                || path.startsWith("help.") || path.startsWith("freeze.")
+                || path.startsWith("alerts.") || path.startsWith("network.")
+                || path.startsWith("staff-chat.") || path.startsWith("reports.")
+                || path.endsWith(".format") || path.endsWith(".name") || path.endsWith(".lore");
+            
+            // Replace built-in plugin placeholders
+            message = message.replace("%craftersstaff_version%", plugin.getDescription().getVersion());
+            
+            // Format message first (MiniMessage tags), then prepend already-formatted prefix
+            String formattedMessage = com.craftersstaff.utils.MessageUtils.formatColors(message);
+            if (noPrefix) {
+                return formattedMessage;
+            }
+
+            FileConfiguration configFile = configs.getOrDefault("config", plugin.getConfig());
+            String rawPrefix = configFile.getString("settings.prefix", "&8[&6CraftersStaff&8]");
+            String prefix = rawPrefix.isEmpty() ? "" : com.craftersstaff.utils.MessageUtils.formatColors(rawPrefix);
+            return prefix.isEmpty() ? formattedMessage : prefix + " " + formattedMessage;
+        }
+        return "§cMessage not found: " + path;
+    }
+
+    /**
+     * Get a message with player-specific placeholders replaced natively.
+     * Replaces %player_name% with the player's name, and calls PlaceholderAPI if available.
+     */
+    public String getMessage(String path, org.bukkit.entity.Player player) {
+        String message = getMessage(path);
+        if (player != null) {
+            message = message.replace("%player_name%", player.getName());
+            if (org.bukkit.Bukkit.getPluginManager().getPlugin("PlaceholderAPI") != null) {
+                message = me.clip.placeholderapi.PlaceholderAPI.setPlaceholders(player, message);
+            }
+        }
+        return message;
+    }
+
+    public java.util.List<String> getMessageList(String path) {
+        FileConfiguration messages = configs.get("messages");
+        if (messages != null && messages.contains(path)) {
+            java.util.List<String> list = messages.getStringList(path);
+            java.util.List<String> coloredList = new java.util.ArrayList<>();
+            for (String line : list) {
+                coloredList.add(com.craftersstaff.utils.MessageUtils.formatColors(line));
+            }
+            return coloredList;
+        }
+        return new java.util.ArrayList<>();
+    }
+
+    public void reload() {
+        plugin.reloadConfig();
+        loadConfigs();
+        updateConfigs();
+    }
+}

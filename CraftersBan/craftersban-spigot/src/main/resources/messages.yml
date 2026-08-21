@@ -1,0 +1,457 @@
+# =====================================================
+#   CraftersBan - Messages Configuration
+#   Version: 2.9 (Premium Edition)
+#   
+#   Formatting System: MiniMessage (Modern)
+#   Tags available: <gradient:#hex1:#hex2>, <color:#hex>, <bold>, <italic>, <hover:show_text:"...">, <click:open_url:"...">
+#   Legacy color codes (&a, &c, etc.) are still supported but MiniMessage is highly recommended for a premium look.
+#
+#   Placeholders available: 
+#   %craftersban_player% %craftersban_staff% %craftersban_reason% %craftersban_duration%
+#   %craftersban_expires% %craftersban_date% %craftersban_time% %craftersban_id% %craftersban_server%
+#   %craftersban_network% %craftersban_ip% %craftersban_uuid% %craftersban_type%
+# =====================================================
+
+config-version: 2
+prefix: "<dark_gray>[<gradient:#ff4b4b:#aa0000><bold>CraftersBan</bold></gradient><dark_gray>]</dark_gray> "
+
+# ###################################################
+#                  HELP MESSAGES
+# ###################################################
+help:
+  header: "<dark_gray><strikethrough>          </strikethrough></dark_gray> <gradient:#55ffff:#00aaaa><bold>CraftersBan v2.9</bold></gradient> <dark_gray><strikethrough>          </strikethrough></dark_gray>"
+  description: "<gray>Advanced and elegant punishment system.</gray>\n"
+  sections:
+    punishment: "\n<color:#ffaa00><bold>»</bold></color> <yellow>Punishment Commands:</yellow>"
+    unpunishment: "\n<color:#55ff55><bold>»</bold></color> <green>Unpunishment Commands:</green>"
+    info: "\n<color:#55ffff><bold>»</bold></color> <aqua>Info Commands:</aqua>"
+    list: "\n<color:#ff55ff><bold>»</bold></color> <light_purple>List Commands:</light_purple>"
+    admin: "\n<color:#ff5555><bold>»</bold></color> <red>Admin Commands:</red>"
+    time: "\n<color:#ffff55><bold>»</bold></color> <yellow>Time Formats:</yellow>"
+    permissions: "\n<color:#aaaaaa><bold>»</bold></color> <gray>Permissions:</gray>"
+
+  commands:
+    ban: "  <gray>•</gray> <color:#ff5555>/ban</color> <dark_gray><player> [time] [reason]</dark_gray> <gray>—</gray> <white>Ban a player</white>"
+    ipban: "  <gray>•</gray> <color:#ff5555>/ipban</color> <dark_gray><ip> [time] [reason]</dark_gray> <gray>—</gray> <white>Ban an IP address</white>"
+    mute: "  <gray>•</gray> <color:#ffaa00>/mute</color> <dark_gray><player> [time] [reason]</dark_gray> <gray>—</gray> <white>Mute a player</white>"
+    ipmute: "  <gray>•</gray> <color:#ffaa00>/ipmute</color> <dark_gray><ip> [time] [reason]</dark_gray> <gray>—</gray> <white>Mute an IP address</white>"
+    kick: "  <gray>•</gray> <color:#ffff55>/kick</color> <dark_gray><player> [reason]</dark_gray> <gray>—</gray> <white>Kick a player</white>"
+    warn: "  <gray>•</gray> <color:#ffff55>/warn</color> <dark_gray><player> [time] [reason]</dark_gray> <gray>—</gray> <white>Warn a player</white>"
+    unban: "  <gray>•</gray> <color:#55ff55>/unban</color> <dark_gray><player|ip></dark_gray> <gray>—</gray> <white>Pardon a player or IP</white>"
+    unmute: "  <gray>•</gray> <color:#55ff55>/unmute</color> <dark_gray><player|ip></dark_gray> <gray>—</gray> <white>Unmute a player or IP</white>"
+    unwarn: "  <gray>•</gray> <color:#55ff55>/unwarn</color> <dark_gray><player> [id]</dark_gray> <gray>—</gray> <white>Remove a warning</white>"
+    checkban: "  <gray>•</gray> <color:#55ffff>/checkban</color> <dark_gray><player|ip></dark_gray> <gray>—</gray> <white>View ban status</white>"
+    checkmute: "  <gray>•</gray> <color:#55ffff>/checkmute</color> <dark_gray><player|ip></dark_gray> <gray>—</gray> <white>View mute status</white>"
+    checkwarn: "  <gray>•</gray> <color:#55ffff>/checkwarn</color> <dark_gray><player></dark_gray> <gray>—</gray> <white>View warnings</white>"
+    history: "  <gray>•</gray> <color:#55ffff>/history</color> <dark_gray><player></dark_gray> <gray>—</gray> <white>View punishment history</white>"
+    alts: "  <gray>•</gray> <color:#55ffff>/alts</color> <dark_gray><player|ip></dark_gray> <gray>—</gray> <white>Find alternative accounts</white>"
+    geoip: "  <gray>•</gray> <color:#55ffff>/geoip</color> <dark_gray><player|ip></dark_gray> <gray>—</gray> <white>IP geolocation info</white>"
+    banlist: "  <gray>•</gray> <color:#ff55ff>/banlist</color> <gray>—</gray> <white>View active bans</white>"
+    mutelist: "  <gray>•</gray> <color:#ff55ff>/mutelist</color> <gray>—</gray> <white>View active mutes</white>"
+    warnlist: "  <gray>•</gray> <color:#ff55ff>/warnlist</color> <gray>—</gray> <white>View active warnings</white>"
+    craftersban-help: "  <gray>•</gray> <color:#aaaaaa>/craftersban help</color> <gray>—</gray> <white>Show plugin help</white>"
+    lockdown: "  <gray>•</gray> <color:#ff5555>/lockdown</color> <dark_gray><on|off></dark_gray> <gray>—</gray> <white>Toggle lockdown mode</white>"
+    reload: "  <gray>•</gray> <color:#aaaaaa>/craftersban reload</color> <gray>—</gray> <white>Reload configuration</white>"
+    import: "  <gray>•</gray> <color:#aaaaaa>/craftersban import</color> <dark_gray><plugin></dark_gray> <gray>—</gray> <white>Import punishments</white>"
+    reset-database: "  <gray>•</gray> <color:#ff5555>/craftersban reset-database</color> <dark_gray>CONFIRM</dark_gray> <gray>—</gray> <white>Reset DB (console)</white>"
+
+  time:
+    formats: "  <gray>• Examples: <white>1d</white>, <white>2w</white>, <white>3mo</white>, <white>4y</white>, <white>perm</white>, <white>permanent</white></gray>"
+    units: "  <gray>• Units: <white>s</white>(sec), <white>m</white>(min), <white>h</white>(hr), <white>d</white>(day), <white>w</white>(week), <white>mo</white>(month), <white>y</white>(year)</gray>"
+
+  permissions:
+    admin: "  <gray>•</gray> <color:#aaaaaa>craftersban.admin</color> <gray>—</gray> <white>All permissions</white>"
+    ban: "  <gray>•</gray> <color:#aaaaaa>craftersban.ban</color> <gray>—</gray> <white>Ban players</white>"
+    mute: "  <gray>•</gray> <color:#aaaaaa>craftersban.mute</color> <gray>—</gray> <white>Mute players</white>"
+    kick: "  <gray>•</gray> <color:#aaaaaa>craftersban.kick</color> <gray>—</gray> <white>Kick players</white>"
+    notify: "  <gray>•</gray> <color:#aaaaaa>craftersban.notify</color> <gray>—</gray> <white>Receive notifications</white>"
+    help: "  <gray>•</gray> <color:#aaaaaa>craftersban.help</color> <gray>—</gray> <white>View help</white>"
+
+# ###################################################
+#                  BAN MESSAGES
+# ###################################################
+ban:
+  executor: "<gray>You banned <color:#ff5555>%craftersban_player%</color> for <color:#ffaa00>%craftersban_duration%</color>. Reason: <white>%craftersban_reason%</white> <dark_gray>|</dark_gray> ID: <gray>#%craftersban_id%</gray></gray>"
+  staff-notify: "<dark_gray>[<color:#ff5555>Staff</color>]</dark_gray> <color:#ffaa00>%craftersban_staff%</color> <gray>banned</gray> <color:#ff5555>%craftersban_player%</color> <gray>on</gray> <white>%craftersban_server%</white> <dark_gray>|</dark_gray> <gray>Reason:</gray> <white>%craftersban_reason%</white> <dark_gray>|</dark_gray> <gray>Duration:</gray> <color:#ffaa00>%craftersban_duration%</color> <dark_gray>|</dark_gray> <gray>ID: #%craftersban_id%</gray>"
+  broadcast: "\n<dark_gray><strikethrough>          </strikethrough></dark_gray> <gradient:#ff4b4b:#aa0000><bold>SERVER BAN</bold></gradient> <dark_gray><strikethrough>          </strikethrough></dark_gray>\n<color:#ff5555>%craftersban_player%</color> <gray>has been permanently removed from the network.</gray>\n<dark_gray><strikethrough>                                                  </strikethrough></dark_gray>\n"
+
+  kick-screen: |
+    <dark_red><bold>⚠ <gradient:#ff4b4b:#aa0000>YOU ARE BANNED FROM THIS SERVER</gradient> ⚠</bold></dark_red>
+    <reset>
+    <dark_gray><strikethrough>                                        </strikethrough></dark_gray>
+    <gray> USERNAME  <white>»</white> <color:#ff5555>%craftersban_player%</color></gray>
+    <gray> PUNISHED ON  <white>»</white> <yellow>%craftersban_date%</yellow></gray>
+    <gray> PUNISHED BY  <white>»</white> <color:#ffaa00>%craftersban_staff%</color></gray>
+    <gray> REASON  <white>»</white> <white>%craftersban_reason%</white></gray>
+    <dark_gray><strikethrough>                                        </strikethrough></dark_gray>
+    <gray> EXPIRES IN  <white>»</white> <color:#ff5555><bold>PERMANENT</bold></color></gray>
+    <gray> PUNISHMENT ID  <white>»</white> <gray>#%craftersban_id%</gray></gray>
+    <dark_gray><strikethrough>                                        </strikethrough></dark_gray>
+    <gray> APPEAL AT  <white>»</white> <click:open_url:"%craftersban_appeal_url%"><hover:show_text:"<green>Click to appeal your ban!</green>"><color:#55ff55><underlined>%craftersban_appeal_url%</underlined></color></hover></click></gray>
+    <dark_gray><strikethrough>                                        </strikethrough></dark_gray>
+
+  temp-kick-screen: |
+    <gold><bold>⏰ <gradient:#ffaa00:#ff5500>YOU ARE TEMPORARILY BANNED</gradient> ⏰</bold></gold>
+    <reset>
+    <dark_gray><strikethrough>                                        </strikethrough></dark_gray>
+    <gray> USERNAME  <white>»</white> <color:#ff5555>%craftersban_player%</color></gray>
+    <gray> PUNISHED ON  <white>»</white> <yellow>%craftersban_date%</yellow></gray>
+    <gray> PUNISHED BY  <white>»</white> <color:#ffaa00>%craftersban_staff%</color></gray>
+    <gray> REASON  <white>»</white> <white>%craftersban_reason%</white></gray>
+    <dark_gray><strikethrough>                                        </strikethrough></dark_gray>
+    <gray> EXPIRY DATE  <white>»</white> <yellow>%craftersban_expires%</yellow></gray>
+    <gray> REMAINING TIME  <white>»</white> <color:#ffaa00>%craftersban_duration%</color></gray>
+    <gray> PUNISHMENT ID  <white>»</white> <gray>#%craftersban_id%</gray></gray>
+    <dark_gray><strikethrough>                                        </strikethrough></dark_gray>
+    <gray> APPEAL AT  <white>»</white> <click:open_url:"%craftersban_appeal_url%"><hover:show_text:"<green>Click to appeal your ban!</green>"><color:#55ff55><underlined>%craftersban_appeal_url%</underlined></color></hover></click></gray>
+    <dark_gray><strikethrough>                                        </strikethrough></dark_gray>
+
+  expired: "<green>Your ban has expired. Welcome back!</green>"
+
+# ###################################################
+#                  IPBAN MESSAGES
+# ###################################################
+ipban:
+  executor: "<gray>You IP banned <color:#ff5555>%craftersban_player%</color> <dark_gray>(%craftersban_ip%)</dark_gray> for <color:#ffaa00>%craftersban_duration%</color>. Reason: <white>%craftersban_reason%</white> <dark_gray>|</dark_gray> ID: <gray>#%craftersban_id%</gray></gray>"
+  staff-notify: "<dark_gray>[<color:#ff5555>Staff</color>]</dark_gray> <color:#ffaa00>%craftersban_staff%</color> <gray>IP banned</gray> <color:#ff5555>%craftersban_player%</color> <dark_gray>(%craftersban_ip%)</dark_gray> <gray>on</gray> <white>%craftersban_server%</white> <dark_gray>|</dark_gray> <gray>Reason:</gray> <white>%craftersban_reason%</white> <dark_gray>|</dark_gray> <gray>Duration:</gray> <color:#ffaa00>%craftersban_duration%</color> <dark_gray>|</dark_gray> <gray>ID: #%craftersban_id%</gray>"
+  broadcast: "\n<dark_gray><strikethrough>          </strikethrough></dark_gray> <gradient:#ff4b4b:#aa0000><bold>SERVER IP BAN</bold></gradient> <dark_gray><strikethrough>          </strikethrough></dark_gray>\n<color:#ff5555>%craftersban_player%</color> <gray>has been permanently IP-banned from the network.</gray>\n<dark_gray><strikethrough>                                                  </strikethrough></dark_gray>\n"
+  
+  kick-screen: |
+    <dark_red><bold>⚠ <gradient:#ff4b4b:#aa0000>YOUR IP IS BANNED FROM THIS SERVER</gradient> ⚠</bold></dark_red>
+    <reset>
+    <dark_gray><strikethrough>                                        </strikethrough></dark_gray>
+    <gray> USERNAME  <white>»</white> <color:#ff5555>%craftersban_player%</color></gray>
+    <gray> IP ADDRESS  <white>»</white> <color:#ff5555>%craftersban_ip%</color></gray>
+    <gray> PUNISHED ON  <white>»</white> <yellow>%craftersban_date%</yellow></gray>
+    <gray> PUNISHED BY  <white>»</white> <color:#ffaa00>%craftersban_staff%</color></gray>
+    <gray> REASON  <white>»</white> <white>%craftersban_reason%</white></gray>
+    <dark_gray><strikethrough>                                        </strikethrough></dark_gray>
+    <gray> EXPIRES IN  <white>»</white> <color:#ff5555><bold>PERMANENT</bold></color></gray>
+    <gray> PUNISHMENT ID  <white>»</white> <gray>#%craftersban_id%</gray></gray>
+    <dark_gray><strikethrough>                                        </strikethrough></dark_gray>
+    <gray> APPEAL AT  <white>»</white> <click:open_url:"%craftersban_appeal_url%"><hover:show_text:"<green>Click to appeal your ban!</green>"><color:#55ff55><underlined>%craftersban_appeal_url%</underlined></color></hover></click></gray>
+    <dark_gray><strikethrough>                                        </strikethrough></dark_gray>
+
+  temp-kick-screen: |
+    <gold><bold>⏰ <gradient:#ffaa00:#ff5500>YOUR IP IS TEMPORARILY BANNED</gradient> ⏰</bold></gold>
+    <reset>
+    <dark_gray><strikethrough>                                        </strikethrough></dark_gray>
+    <gray> USERNAME  <white>»</white> <color:#ff5555>%craftersban_player%</color></gray>
+    <gray> IP ADDRESS  <white>»</white> <color:#ff5555>%craftersban_ip%</color></gray>
+    <gray> PUNISHED ON  <white>»</white> <yellow>%craftersban_date%</yellow></gray>
+    <gray> PUNISHED BY  <white>»</white> <color:#ffaa00>%craftersban_staff%</color></gray>
+    <gray> REASON  <white>»</white> <white>%craftersban_reason%</white></gray>
+    <dark_gray><strikethrough>                                        </strikethrough></dark_gray>
+    <gray> EXPIRY DATE  <white>»</white> <yellow>%craftersban_expires%</yellow></gray>
+    <gray> REMAINING TIME  <white>»</white> <color:#ffaa00>%craftersban_duration%</color></gray>
+    <gray> PUNISHMENT ID  <white>»</white> <gray>#%craftersban_id%</gray></gray>
+    <dark_gray><strikethrough>                                        </strikethrough></dark_gray>
+    <gray> APPEAL AT  <white>»</white> <click:open_url:"%craftersban_appeal_url%"><hover:show_text:"<green>Click to appeal your ban!</green>"><color:#55ff55><underlined>%craftersban_appeal_url%</underlined></color></hover></click></gray>
+    <dark_gray><strikethrough>                                        </strikethrough></dark_gray>
+
+# ###################################################
+#                  MUTE MESSAGES
+# ###################################################
+mute:
+  executor: "<gray>You muted <color:#ffaa00>%craftersban_player%</color> for <color:#ffaa00>%craftersban_duration%</color>. Reason: <white>%craftersban_reason%</white> <dark_gray>|</dark_gray> ID: <gray>#%craftersban_id%</gray></gray>"
+  staff-notify: "<dark_gray>[<color:#ff5555>Staff</color>]</dark_gray> <color:#ffaa00>%craftersban_staff%</color> <gray>muted</gray> <color:#ffaa00>%craftersban_player%</color> <gray>on</gray> <white>%craftersban_server%</white> <dark_gray>|</dark_gray> <gray>Reason:</gray> <white>%craftersban_reason%</white> <dark_gray>|</dark_gray> <gray>Duration:</gray> <color:#ffaa00>%craftersban_duration%</color> <dark_gray>|</dark_gray> <gray>ID: #%craftersban_id%</gray>"
+  broadcast: "\n<dark_gray><strikethrough>          </strikethrough></dark_gray> <gradient:#ffaa00:#ff5500><bold>SERVER MUTE</bold></gradient> <dark_gray><strikethrough>          </strikethrough></dark_gray>\n<color:#ffaa00>%craftersban_player%</color> <gray>has been muted.</gray>\n<dark_gray><strikethrough>                                                  </strikethrough></dark_gray>\n"
+
+  blocked-message: "<red>You cannot chat.</red> <gray>Remaining:</gray> <color:#ffaa00>%craftersban_duration%</color> <dark_gray>|</dark_gray> <gray>Reason:</gray> <white>%craftersban_reason%</white>"
+  player-notify: "\n<dark_gray><strikethrough>          </strikethrough></dark_gray> <gradient:#ffaa00:#ff5500><bold>YOU HAVE BEEN MUTED</bold></gradient> <dark_gray><strikethrough>          </strikethrough></dark_gray>\n<gray>Reason:</gray> <white>%craftersban_reason%</white>\n<gray>Duration:</gray> <color:#ffaa00>%craftersban_duration%</color>\n<gray>ID:</gray> <dark_gray>#%craftersban_id%</dark_gray>\n<dark_gray><strikethrough>                                                  </strikethrough></dark_gray>\n"
+
+# ###################################################
+#                  IPMUTE MESSAGES
+# ###################################################
+ipmute:
+  executor: "<gray>You IP muted <color:#ffaa00>%craftersban_player%</color> <dark_gray>(%craftersban_ip%)</dark_gray> for <color:#ffaa00>%craftersban_duration%</color>. Reason: <white>%craftersban_reason%</white> <dark_gray>|</dark_gray> ID: <gray>#%craftersban_id%</gray></gray>"
+  staff-notify: "<dark_gray>[<color:#ff5555>Staff</color>]</dark_gray> <color:#ffaa00>%craftersban_staff%</color> <gray>IP muted</gray> <color:#ffaa00>%craftersban_player%</color> <dark_gray>(%craftersban_ip%)</dark_gray> <gray>on</gray> <white>%craftersban_server%</white> <dark_gray>|</dark_gray> <gray>Reason:</gray> <white>%craftersban_reason%</white> <dark_gray>|</dark_gray> <gray>Duration:</gray> <color:#ffaa00>%craftersban_duration%</color> <dark_gray>|</dark_gray> <gray>ID: #%craftersban_id%</gray>"
+  broadcast: "\n<dark_gray><strikethrough>          </strikethrough></dark_gray> <gradient:#ffaa00:#ff5500><bold>SERVER IP MUTE</bold></gradient> <dark_gray><strikethrough>          </strikethrough></dark_gray>\n<color:#ffaa00>%craftersban_player%</color> <gray>has been IP-muted.</gray>\n<dark_gray><strikethrough>                                                  </strikethrough></dark_gray>\n"
+  blocked-message: "<red>Your IP is muted.</red> <gray>Remaining:</gray> <color:#ffaa00>%craftersban_duration%</color> <dark_gray>|</dark_gray> <gray>Reason:</gray> <white>%craftersban_reason%</white>"
+  player-notify: "\n<dark_gray><strikethrough>          </strikethrough></dark_gray> <gradient:#ffaa00:#ff5500><bold>YOUR IP HAS BEEN MUTED</bold></gradient> <dark_gray><strikethrough>          </strikethrough></dark_gray>\n<gray>Reason:</gray> <white>%craftersban_reason%</white>\n<gray>Duration:</gray> <color:#ffaa00>%craftersban_duration%</color>\n<gray>ID:</gray> <dark_gray>#%craftersban_id%</dark_gray>\n<dark_gray><strikethrough>                                                  </strikethrough></dark_gray>\n"
+
+# ###################################################
+#                  KICK MESSAGES
+# ###################################################
+kick:
+  executor: "<gray>You kicked <color:#ffff55>%craftersban_player%</color>. Reason: <white>%craftersban_reason%</white> <dark_gray>|</dark_gray> ID: <gray>#%craftersban_id%</gray></gray>"
+  staff-notify: "<dark_gray>[<color:#ff5555>Staff</color>]</dark_gray> <color:#ffaa00>%craftersban_staff%</color> <gray>kicked</gray> <color:#ffff55>%craftersban_player%</color> <gray>on</gray> <white>%craftersban_server%</white> <dark_gray>|</dark_gray> <gray>Reason:</gray> <white>%craftersban_reason%</white> <dark_gray>|</dark_gray> <gray>ID: #%craftersban_id%</gray>"
+  broadcast: "\n<dark_gray><strikethrough>          </strikethrough></dark_gray> <gradient:#ffff55:#ffaa00><bold>SERVER KICK</bold></gradient> <dark_gray><strikethrough>          </strikethrough></dark_gray>\n<color:#ffff55>%craftersban_player%</color> <gray>has been kicked from the server.</gray>\n<dark_gray><strikethrough>                                                  </strikethrough></dark_gray>\n"
+  kick-screen: |
+    <gold><bold>⚡ <gradient:#ffff55:#ffaa00>YOU HAVE BEEN KICKED</gradient> ⚡</bold></gold>
+    <reset>
+    <dark_gray><strikethrough>                                        </strikethrough></dark_gray>
+    <gray> USERNAME  <white>»</white> <color:#ffff55>%craftersban_player%</color></gray>
+    <gray> KICKED BY  <white>»</white> <color:#ffaa00>%craftersban_staff%</color></gray>
+    <gray> REASON  <white>»</white> <white>%craftersban_reason%</white></gray>
+    <dark_gray><strikethrough>                                        </strikethrough></dark_gray>
+    <gray> PUNISHMENT ID  <white>»</white> <gray>#%craftersban_id%</gray></gray>
+    <gray> SERVER  <white>»</white> <yellow>%craftersban_server%</yellow></gray>
+    <dark_gray><strikethrough>                                        </strikethrough></dark_gray>
+    <yellow>You may reconnect immediately.</yellow>
+    <dark_gray><strikethrough>                                        </strikethrough></dark_gray>
+
+# ###################################################
+#                  WARN MESSAGES
+# ###################################################
+warn:
+  executor: "<gray>You warned <color:#ffff55>%craftersban_player%</color>. Reason: <white>%craftersban_reason%</white> <dark_gray>|</dark_gray> Duration: <color:#ffaa00>%craftersban_duration%</color> <dark_gray>|</dark_gray> ID: <gray>#%craftersban_id%</gray></gray>"
+  staff-notify: "<dark_gray>[<color:#ff5555>Staff</color>]</dark_gray> <color:#ffaa00>%craftersban_staff%</color> <gray>warned</gray> <color:#ffff55>%craftersban_player%</color> <gray>on</gray> <white>%craftersban_server%</white> <dark_gray>|</dark_gray> <gray>Reason:</gray> <white>%craftersban_reason%</white> <dark_gray>|</dark_gray> <gray>Duration:</gray> <color:#ffaa00>%craftersban_duration%</color> <dark_gray>|</dark_gray> <gray>ID: #%craftersban_id%</gray>"
+  broadcast: "\n<dark_gray><strikethrough>          </strikethrough></dark_gray> <gradient:#ffff55:#ffaa00><bold>SERVER WARNING</bold></gradient> <dark_gray><strikethrough>          </strikethrough></dark_gray>\n<color:#ffff55>%craftersban_player%</color> <gray>has received a warning.</gray>\n<dark_gray><strikethrough>                                                  </strikethrough></dark_gray>\n"
+
+  player-notify: |
+    
+    <dark_gray><strikethrough>          </strikethrough></dark_gray> <gradient:#ffff55:#ffaa00><bold>⚠ YOU HAVE BEEN WARNED ⚠</bold></gradient> <dark_gray><strikethrough>          </strikethrough></dark_gray>
+    <gray>Reason:</gray> <white>%craftersban_reason%</white>
+    <gray>Duration:</gray> <color:#ffaa00>%craftersban_duration%</color>
+    <gray>Staff:</gray> <color:#ffaa00>%craftersban_staff%</color>
+    <gray>ID:</gray> <dark_gray>#%craftersban_id%</dark_gray>
+    <dark_gray><strikethrough>                                                  </strikethrough></dark_gray>
+    
+
+# ###################################################
+#                  UNPUNISH MESSAGES
+# ###################################################
+unban:
+  executor: "<green>You have unbanned <color:#55ff55>%craftersban_player%</color>.</green>"
+  staff-notify: "<dark_gray>[<color:#55ff55>Staff</color>]</dark_gray> <color:#ffaa00>%craftersban_staff%</color> <green>unbanned</green> <color:#55ff55>%craftersban_player%</color> <green>on</green> <white>%craftersban_server%</white><green>.</green>"
+  broadcast: "\n<dark_gray><strikethrough>          </strikethrough></dark_gray> <gradient:#55ff55:#00aa00><bold>SERVER UNBAN</bold></gradient> <dark_gray><strikethrough>          </strikethrough></dark_gray>\n<color:#55ff55>%craftersban_player%</color> <gray>has been pardoned.</gray>\n<dark_gray><strikethrough>                                                  </strikethrough></dark_gray>\n"
+  player-notify: "<green>Your ban has been lifted. Welcome back!</green>"
+
+unmute:
+  executor: "<green>You have unmuted <color:#55ff55>%craftersban_player%</color>.</green>"
+  staff-notify: "<dark_gray>[<color:#55ff55>Staff</color>]</dark_gray> <color:#ffaa00>%craftersban_staff%</color> <green>unmuted</green> <color:#55ff55>%craftersban_player%</color> <green>on</green> <white>%craftersban_server%</white><green>.</green>"
+  broadcast: "\n<dark_gray><strikethrough>          </strikethrough></dark_gray> <gradient:#55ff55:#00aa00><bold>SERVER UNMUTE</bold></gradient> <dark_gray><strikethrough>          </strikethrough></dark_gray>\n<color:#55ff55>%craftersban_player%</color> <gray>has been unmuted.</gray>\n<dark_gray><strikethrough>                                                  </strikethrough></dark_gray>\n"
+  player-notify: "<green>You have been unmuted. You can chat again!</green>"
+
+unwarn:
+  executor: "<green>Warning</green> <gray>#%craftersban_id%</gray> <green>removed from <color:#55ff55>%craftersban_player%</color>.</green>"
+  staff-notify: "<dark_gray>[<color:#55ff55>Staff</color>]</dark_gray> <color:#ffaa00>%craftersban_staff%</color> <green>removed warning</green> <gray>#%craftersban_id%</gray> <green>from</green> <color:#55ff55>%craftersban_player%</color> <green>on</green> <white>%craftersban_server%</white><green>.</green>"
+
+# ###################################################
+#                  HISTORY COMMAND
+# ###################################################
+history:
+  header: "\n<dark_gray><strikethrough>          </strikethrough></dark_gray> <gradient:#55ffff:#00aaaa><bold>History: %craftersban_player%</bold></gradient> <dark_gray><strikethrough>          </strikethrough></dark_gray>"
+  footer: "<dark_gray><strikethrough>          </strikethrough></dark_gray> <gray>Page</gray> <white>%craftersban_page%</white><gray>/</gray><white>%craftersban_total_pages%</white> <dark_gray><strikethrough>          </strikethrough></dark_gray>\n"
+  entry: "%craftersban_status% <dark_gray>#%craftersban_id%</dark_gray> <white><bold>%craftersban_type%</bold></white> <dark_gray>|</dark_gray> <gray>%craftersban_reason%</gray> <dark_gray>|</dark_gray> <color:#ffaa00>%craftersban_staff%</color> <dark_gray>|</dark_gray> <gray>%craftersban_date%</gray>"
+  active: "<color:#55ff55>[ACTIVE]</color>"
+  inactive: "<dark_gray>[INACTIVE]</dark_gray>"
+  empty: "<gray>No punishment records found for</gray> <color:#55ffff>%craftersban_player%</color><gray>.</gray>"
+  entry-active: "<color:#55ff55>[ACTIVE]</color> <dark_gray>#%craftersban_id%</dark_gray> <white><bold>%craftersban_type%</bold></white> <dark_gray>|</dark_gray> <gray>%craftersban_reason%</gray> <dark_gray>|</dark_gray> <color:#ffaa00>%craftersban_staff%</color> <dark_gray>|</dark_gray> <gray>%craftersban_date%</gray>"
+  entry-expired: "<gray>[EXPIRED]</gray> <dark_gray>#%craftersban_id%</dark_gray> <white><bold>%craftersban_type%</bold></white> <dark_gray>|</dark_gray> <gray>%craftersban_reason%</gray> <dark_gray>|</dark_gray> <color:#ffaa00>%craftersban_staff%</color> <dark_gray>|</dark_gray> <gray>%craftersban_date%</gray>"
+  entry-removed: "<color:#ff5555>[REMOVED]</color> <dark_gray>#%craftersban_id%</dark_gray> <white><bold>%craftersban_type%</bold></white> <dark_gray>|</dark_gray> <gray>%craftersban_reason%</gray> <dark_gray>|</dark_gray> <color:#ffaa00>%craftersban_staff%</color> <dark_gray>|</dark_gray> <gray>%craftersban_date%</gray>"
+  no-records: "<gray>No punishment records found for</gray> <color:#55ffff>%craftersban_player%</color><gray>.</gray>"
+  no-records-page: "<red>No punishment records found on page %craftersban_page%.</red>"
+  next-page: "<gray>Use</gray> <white>/history %craftersban_player% %craftersban_next_page%</white> <gray>for the next page.</gray>"
+  line: "<dark_gray><strikethrough>                                                  </strikethrough></dark_gray>"
+  log-header: "<gradient:#ffaa00:#ff5500><bold>Punishments</bold></gradient> <dark_gray>»</dark_gray> <color:#55ffff>%craftersban_player%</color> <dark_gray>(%craftersban_total% total)</dark_gray>"
+
+# ###################################################
+#                  ROLLBACK COMMAND
+# ###################################################
+rollback:
+  searching: "<gray>Searching punishments issued by</gray> <color:#ffaa00>%craftersban_staff%</color><gray>... please wait.</gray>"
+  complete: "<green>Rollback complete.</green> <white>%craftersban_count%</white> <green>active punishments issued by</green> <color:#ffaa00>%craftersban_staff%</color> <green>were reverted.</green>"
+
+# ###################################################
+#                  SHADOWBAN COMMAND
+# ###################################################
+shadowban:
+  applied: "<color:#ff5555>%craftersban_player%</color> <gray>has been shadowbanned.</gray>"
+  removed: "<green>Shadowban removed from</green> <color:#ff5555>%craftersban_player%</color><green>.</green>"
+  chat-format: "<gray><%craftersban_player%></gray> <white>%craftersban_message%</white>"
+
+# ###################################################
+#                  LIST COMMANDS
+# ###################################################
+banlist:
+  header: "\n<dark_gray><strikethrough>          </strikethrough></dark_gray> <gradient:#ff4b4b:#aa0000><bold>Active Bans</bold></gradient> <dark_gray>(%craftersban_total%) <strikethrough>          </strikethrough></dark_gray>"
+  footer: "<dark_gray><strikethrough>          </strikethrough></dark_gray> <gray>Page</gray> <white>%craftersban_page%</white><gray>/</gray><white>%craftersban_total_pages%</white> <dark_gray><strikethrough>          </strikethrough></dark_gray>\n"
+  entry: "<color:#ff5555>%craftersban_player%</color> <dark_gray>|</dark_gray> <gray>%craftersban_reason%</gray> <dark_gray>|</dark_gray> <gray>Expires:</gray> <white>%craftersban_expires%</white> <dark_gray>|</dark_gray> <gray>Staff:</gray> <color:#ffaa00>%craftersban_staff%</color> <dark_gray>|</dark_gray> <gray>ID: #%craftersban_id%</gray>"
+  empty: "<gray>There are no active bans.</gray>"
+
+mutelist:
+  header: "\n<dark_gray><strikethrough>          </strikethrough></dark_gray> <gradient:#ffaa00:#ff5500><bold>Active Mutes</bold></gradient> <dark_gray>(%craftersban_total%) <strikethrough>          </strikethrough></dark_gray>"
+  footer: "<dark_gray><strikethrough>          </strikethrough></dark_gray> <gray>Page</gray> <white>%craftersban_page%</white><gray>/</gray><white>%craftersban_total_pages%</white> <dark_gray><strikethrough>          </strikethrough></dark_gray>\n"
+  entry: "<color:#ffaa00>%craftersban_player%</color> <dark_gray>|</dark_gray> <gray>%craftersban_reason%</gray> <dark_gray>|</dark_gray> <gray>Expires:</gray> <white>%craftersban_expires%</white> <dark_gray>|</dark_gray> <gray>Staff:</gray> <color:#ffaa00>%craftersban_staff%</color> <dark_gray>|</dark_gray> <gray>ID: #%craftersban_id%</gray>"
+  empty: "<gray>There are no active mutes.</gray>"
+
+warnlist:
+  header: "\n<dark_gray><strikethrough>          </strikethrough></dark_gray> <gradient:#ffff55:#ffaa00><bold>Active Warnings</bold></gradient> <dark_gray>(%craftersban_total%) <strikethrough>          </strikethrough></dark_gray>"
+  footer: "<dark_gray><strikethrough>          </strikethrough></dark_gray> <gray>Page</gray> <white>%craftersban_page%</white><gray>/</gray><white>%craftersban_total_pages%</white> <dark_gray><strikethrough>          </strikethrough></dark_gray>\n"
+  entry: "<color:#ffff55>%craftersban_player%</color> <dark_gray>|</dark_gray> <gray>%craftersban_reason%</gray> <dark_gray>|</dark_gray> <color:#ffaa00>%craftersban_staff%</color> <dark_gray>|</dark_gray> <gray>%craftersban_date%</gray> <dark_gray>|</dark_gray> <gray>ID: #%craftersban_id%</gray>"
+  empty: "<gray>There are no active warnings.</gray>"
+
+# ###################################################
+#                  CHECK COMMANDS
+# ###################################################
+checkban:
+  header: "\n<dark_gray><strikethrough>          </strikethrough></dark_gray> <gradient:#ff4b4b:#aa0000><bold>Ban Info:</bold></gradient> <color:#ff5555>%craftersban_player%</color> <dark_gray><strikethrough>          </strikethrough></dark_gray>"
+  id: "  <gray>ID</gray>  <white>»</white> <yellow>#%craftersban_id%</yellow>"
+  reason: "  <gray>Reason</gray>  <white>»</white> <white>%craftersban_reason%</white>"
+  staff: "  <gray>Banned by</gray>  <white>»</white> <color:#ffaa00>%craftersban_staff%</color>"
+  date: "  <gray>Date</gray>  <white>»</white> <yellow>%craftersban_date%</yellow> <gray>at</gray> <yellow>%craftersban_time%</yellow>"
+  duration: "  <gray>Duration</gray>  <white>»</white> <color:#ffaa00>%craftersban_duration%</color>"
+  expires: "  <gray>Expires</gray>  <white>»</white> <color:#ff5555>%craftersban_expires%</color>"
+  server: "  <gray>Server</gray>  <white>»</white> <white>%craftersban_server%</white>"
+  ip: "  <gray>IP</gray>  <white>»</white> <white>%craftersban_ip%</white>"
+  not-banned: "<gray>%craftersban_player%</gray> <white>has no active ban.</white>"
+
+checkmute:
+  header: "\n<dark_gray><strikethrough>          </strikethrough></dark_gray> <gradient:#ffaa00:#ff5500><bold>Mute Info:</bold></gradient> <color:#ffaa00>%craftersban_player%</color> <dark_gray><strikethrough>          </strikethrough></dark_gray>"
+  id: "  <gray>ID</gray>  <white>»</white> <yellow>#%craftersban_id%</yellow>"
+  reason: "  <gray>Reason</gray>  <white>»</white> <white>%craftersban_reason%</white>"
+  staff: "  <gray>Muted by</gray>  <white>»</white> <color:#ffaa00>%craftersban_staff%</color>"
+  date: "  <gray>Date</gray>  <white>»</white> <yellow>%craftersban_date%</yellow> <gray>at</gray> <yellow>%craftersban_time%</yellow>"
+  duration: "  <gray>Duration</gray>  <white>»</white> <color:#ffaa00>%craftersban_duration%</color>"
+  expires: "  <gray>Expires</gray>  <white>»</white> <color:#ff5555>%craftersban_expires%</color>"
+  server: "  <gray>Server</gray>  <white>»</white> <white>%craftersban_server%</white>"
+  not-muted: "<gray>%craftersban_player%</gray> <white>has no active mute.</white>"
+
+checkwarn:
+  header: "\n<dark_gray><strikethrough>          </strikethrough></dark_gray> <gradient:#ffff55:#ffaa00><bold>Warnings:</bold></gradient> <color:#ffff55>%craftersban_player%</color> <dark_gray>(%craftersban_total%) <strikethrough>          </strikethrough></dark_gray>"
+  entry: "<dark_gray>#%craftersban_id%</dark_gray> <dark_gray>|</dark_gray> <white>%craftersban_reason%</white> <dark_gray>|</dark_gray> <color:#ffaa00>%craftersban_staff%</color> <dark_gray>|</dark_gray> <gray>%craftersban_date%</gray>"
+  not-warned: "<gray>%craftersban_player%</gray> <white>has no active warnings.</white>"
+
+# ###################################################
+#                  UTILITY MESSAGES
+# ###################################################
+alts:
+  header: "\n<dark_gray><strikethrough>          </strikethrough></dark_gray> <gradient:#55ffff:#00aaaa><bold>Alt Accounts:</bold></gradient> <color:#55ffff>%craftersban_player%</color> <dark_gray><strikethrough>          </strikethrough></dark_gray>"
+  footer: "<dark_gray><strikethrough>          </strikethrough></dark_gray> <gray>Showing</gray> <white>%craftersban_total_alts%</white> <gray>alt(s) across</gray> <white>%craftersban_total_ips%</white> <gray>IP(s).</gray>\n"
+  ip-header: "<gray> IP:</gray> <white>%craftersban_ip%</white>"
+  entry: "<dark_gray>  »</dark_gray> <white>%craftersban_name%</white> <dark_gray>(%craftersban_uuid%)</dark_gray>%craftersban_ban_tag%"
+  entry-banned: "<dark_gray>  »</dark_gray> <color:#ff5555>%craftersban_name%</color> <dark_gray>(%craftersban_uuid%)</dark_gray> <color:#ff5555>[BANNED]</color>"
+  banned-tag: " <color:#ff5555>[BANNED]</color>"
+  no-ips: "<gray>No IP records found for</gray> <color:#55ffff>%craftersban_player%</color><gray>.</gray>"
+  no-alts: "<gray>No alternate accounts found for</gray> <color:#55ffff>%craftersban_player%</color><gray>.</gray>"
+
+geoip:
+  header: "\n<dark_gray><strikethrough>          </strikethrough></dark_gray> <gradient:#55ffff:#00aaaa><bold>GeoIP:</bold></gradient> <color:#55ffff>%craftersban_player%</color> <dark_gray><strikethrough>          </strikethrough></dark_gray>"
+  country: "  <gray>Country</gray>  <white>»</white> <yellow>%craftersban_country%</yellow> <dark_gray>(<white>%craftersban_country_code%</white>)</dark_gray>"
+  city: "  <gray>City</gray>  <white>»</white> <yellow>%craftersban_city%</yellow>"
+  ip: "  <gray>IP</gray>  <white>»</white> <yellow>%craftersban_ip%</yellow>\n"
+  not-available: "<red>GeoIP is not enabled. Download GeoLite2-City.mmdb and configure it.</red>"
+  ip-not-found: "<red>No IP found for</red> <color:#55ffff>%craftersban_player%</color><red>.</red>"
+
+lastuuid:
+  result: "<gray>UUID of</gray> <white>%craftersban_player%</white><gray>:</gray> <yellow>%craftersban_uuid%</yellow>"
+  not-found: "<red>Could not find UUID for</red> <white>%craftersban_player%</white><red>.</red>"
+
+# ###################################################
+#                  PUNISH TEMPLATES
+# ###################################################
+punish:
+  applied: "<green>Applied step</green> <yellow>%craftersban_step%</yellow> <green>of</green> <yellow>%craftersban_total%</yellow> <green>from template</green> <yellow>%craftersban_template%</yellow> <green>to</green> <white>%craftersban_player%</white><green>.</green>"
+  template-not-found: "<red>Template not found:</red> <yellow>%craftersban_template%</yellow><red>. Available:</red> <white>%craftersban_available%</white>"
+  usage: "<red>Usage:</red> <white>/punish <player> <template></white>"
+
+# ###################################################
+#                  LOCKDOWN MESSAGES
+# ###################################################
+lockdown:
+  enabled: "<red><bold>LOCKDOWN ACTIVATED</bold></red> <dark_gray>|</dark_gray> <gray>Reason:</gray> <white>%craftersban_reason%</white> <dark_gray>|</dark_gray> <gray>By:</gray> <color:#ffaa00>%craftersban_staff%</color>"
+  disabled: "<green><bold>LOCKDOWN DEACTIVATED</bold></green> <dark_gray>|</dark_gray> <gray>By:</gray> <color:#ffaa00>%craftersban_staff%</color>"
+  already-enabled: "<red>The server is already in lockdown.</red>"
+  already-disabled: "<green>The server is not in lockdown.</green>"
+  staff-notify: "<dark_gray>[<color:#ff5555>Staff</color>]</dark_gray> <color:#ffaa00>%craftersban_staff%</color> <red>activated lockdown on</red> <white>%craftersban_server%</white> <dark_gray>|</dark_gray> <gray>Reason:</gray> <white>%craftersban_reason%</white>"
+  commands-disabled: "<red>The server is in lockdown mode. Commands are disabled.</red>"
+  
+  kick-screen: |
+    <dark_red><bold>🔒 <gradient:#ff4b4b:#aa0000>SERVER LOCKED DOWN</gradient> 🔒</bold></dark_red>
+    <reset>
+    <dark_gray><strikethrough>                                        </strikethrough></dark_gray>
+    <gray> SERVER  <white>»</white> <yellow>%craftersban_server%</yellow></gray>
+    <gray> REASON  <white>»</white> <white>%craftersban_reason%</white></gray>
+    <gray> LOCKED BY  <white>»</white> <color:#ffaa00>%craftersban_staff%</color></gray>
+    <dark_gray><strikethrough>                                        </strikethrough></dark_gray>
+    <red>The server is temporarily closed.</red>
+    <gray>Please try again later.</gray>
+    <dark_gray><strikethrough>                                        </strikethrough></dark_gray>
+
+# ###################################################
+#                  CHAT CONTROL MESSAGES
+# ###################################################
+mutechat:
+  enabled: "<dark_gray>[<color:#ffaa00>CraftersBan</color>]</dark_gray> <red>Chat has been muted by</red> <color:#ffaa00>%craftersban_staff%</color><red>.</red>"
+  disabled: "<dark_gray>[<color:#55ff55>CraftersBan</color>]</dark_gray> <green>Chat has been unmuted by</green> <color:#ffaa00>%craftersban_staff%</color><green>.</green>"
+  blocked: "<red>Chat is currently muted. Only staff can talk.</red>"
+
+# ###################################################
+#                  ADMIN MESSAGES
+# ###################################################
+craftersban:
+  reload: "<green>CraftersBan configuration reloaded successfully.</green>"
+  reload-note: "<gray>Note: Database changes require a server restart.</gray>"
+  version: "<gray>CraftersBan</gray> <white>v%craftersban_version%</white> <gray>by</gray> <yellow>xUnknown</yellow><gray>.</gray>"
+  info-header: "\n<dark_gray><strikethrough>          </strikethrough></dark_gray> <gradient:#55ffff:#00aaaa><bold>CraftersBan Info</bold></gradient> <dark_gray><strikethrough>          </strikethrough></dark_gray>"
+  info-version: "  <gray>Version</gray>  <white>»</white> <yellow>%craftersban_version%</yellow>"
+  info-database: "  <gray>Database</gray>  <white>»</white> <yellow>%craftersban_db_type%</yellow>"
+  info-pool: "  <gray>Pool connections</gray>  <white>»</white> <yellow>%craftersban_active%</yellow><gray>/</gray><yellow>%craftersban_max%</yellow>"
+  info-online: "  <gray>Players online</gray>  <white>»</white> <yellow>%craftersban_online%</yellow>"
+  info-cached-bans: "  <gray>Cached active bans</gray>  <white>»</white> <yellow>%craftersban_bans%</yellow>"
+  info-cached-mutes: "  <gray>Cached active mutes</gray>  <white>»</white> <yellow>%craftersban_mutes%</yellow>\n"
+  import-start: "<yellow>Importing punishments from</yellow> <white>%craftersban_plugin%</white><yellow>...</yellow>"
+  import-done: "<green>Import complete.</green> <white>%craftersban_count%</white> <green>punishments imported.</green>"
+  import-failed: "<red>Import failed:</red> <white>%craftersban_reason%</white>"
+  import-not-found: "<red>Plugin not supported for import:</red> <white>%craftersban_plugin%</white>"
+  reset-warning: "<red><bold>WARNING:</bold></red> <red>This will delete ALL punishment records.</red>"
+  reset-confirm: "<red>Type</red> <white>/craftersban reset-database CONFIRM</white> <red>within 30 seconds to confirm.</red>"
+  reset-done: "<green>Database has been completely reset.</green>"
+  reset-cancelled: "<gray>Database reset cancelled (timeout).</gray>"
+  reset-console-only: "<red>This command can only be executed from console.</red>"
+
+# ###################################################
+#                  ERROR MESSAGES
+# ###################################################
+errors:
+  no-permission: "<red>You do not have permission to do that.</red>"
+  no-permanent-permission: "<red>You do not have permission to apply permanent punishments.</red>"
+  player-not-found: "<red>Player not found:</red> <yellow>%craftersban_player%</yellow>"
+  player-not-online: "<red>That player is not online.</red>"
+  already-banned: "<color:#ff5555>%craftersban_player%</color> <red>is already banned.</red>"
+  already-muted: "<color:#ffaa00>%craftersban_player%</color> <red>is already muted.</red>"
+  not-banned: "<color:#ff5555>%craftersban_player%</color> <red>is not banned.</red>"
+  not-muted: "<color:#ffaa00>%craftersban_player%</color> <red>is not muted.</red>"
+  not-warned: "<color:#ffff55>%craftersban_player%</color> <red>has no active warnings.</red>"
+  warn-not-found: "<red>Warning</red> <yellow>#%craftersban_id%</yellow> <red>was not found.</red>"
+  warn-already-removed: "<red>That warning has already been removed.</red>"
+  warn-not-belongs: "<red>Warning</red> <yellow>#%craftersban_id%</yellow> <red>does not belong to</red> <color:#ffff55>%craftersban_player%</color><red>.</red>"
+  protected-player: "<red>You cannot punish that player, they are protected.</red>"
+  cannot-punish-self: "<red>You cannot punish yourself.</red>"
+  exempt-player: "<red>That player is exempt from punishments.</red>"
+  invalid-duration: "<red>Invalid duration format:</red> <yellow>%craftersban_duration%</yellow> <dark_gray>|</dark_gray> <gray>Use: 30s, 10m, 12h, 7d, 2w, perm</gray>"
+  database-error: "<red>Database error. Check console.</red>"
+  console-only: "<red>This command can only be run from console.</red>"
+  quick-reason-not-found: "<red>Quick reason</red> <yellow>#%craftersban_id%</yellow> <red>not found in config.yml.</red>"
+  ip-not-found: "<red>No IP address found for</red> <yellow>%craftersban_player%</yellow><red>.</red>"
+  geoip-disabled: "<red>GeoIP lookup is not enabled on this server.</red>"
+  invalid-page: "<red>Page must be a valid number.</red>"
+  
+  usage-ban: "<red>Usage:</red> <white>/ban [-s] <player> [duration] [reason]</white>"
+  usage-ipban: "<red>Usage:</red> <white>/ipban [-s] <player|IP> [duration] [reason]</white>"
+  usage-mute: "<red>Usage:</red> <white>/mute [-s] <player> [duration] [reason]</white>"
+  usage-ipmute: "<red>Usage:</red> <white>/ipmute [-s] <player|IP> [duration] [reason]</white>"
+  usage-kick: "<red>Usage:</red> <white>/kick [-s] <player> [reason]</white>"
+  usage-warn: "<red>Usage:</red> <white>/warn [-s] <player> [reason]</white>"
+  usage-tempwarn: "<red>Usage:</red> <white>/tempwarn [-s] <player> <duration> [reason]</white>"
+  usage-unban: "<red>Usage:</red> <white>/unban <player|IP></white>"
+  usage-unmute: "<red>Usage:</red> <white>/unmute <player|IP></white>"
+  usage-unwarn: "<red>Usage:</red> <white>/unwarn <player> [ID]</white>"
+  usage-removewarn: "<red>Usage:</red> <white>/removewarn <ID></white>"
+  usage-history: "<red>Usage:</red> <white>/history <player> [page]</white>"
+  usage-banlist: "<red>Usage:</red> <white>/banlist [page]</white>"
+  usage-mutelist: "<red>Usage:</red> <white>/mutelist [page]</white>"
+  usage-warnlist: "<red>Usage:</red> <white>/warnlist [page]</white>"
+  usage-checkban: "<red>Usage:</red> <white>/checkban <player|IP></white>"
+  usage-checkmute: "<red>Usage:</red> <white>/checkmute <player></white>"
+  usage-checkwarn: "<red>Usage:</red> <white>/checkwarn <player></white>"
+  usage-alts: "<red>Usage:</red> <white>/alts <player></white>"
+  usage-geoip: "<red>Usage:</red> <white>/geoip <player></white>"
+  usage-lastuuid: "<red>Usage:</red> <white>/lastuuid <player></white>"
+  usage-punish: "<red>Usage:</red> <white>/punish <player> <template></white>"
+  usage-lockdown: "<red>Usage:</red> <white>/lockdown [reason] [server:<name>|*]</white>"
+  usage-rollback: "<red>Usage:</red> <white>/rollback <staff> <duration></white>"
+  usage-shadowban: "<red>Usage:</red> <white>/shadowban <player></white>"
+  usage-sanctionlogs: "<red>Usage:</red> <white>/sanctionlogs <player></white>"

@@ -1,0 +1,104 @@
+# =====================================================
+#   CraftersBan — Module & Feature Configuration
+#   config-version: 1
+#
+#   Use this file to enable or disable specific
+#   CraftersBan subsystems. Disabling unused modules
+#   reduces memory footprint and startup time.
+# =====================================================
+
+config-version: 1
+
+# =====================================================
+# GEOIP MODULE
+# Requires GeoLite2-City.mmdb from MaxMind.
+# Download: https://dev.maxmind.com/geoip/geolite2-free-geolocation-data
+# =====================================================
+geoip:
+  enabled: false
+  database-path: "plugins/CraftersBan/geoip/GeoLite2-City.mmdb"
+  country-blacklist:
+    enabled: false
+    countries: []              # ISO 3166-1 alpha-2 codes, e.g. [RU, CN, KP]
+    kick-message: "&cAccess denied from your region."
+
+# =====================================================
+# DISCORD WEBHOOK MODULE
+# Configure individual webhook URLs in discord.yml.
+# =====================================================
+discord:
+  enabled: true
+
+# =====================================================
+# UPDATE CHECKER
+# Checks Hangar/Spigot for newer plugin versions.
+# =====================================================
+update-checker:
+  enabled: true
+  notify-on-join: true          # Notify ops when they join?
+
+# =====================================================
+# SHADOW BAN MODULE
+# /shadowban makes a player invisible to others,
+# unable to deal damage, and their chat is silently
+# dropped. The player never knows they are banned.
+# =====================================================
+shadow-ban:
+  enabled: true
+
+# =====================================================
+# LOGGING MODULE
+# Writes punishment actions to a local flat file.
+# Useful as an audit trail independent of the database.
+# =====================================================
+logging:
+  enabled: true
+  file: "plugins/CraftersBan/logs/punishments.log"
+  # Placeholders: {date} {time} {type} {staff} {player}
+  #               {reason} {duration} {id}
+  format: "[{date} {time}] [{type}] {staff} -> {player} | Reason: {reason} | Duration: {duration} | ID: #{id}"
+  max-file-size: 10              # MB — rotate log file when it exceeds this size
+
+# =====================================================
+# STAFF NOTIFICATIONS
+# =====================================================
+notifications:
+  notify-staff-on-join: true
+  notify-staff-on-join-permission: "craftersban.notify"
+  show-punishment-count: true    # Show total punishments in the join notification
+
+# =====================================================
+# LOCKDOWN MODULE
+# =====================================================
+lockdown:
+  bypass-permission: "craftersban.lockdown.bypass"
+  persist-across-restarts: false # Store lockdown state in DB and restore on restart?
+
+# =====================================================
+# CHAT CONTROL
+# Commands blocked when a player is muted.
+# =====================================================
+chat:
+  block-commands-when-muted:
+    enabled: true
+    commands:
+      - "/me"
+      - "/say"
+      - "/msg"
+      - "/tell"
+      - "/w"
+      - "/r"
+      - "/reply"
+
+# =====================================================
+# CHAT WORD FILTER
+# Words listed here will cause the message to be
+# silently cancelled and the player notified.
+# Case-insensitive. Leave empty to disable.
+# =====================================================
+chat-filter:
+  blocked-words: []
+  # Example:
+  # blocked-words:
+  #   - "badword1"
+  #   - "badword2"

@@ -1,0 +1,129 @@
+# =========================================================
+# CRAFTERS LOGIN — Configuration File (v3.0)
+# =========================================================
+
+settings:
+  debug: false
+
+# Database Connection
+database:
+  type: "H2" # H2, MYSQL, MARIADB, SQLITE
+  host: "127.0.0.1"
+  port: 3306
+  database: "crafterslogin"
+  username: "root"
+  password: ""
+
+# Pre-Authentication Restrictions
+restrictions:
+  block-chat: true
+  block-movement: true
+  allowed-commands:
+    - "/login"
+    - "/register"
+    - "/l"
+    - "/reg"
+    - "/securityanswer"
+    - "/setsecurityanswer"
+
+# Staff and Administrator Security
+staff-security:
+  enabled: true
+  force-secret-answer: true # Exigir configurar la frase/respuesta secreta
+  check-ip-change: true      # Pedir la respuesta al cambiar de IP
+  afk-timeout:
+    enabled: true
+    minutes: 10 # Tiempo en minutos antes de expirar la sesión por inactividad
+  geoip:
+    enabled: true
+    # URL de la API para consultar el país (Ej: http://ip-api.com/json/%ip%)
+    # Debes configurar un proveedor de GeoIP aquí. El plugin reemplazará %ip% por la IP del jugador.
+    api-url: "http://ip-api.com/json/%ip%"
+    # Si la lista está vacía, se permiten todos, pero puedes poner códigos ISO como "ES", "MX", "AR"
+    allowed-countries: []
+    # Además del país, puedes exigir que la IP sea EXACTAMENTE la misma con la que se registró
+    strict-ip-lock: false
+
+# Authentication System
+authentication:
+  # CHAT: Classic /login and /register commands
+  # SIGN: Interactive PIN pad inventory (Protects against chat loggers/hacked clients)
+  type: "CHAT"
+
+# Player Security
+security:
+  anti-alts:
+    enabled: true
+    max-accounts-per-ip: 3
+    # IPs that are exempt from the max-accounts limit (e.g., cybercafes, universities)
+    whitelisted-ips:
+      - "127.0.0.1"
+      - "192.168.1.100"
+  password-complexity:
+    enabled: true
+    min-length: 8
+    require-number: true
+    require-special-char: true
+    prevent-username-as-password: true
+  hibp:
+    enabled: true
+    # Usa la API de Have I Been Pwned para bloquear contraseñas vulneradas
+    prevent-pwned-passwords: true
+  brute-force:
+    enabled: true
+    max-attempts-before-warning: 3
+    # Ban de 5 min a los 5 fallos, ban permanente a los 10 fallos
+    minutes-ban-after-5-fails: 5
+    perm-ban-after-10-fails: true
+  captcha:
+    enabled: true
+    # Si es true, TODOS tendrán que pasar el captcha. Si es false, solo se pedirá cuando la IP sea sospechosa (ej: nueva IP o fallos recientes).
+    require-for-all-unauthenticated: false
+
+# Password Recovery (Self-Service)
+recovery:
+  email:
+    enabled: true
+    # SMTP Server configuration
+    host: "smtp.gmail.com"
+    port: 587
+    username: "your-email@gmail.com"
+    password: "your-app-password" # Use App Passwords for Gmail
+    sender-email: "noreply@yourserver.com"
+    sender-name: "CraftersLogin Security"
+    use-tls: true
+    use-ssl: false
+
+# Spawns and World Management
+spawns:
+  # Force teleport to auth/register spawn when a player joins unauthenticated
+  force-auth-spawn: true
+  # Enable Multiverse-Core world loading support
+  use-multiverse-core: true
+  # Clear and restore inventory while player is unauthenticated
+  isolate-inventories-until-login: true
+  # Make unauthenticated players invisible to other players
+  hide-players-while-unauthenticated: true
+
+# ActionBar Countdown
+actionbar:
+  # Show the countdown timer in the player's action bar while they are not authenticated
+  # Set to false to disable the login/register countdown display entirely
+  enabled: true
+
+# Network Sessions
+network-sessions:
+  enabled: true
+  remember-during-proxy-connection: true
+  # Time (in minutes) before a session expires automatically as a safety fallback
+  # (In REDIS mode, this becomes the key TTL. In MEMORY mode, it uses an internal timer.)
+  fallback-timeout-minutes: 60
+  # Storage backend:
+  #   MEMORY — Fast, no dependencies, works for single-proxy setups
+  #   REDIS  — Persisted sessions, works across multiple proxies (high-availability)
+  storage: "MEMORY"
+  redis:
+    host: "127.0.0.1"
+    port: 6379
+    password: ""
+    database: 0

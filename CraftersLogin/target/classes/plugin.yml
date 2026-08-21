@@ -1,0 +1,131 @@
+name: CraftersLogin
+version: "3.0"
+main: dev.xunknown.crafterslogin.CraftersLogin
+api-version: "1.13"
+author: xUnknown
+website: https://craftersdevelopment.pages.dev
+description: Minecraft authentication plugin for Paper/Spigot servers
+softdepend: [PlaceholderAPI, FastLogin, CraftersStaff]
+
+commands:
+  register:
+    description: Register a new account
+    usage: /register <password> <confirmPassword>
+  login:
+    description: Login to your account
+    usage: /login <password>
+  changepassword:
+    description: Change your password
+    usage: /changepassword <oldPassword> <newPassword> <confirmNewPassword>
+  unregister:
+    description: "Delete your CraftersLogin account"
+    usage: "/unregister <password>"
+    aliases: [unreg]
+  recovery:
+    description: "Recover your account password"
+    usage: "/recovery <set|request|confirm>"
+  premium:
+    description: Mark account as premium for auto-login
+    usage: /premium
+  offline:
+    description: Switch account to password authentication mode
+    usage: /offline
+  crafterslogin:
+    description: Admin commands for CraftersLogin
+    usage: /crafterslogin <subcommand>
+    aliases: [cl]
+  2fa:
+    description: Set up or verify Google Authenticator 2FA
+    usage: /2fa <start|confirm|verify> [code]
+  securityanswer:
+    description: Answer the staff security challenge
+    usage: /securityanswer <answer>
+  setsecurityanswer:
+    description: Set the staff security secret answer
+    usage: /setsecurityanswer <answer>
+
+permissions:
+  crafterslogin.admin:
+    description: Access to all /cl commands
+    default: op
+    children:
+      crafterslogin.admin.reload: true
+      crafterslogin.admin.version: true
+      crafterslogin.admin.info: true
+      crafterslogin.admin.accounts: true
+      crafterslogin.admin.forcelogin: true
+      crafterslogin.admin.forcelogout: true
+      crafterslogin.admin.changepass: true
+      crafterslogin.admin.unregister: true
+      crafterslogin.admin.delete: true
+      crafterslogin.admin.dupeip: true
+      crafterslogin.admin.purge: true
+      crafterslogin.admin.spawns: true
+      crafterslogin.admin.convert: true
+      crafterslogin.admin.migratedb: true
+      crafterslogin.notify: true
+      crafterslogin.bypass.ip-limit: true
+      crafterslogin.admin.2fa: true
+  crafterslogin.admin.2fa:
+    description: Allows managing staff 2FA requests
+    default: op
+  crafterslogin.staff.security:
+    description: Requires staff members to pass IP security checks
+    default: op
+  crafterslogin.2fa:
+    description: Allows staff members to use the 2FA system
+    default: op
+  crafterslogin.help:
+    description: View the help menu
+    default: true
+  crafterslogin.notify:
+    description: Receives update notifications on join
+    default: op
+  crafterslogin.bypass:
+    description: Skips authentication entirely
+    default: false
+  crafterslogin.bypass.ip-limit:
+    description: Bypasses max accounts per IP
+    default: op
+  crafterslogin.admin.reload:
+    description: Permission to reload configuration
+    default: op
+  crafterslogin.admin.version:
+    description: Permission to check version
+    default: op
+  crafterslogin.admin.info:
+    description: Permission to view player info
+    default: op
+  crafterslogin.admin.accounts:
+    description: Permission to view account counts
+    default: op
+  crafterslogin.admin.forcelogin:
+    description: Permission to force login players
+    default: op
+  crafterslogin.admin.forcelogout:
+    description: Permission to force logout players
+    default: op
+  crafterslogin.admin.changepass:
+    description: Permission to change player passwords
+    default: op
+  crafterslogin.admin.unregister:
+    description: Permission to unregister players
+    default: op
+  crafterslogin.admin.delete:
+    description: Permission to delete accounts
+    default: op
+  crafterslogin.admin.dupeip:
+    description: Permission to check duplicate IPs
+    default: op
+  crafterslogin.admin.purge:
+    description: Permission to purge inactive accounts
+    default: op
+  crafterslogin.admin.spawns:
+    description: Permission to set spawn locations
+    default: op
+  crafterslogin.admin.convert:
+    description: Permission to convert from other auth plugins
+    default: op
+  crafterslogin.admin.migratedb:
+    description: Permission to migrate data to another configured database
+    default: op

@@ -1,0 +1,11 @@
+name: CraftersLogin
+version: '${project.version}'
+main: dev.xunknown.crafterslogin.bungee.CraftersLoginBungee
+author: xUnknown
+description: CraftersLogin proxy support for BungeeCord/Waterfall
+
+commands:
+  crafterslogin:
+    description: Admin commands for CraftersLogin
+    usage: /crafterslogin <subcommand>
+    aliases: [cl]

@@ -1,0 +1,37 @@
+name: Compilar CraftersStaff
+
+on:
+  push:
+    branches: [ "main" ]
+    paths:
+      - 'CraftersStaff/**' # Reemplaza por el nombre de tu carpeta
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+    # 1. Descarga el código de tu repositorio privado
+    - name: Descargar código
+      uses: actions/checkout@v4
+
+    # 2. Instala Java y configura Maven en la nube automáticamente
+    - name: Configurar Java 21 y Maven
+      uses: actions/setup-java@v4
+      with:
+        distribution: 'temurin'
+        java-version: '21'
+        cache: 'maven' # Almacena las dependencias de Spigot/Paper para que compile más rápido la próxima vez
+
+    # 3. Entra a la carpeta específica y compila el archivo .jar
+    - name: Compilar Plugin
+      run: |
+        cd CraftersStaff
+        mvn clean package
+
+    # 4. Guarda el archivo .jar listo para que lo descargues desde GitHub
+    - name: Guardar archivo compilado
+      uses: actions/upload-artifact@v4
+      with:
+        name: CraftersStaff-Compilado
+        path: CraftersStaff/target/*.jar

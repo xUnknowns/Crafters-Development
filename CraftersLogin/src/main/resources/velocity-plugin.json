@@ -1,0 +1,10 @@
+{
+  "id": "crafterslogin",
+  "name": "CraftersLogin",
+  "version": "${project.version}",
+  "description": "Minecraft authentication plugin for Velocity proxy",
+  "url": "https://github.com/xunknowns/CraftersLogin",
+  "authors": ["xUnknown"],
+  "dependencies": [],
+  "main": "dev.xunknown.crafterslogin.velocity.CraftersLoginVelocity"
+}

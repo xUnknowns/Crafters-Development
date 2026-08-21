@@ -1,0 +1,160 @@
+package dev.xunknown.craftersban.commands;
+import com.google.inject.Inject;
+import dev.xunknown.craftersban.api.PunishmentRepository;
+
+import dev.xunknown.craftersban.CraftersBan;
+import dev.xunknown.craftersban.api.PunishmentRepository;
+import dev.xunknown.craftersban.managers.MessageManager;
+import dev.xunknown.craftersban.api.models.Punishment;
+import dev.xunknown.craftersban.api.models.PunishmentType;
+import java.util.Arrays;
+import java.util.UUID;
+import org.bukkit.Bukkit;
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandExecutor;
+import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Player;
+
+public class KickCommand implements CommandExecutor {
+    private final CraftersBan plugin;
+    private final MessageManager messageManager;
+    private final PunishmentRepository punishmentRepository;
+
+
+    
+    @Inject
+    public KickCommand(CraftersBan plugin) {
+        this.plugin = plugin;
+        this.messageManager = plugin.getMessageManager();
+                this.punishmentRepository = plugin.getPunishmentRepository();
+    }
+
+    @Override
+    public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        boolean silent = false;
+        int argOffset = 0;
+
+        if (args.length > 0 && args[0].equalsIgnoreCase("-s") && sender.hasPermission("craftersban.silent")) {
+            silent = true;
+            argOffset = 1;
+        }
+
+        if (args.length - argOffset < 1) {
+            sender.sendMessage(messageManager.get("errors.usage-kick"));
+            return true;
+        }
+
+        if (!sender.hasPermission("craftersban.kick")) {
+            sender.sendMessage(messageManager.get("errors.no-permission"));
+            return true;
+        }
+
+        String targetName = args[argOffset];
+        if (sender instanceof Player && sender.getName().equalsIgnoreCase(targetName)) {
+            sender.sendMessage(messageManager.get("errors.cannot-punish-self"));
+            return true;
+        }
+
+        Player targetOnline = Bukkit.getPlayerExact(targetName);
+        if (targetOnline == null || !targetOnline.isOnline()) {
+            sender.sendMessage(messageManager.get("errors.player-not-online"));
+            return true;
+        }
+
+        if (plugin.isProtected(targetOnline.getName(), sender)) {
+            return true;
+        }
+
+        String reason = String.join(" ", Arrays.copyOfRange(args, argOffset + 1, args.length));
+        if (reason.matches("\\[\\d+\\]")) {
+            int quickId = Integer.parseInt(reason.replaceAll("[\\[\\]]", ""));
+            String quickReason = plugin.getConfigManager().getQuickReason(quickId);
+            if (quickReason != null) {
+                reason = quickReason;
+            } else {
+                sender.sendMessage(messageManager.get("errors.quick-reason-not-found", "%craftersban_id%", String.valueOf(quickId)));
+                return true;
+            }
+        }
+        if (reason.isEmpty()) {
+            reason = plugin.getConfigManager().getDefaultReason();
+        }
+
+        dev.xunknown.craftersban.core.models.PunishmentImpl kick = new dev.xunknown.craftersban.core.models.PunishmentImpl();
+        kick.setUuid(targetOnline.getUniqueId());
+        kick.setName(targetOnline.getName());
+        kick.setType(PunishmentType.KICK);
+        kick.setReason(reason);
+        kick.setStaffUuid(getStaffUUID(sender));
+        kick.setStaffName(sender.getName());
+        kick.setServer(plugin.getConfigManager().getServerName());
+        kick.setDuration(0L);
+        kick.setStart(System.currentTimeMillis());
+        kick.setEnd(-1L);
+        kick.setActive(false);
+        kick.setSilent(silent);
+
+        try {
+            int generatedId = punishmentRepository.insert(kick);
+            kick.setId(generatedId);
+        } catch (Exception exception) {
+            sender.sendMessage(messageManager.get("errors.database-error"));
+            plugin.getLogger().severe("Error inserting kick: " + exception.getMessage());
+            return true;
+        }
+
+        net.kyori.adventure.text.Component kickScreen = messageManager.getKickScreenComponent("kick", kick);
+        if (Bukkit.isPrimaryThread()) {
+            if (targetOnline.isOnline()) targetOnline.kick(kickScreen);
+        } else {
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                if (targetOnline.isOnline()) targetOnline.kick(kickScreen);
+            });
+        }
+
+        sender.sendMessage(messageManager.get(
+            "kick.executor",
+            "%craftersban_player%", targetOnline.getName(),
+            "%craftersban_reason%", reason,
+            "%craftersban_id%", String.valueOf(kick.getTypeId())
+        ));
+
+        String staffMessage = messageManager.get(
+            "kick.staff-notify",
+            "%craftersban_player%", targetOnline.getName(),
+            "%craftersban_staff%", sender.getName(),
+            "%craftersban_reason%", reason,
+            "%craftersban_id%", String.valueOf(kick.getTypeId()),
+            "%craftersban_server%", kick.getServer(),
+            "%craftersban_server_online%", String.valueOf(Bukkit.getOnlinePlayers().size())
+        );
+
+        String broadcastMessage = null;
+        if (!silent) {
+            broadcastMessage = messageManager.get("kick.broadcast", "%craftersban_player%", targetOnline.getName(), "%craftersban_reason%", reason);
+            Bukkit.broadcast(plugin.getMessageManager().parseComponent(broadcastMessage));
+        }
+        plugin.syncPunishmentApplied(kick, broadcastMessage, staffMessage, "craftersban.notify");
+
+        for (Player online : Bukkit.getOnlinePlayers()) {
+            if (online.hasPermission("craftersban.notify")) {
+                if (!silent && online.equals(sender)) {
+                    continue;
+                }
+                online.sendMessage(staffMessage);
+            }
+        }
+
+        Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> plugin.getPunishmentLogger().log(kick));
+        return true;
+    }
+
+    private UUID getStaffUUID(CommandSender sender) {
+        if (sender instanceof Player) {
+            return ((Player) sender).getUniqueId();
+        }
+        return UUID.fromString("00000000-0000-0000-0000-000000000000");
+    }
+}
+
+

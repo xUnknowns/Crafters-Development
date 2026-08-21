@@ -1,0 +1,175 @@
+package dev.xunknown.craftersban.api;
+
+import dev.xunknown.craftersban.CraftersBan;
+import dev.xunknown.craftersban.api.models.Punishment;
+import dev.xunknown.craftersban.api.models.PunishmentType;
+import dev.xunknown.craftersban.utils.TimeFormatter;
+import me.clip.placeholderapi.expansion.PlaceholderExpansion;
+import org.bukkit.OfflinePlayer;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import java.util.UUID;
+
+public class CraftersBanPlaceholderExpansion extends PlaceholderExpansion {
+
+    private final CraftersBan plugin;
+    private final PunishmentRepository db;
+
+    public CraftersBanPlaceholderExpansion(CraftersBan plugin, PunishmentRepository db) {
+        this.plugin = plugin;
+        this.db = db;
+    }
+
+    @Override
+    public @NotNull String getIdentifier() {
+        return "craftersban";
+    }
+
+    @Override
+    public @NotNull String getAuthor() {
+        return String.join(", ", plugin.getDescription().getAuthors());
+    }
+
+    @Override
+    public @NotNull String getVersion() {
+        return plugin.getDescription().getVersion();
+    }
+
+    @Override
+    public boolean persist() {
+        return true;
+    }
+
+    @Override
+    public @Nullable String onRequest(OfflinePlayer player, @NotNull String params) {
+        if (player == null) return "";
+
+        UUID uuid = player.getUniqueId();
+        String ip = null;
+        if (player.isOnline() && player.getPlayer() != null && player.getPlayer().getAddress() != null) {
+            ip = player.getPlayer().getAddress().getAddress().getHostAddress();
+        }
+
+        // ─── Ban placeholders ─────────────────────────────────────────────
+        if (params.equals("is_banned")) {
+            Punishment ban = db.getActivePunishment(uuid, PunishmentType.BAN);
+            return String.valueOf(ban != null && ban.isActive());
+        }
+
+        if (params.equals("ban_reason")) {
+            Punishment ban = db.getActivePunishment(uuid, PunishmentType.BAN);
+            return ban != null && ban.isActive() ? ban.getReason() : "N/A";
+        }
+
+        if (params.equals("ban_staff")) {
+            Punishment ban = db.getActivePunishment(uuid, PunishmentType.BAN);
+            return ban != null && ban.isActive() ? ban.getStaffName() : "N/A";
+        }
+
+        if (params.equals("ban_expiration")) {
+            Punishment ban = db.getActivePunishment(uuid, PunishmentType.BAN);
+            if (ban == null || !ban.isActive()) return "N/A";
+            return ban.isPermanent() ? "Permanent" : TimeFormatter.formatDate(ban.getEnd());
+        }
+
+        if (params.equals("ban_duration")) {
+            Punishment ban = db.getActivePunishment(uuid, PunishmentType.BAN);
+            if (ban == null || !ban.isActive()) return "N/A";
+            return ban.isPermanent() ? "Permanent" : TimeFormatter.formatDuration(ban.getDuration());
+        }
+
+        if (params.equals("ban_id")) {
+            Punishment ban = db.getActivePunishment(uuid, PunishmentType.BAN);
+            return ban != null && ban.isActive() ? String.valueOf(ban.getTypeId()) : "N/A";
+        }
+
+        if (params.equals("ban_server")) {
+            Punishment ban = db.getActivePunishment(uuid, PunishmentType.BAN);
+            return ban != null && ban.isActive() ? ban.getServer() : "N/A";
+        }
+
+        if (params.equals("ban_is_permanent")) {
+            Punishment ban = db.getActivePunishment(uuid, PunishmentType.BAN);
+            return ban != null && ban.isActive() ? String.valueOf(ban.isPermanent()) : "false";
+        }
+
+        // ─── Mute placeholders ────────────────────────────────────────────
+        if (params.equals("is_muted")) {
+            Punishment mute = db.getActivePunishment(uuid, PunishmentType.MUTE);
+            return String.valueOf(mute != null && mute.isActive());
+        }
+
+        if (params.equals("mute_reason")) {
+            Punishment mute = db.getActivePunishment(uuid, PunishmentType.MUTE);
+            return mute != null && mute.isActive() ? mute.getReason() : "N/A";
+        }
+
+        if (params.equals("mute_staff")) {
+            Punishment mute = db.getActivePunishment(uuid, PunishmentType.MUTE);
+            return mute != null && mute.isActive() ? mute.getStaffName() : "N/A";
+        }
+
+        if (params.equals("mute_expiration")) {
+            Punishment mute = db.getActivePunishment(uuid, PunishmentType.MUTE);
+            if (mute == null || !mute.isActive()) return "N/A";
+            return mute.isPermanent() ? "Permanent" : TimeFormatter.formatDate(mute.getEnd());
+        }
+
+        if (params.equals("mute_duration")) {
+            Punishment mute = db.getActivePunishment(uuid, PunishmentType.MUTE);
+            if (mute == null || !mute.isActive()) return "N/A";
+            return mute.isPermanent() ? "Permanent" : TimeFormatter.formatDuration(mute.getDuration());
+        }
+
+        if (params.equals("mute_id")) {
+            Punishment mute = db.getActivePunishment(uuid, PunishmentType.MUTE);
+            return mute != null && mute.isActive() ? String.valueOf(mute.getTypeId()) : "N/A";
+        }
+
+        if (params.equals("mute_is_permanent")) {
+            Punishment mute = db.getActivePunishment(uuid, PunishmentType.MUTE);
+            return mute != null && mute.isActive() ? String.valueOf(mute.isPermanent()) : "false";
+        }
+
+        // ─── IP-Ban placeholders ──────────────────────────────────────────
+        if (params.equals("is_ip_banned")) {
+            if (ip == null) return "false";
+            Punishment ban = db.getActivePunishmentByIp(ip, PunishmentType.IP_BAN);
+            return String.valueOf(ban != null && ban.isActive());
+        }
+
+        if (params.equals("is_ip_muted")) {
+            if (ip == null) return "false";
+            Punishment mute = db.getActivePunishmentByIp(ip, PunishmentType.IP_MUTE);
+            return String.valueOf(mute != null && mute.isActive());
+        }
+
+        // ─── Shadow ban ───────────────────────────────────────────────────
+        if (params.equals("is_shadowbanned")) {
+            boolean shadowBanned = plugin.getShadowBanManager() != null
+                && plugin.getShadowBanManager().isShadowBanned(uuid);
+            return String.valueOf(shadowBanned);
+        }
+
+        // ─── Statistics placeholders ──────────────────────────────────────
+        if (params.equals("total_bans")) {
+            return String.valueOf(db.countPlayerPunishments(uuid, PunishmentType.BAN)
+                + db.countPlayerPunishments(uuid, PunishmentType.IP_BAN));
+        }
+
+        if (params.equals("total_mutes")) {
+            return String.valueOf(db.countPlayerPunishments(uuid, PunishmentType.MUTE)
+                + db.countPlayerPunishments(uuid, PunishmentType.IP_MUTE));
+        }
+
+        if (params.equals("total_kicks")) {
+            return String.valueOf(db.countPlayerPunishments(uuid, PunishmentType.KICK));
+        }
+
+        if (params.equals("total_warns")) {
+            return String.valueOf(db.countPlayerPunishments(uuid, PunishmentType.WARN));
+        }
+
+        return null;
+    }
+}

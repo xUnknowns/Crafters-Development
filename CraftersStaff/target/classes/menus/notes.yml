@@ -1,0 +1,51 @@
+# 🚀 CraftersStaff - Notes Menu
+menu-title: "<#d555ff><b>Notes Manager</b> <gray>-</gray> Page %craftersstaff_page%"
+size: 54
+
+items:
+  filler:
+    material: "GRAY_STAINED_GLASS_PANE"
+    name: " "
+    slots: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 17, 18, 26, 27, 35, 36, 44, 45, 46, 47, 48, 50, 51, 52, 53]
+    
+  note-item:
+    material: "PAPER"
+    name: "<#f5b841><b>Note #%craftersstaff_id%</b>"
+    lore:
+      - "<gray>Target: <white>%craftersstaff_target%</white></gray>"
+      - "<gray>Staff: <#55ffff>%craftersstaff_staff%</#55ffff></gray>"
+      - "<gray>Date: <white>%craftersstaff_date%</white></gray>"
+      - "<gray>Status: %craftersstaff_status%</gray>"
+      - ""
+      - "<gray>Content:</gray>"
+      - "<white>%craftersstaff_content%</white>"
+      - ""
+      - "<#ff5555><b>Left-Click</b> <gray>»</gray> <white>Delete</white>"
+      - "<#f5b841><b>Right-Click</b> <gray>»</gray> <white>Set Status/Attend</white>"
+
+  previous-page:
+    material: "ARROW"
+    name: "<#f5b841><b>Previous Page</b>"
+    lore:
+      - "<gray>Go to page <white>%craftersstaff_prev_page%</white></gray>"
+    slot: 48
+
+  next-page:
+    material: "ARROW"
+    name: "<#f5b841><b>Next Page</b>"
+    lore:
+      - "<gray>Go to page <white>%craftersstaff_next_page%</white></gray>"
+    slot: 50
+
+  close-button:
+    material: "ARROW"
+    name: "<#ff5555><b>Close</b>"
+    lore:
+      - "<gray>Click to close</gray>"
+    slot: 49
+
+status-labels:
+  pending: "<#55ff55><b>✔ PENDING</b>"
+  in_progress: "<#f5b841><b>⚠ IN PROGRESS</b>"
+  resolved: "<#55ff55><b>✔ COMPLETED</b>"
+

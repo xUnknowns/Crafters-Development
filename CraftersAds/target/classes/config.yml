@@ -1,0 +1,74 @@
+# CraftersAds Configuration
+
+settings:
+  # Maximum length of an ad message
+  max-message-length: 256
+  # Banned words in ad messages
+  banned-words:
+    - "fuck"
+    - "shit"
+  # Default color if none is specified
+  default-color: "#FFFFFF"
+  
+database:
+  # sqlite or mysql
+  type: sqlite
+  mysql:
+    host: "localhost"
+    port: 3306
+    database: "craftersads"
+    username: "root"
+    password: ""
+    pool:
+      maximum-pool-size: 10
+      minimum-idle: 2
+      max-lifetime: 1800000
+      connection-timeout: 30000
+
+webhook:
+  enabled: false
+  url: "https://discord.com/api/webhooks/your-id/your-token"
+  bot-name: "CraftersAds"
+  avatar-url: "https://minotar.net/helm/Crafters/128.png"
+broadcast:
+  format: "<hover:show_text:'%craftersads_owner_hover%'><gradient:%craftersads_color%:white>[AD] %craftersads_message%</gradient></hover>"
+  owner-hover:
+    enabled: true
+    template: |
+      <gradient:#00c6ff:#0072ff><bold>%player_name%</bold></gradient>
+      <gray>─────────────────
+      <white>💰 Balance: <green>%vault_eco_balance_formatted%
+      <white>⏱ Playtime: <aqua>%statistic_time_played%
+      <white>📢 Ads Published: <yellow>%craftersads_total_sent%
+      <white>🏷 Tier used: <light_purple>%craftersads_tier%
+      <gray>─────────────────
+
+tiers:
+  # The permission needed is craftersads.tier.<name>
+  basic:
+    permission: "craftersads.tier.basic"
+    # Available durations for this tier
+    durations:
+      - "10m"
+      - "30m"
+      - "1h"
+    # Cost per advertisement
+    price: 1000
+    # Enable setting custom titles
+    title-enabled: false
+    # Allows the player to cancel their ad once published
+    allow-cancel-by-owner: true
+    # Cooldown before posting another ad
+    cooldown: "5m"
+    
+  premium:
+    permission: "craftersads.tier.premium"
+    durations:
+      - "1h"
+      - "3h"
+      - "12h"
+      - "24h"
+    price: 5000
+    title-enabled: true
+    allow-cancel-by-owner: true
+    cooldown: "1m"

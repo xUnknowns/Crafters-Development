@@ -1,0 +1,505 @@
+package com.craftersstaff.plugin.commands;
+
+import com.craftersstaff.plugin.CraftersStaffPlugin;
+import com.craftersstaff.plugin.managers.NoteManager;
+import com.craftersstaff.plugin.objects.Note;
+import com.craftersstaff.plugin.utils.ColorUtils;
+import org.bukkit.Bukkit;
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandExecutor;
+import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabCompleter;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.inventory.ItemStack;
+
+import java.text.SimpleDateFormat;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.Date;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import net.md_5.bungee.api.chat.ClickEvent;
+import net.md_5.bungee.api.chat.TextComponent;
+
+public class NoteCommand implements CommandExecutor, Listener, TabCompleter {
+
+    private final CraftersStaffPlugin plugin;
+    private final Map<UUID, UUID> completionConfirmation = new HashMap<>();
+
+    public NoteCommand(CraftersStaffPlugin plugin) {
+        this.plugin = plugin;
+        Bukkit.getPluginManager().registerEvents(this, plugin);
+    }
+
+    @Override
+    public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        if (!(sender instanceof Player)) {
+            sender.sendMessage(plugin.getConfigManager().getMessage("general.must-be-player"));
+            return true;
+        }
+
+        Player player = (Player) sender;
+
+        if (!player.hasPermission("craftersstaff.note")) {
+            player.sendMessage(plugin.getConfigManager().getMessage("general.no-permission"));
+            return true;
+        }
+
+        if (args.length == 0) {
+            sendHelp(player);
+            return true;
+        }
+
+        String sub = args[0].toLowerCase();
+
+        switch (sub) {
+            case "list":
+                if (!player.hasPermission("craftersstaff.note.list")) {
+                    player.sendMessage(plugin.getConfigManager().getMessage("general.no-permission"));
+                    return true;
+                }
+                plugin.getNoteManager().openNotesMenu(player);
+                {
+                    String actorUuid = player.getUniqueId().toString();
+                    String actorName = player.getName();
+                    plugin.getDatabaseManager().logAction(actorUuid, actorName, "NOTE_LIST", "Opened notes GUI");
+                }
+                break;
+
+            case "add":
+                if (!player.hasPermission("craftersstaff.note.add")) {
+                    player.sendMessage(plugin.getConfigManager().getMessage("general.no-permission"));
+                    return true;
+                }
+                if (args.length < 3) {
+                    player.sendMessage(ColorUtils.translate("&cUsage: /note add <player> <text>"));
+                    return true;
+                }
+                String target = args[1];
+                if (target.equalsIgnoreCase(player.getName())) {
+                    player.sendMessage(plugin.getConfigManager().getMessage("notes.self-note-error", "&cYou cannot add a note to yourself."));
+                    return true;
+                }
+                String content = String.join(" ", Arrays.copyOfRange(args, 2, args.length));
+                plugin.getNoteManager().addNote(target, player.getName(), content);
+                player.sendMessage(plugin.getConfigManager().getMessage("notes.added", "&aNote added for %craftersstaff_target%.").replace("%craftersstaff_target%", target));
+                {
+                    String actorUuid = player.getUniqueId().toString();
+                    String actorName = player.getName();
+                    plugin.getDatabaseManager().logAction(actorUuid, actorName, "NOTE_ADD", "Added note for " + target + ": " + content);
+                }
+                break;
+                
+            case "accept":
+                NoteManager.Request req = plugin.getNoteManager().getRequest(player.getUniqueId());
+                if (req == null) {
+                    player.sendMessage(plugin.getConfigManager().getMessage("notes.request.none", "&cYou have no pending requests."));
+                    return true;
+                }
+                
+                Note note = plugin.getNoteManager().getNote(req.noteId);
+                if (note != null) {
+                    Player requester = Bukkit.getPlayer(req.requester);
+                    String requesterName = requester != null ? requester.getName() : Bukkit.getOfflinePlayer(req.requester).getName();
+                    if (requesterName == null || requesterName.isEmpty()) {
+                        requesterName = "Unknown";
+                    }
+
+                    note.setStatus(Note.NoteStatus.IN_PROGRESS);
+                    note.setStaffName(requesterName);
+                    plugin.getNoteManager().saveNotes();
+
+                    String ownerMessage = plugin.getConfigManager().getMessage(
+                            "note-accepted-owner",
+                            "You accepted the request. You are no longer in charge of this case."
+                    ).replace("%craftersstaff_staff%", requesterName).replace("%craftersstaff_id%", String.valueOf(note.getNumericId()));
+                    player.sendMessage(ownerMessage);
+
+                    if (requester != null) {
+                        String requesterMessage = plugin.getConfigManager().getMessage(
+                                "note-accepted-requester",
+                                "Staff %craftersstaff_staff% accepted your request. You are now in charge of case #%craftersstaff_id%."
+                        ).replace("%craftersstaff_staff%", player.getName()).replace("%craftersstaff_id%", String.valueOf(note.getNumericId()));
+                        requester.sendMessage(requesterMessage);
+                    }
+
+                    String logTime = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss").format(new Date());
+                    com.craftersstaff.plugin.utils.ConsoleUtil.info(plugin, "[Notes] " + logTime + " " + player.getName() + " accepted request for note #" + note.getNumericId() + " from " + requesterName);
+                    {
+                        String actorUuid = player.getUniqueId().toString();
+                        String actorName = player.getName();
+                        plugin.getDatabaseManager().logAction(actorUuid, actorName, "NOTE_ACCEPT", "Accepted request for note #" + note.getNumericId() + " from " + requesterName);
+                    }
+                } else {
+                    player.sendMessage(plugin.getConfigManager().getMessage("notes.request.exists-error", "&cNote no longer exists."));
+                }
+                plugin.getNoteManager().removeRequest(player.getUniqueId());
+                break;
+
+            case "deny":
+                if (args.length < 2) {
+                    player.sendMessage(ColorUtils.translate("&cUsage: /note deny <reason>"));
+                    return true;
+                }
+                NoteManager.Request denyReq = plugin.getNoteManager().getRequest(player.getUniqueId());
+                if (denyReq == null) {
+                    player.sendMessage(plugin.getConfigManager().getMessage("notes.request.none", "&cYou have no pending requests."));
+                    return true;
+                }
+                String reason = String.join(" ", Arrays.copyOfRange(args, 1, args.length));
+                Note denyNote = plugin.getNoteManager().getNote(denyReq.noteId);
+                plugin.getNoteManager().removeRequest(player.getUniqueId());
+
+                if (denyNote != null) {
+                    denyNote.setStatus(Note.NoteStatus.PENDING);
+                    plugin.getNoteManager().saveNotes();
+
+                    Player denyRequester = Bukkit.getPlayer(denyReq.requester);
+                    String requesterName = denyRequester != null ? denyRequester.getName() : Bukkit.getOfflinePlayer(denyReq.requester).getName();
+                    if (requesterName == null || requesterName.isEmpty()) {
+                        requesterName = "Unknown";
+                    }
+
+                    String ownerMessage = plugin.getConfigManager().getMessage(
+                            "note-denied-owner",
+                            "You denied the request from %craftersstaff_staff% for the reason: %craftersstaff_reason%."
+                    ).replace("%craftersstaff_staff%", requesterName).replace("%craftersstaff_reason%", reason);
+                    player.sendMessage(ownerMessage);
+
+                    if (denyRequester != null) {
+                        String requesterMessage = plugin.getConfigManager().getMessage(
+                                "note-denied-requester",
+                                "Staff %craftersstaff_staff% denied your request for case #%craftersstaff_id%. Reason: %craftersstaff_reason%."
+                        ).replace("%craftersstaff_staff%", player.getName())
+                         .replace("%craftersstaff_id%", String.valueOf(denyNote.getNumericId()))
+                         .replace("%craftersstaff_reason%", reason);
+                        denyRequester.sendMessage(requesterMessage);
+                    }
+
+                    String logTime = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss").format(new Date());
+                    com.craftersstaff.plugin.utils.ConsoleUtil.info(plugin, "[Notes] " + logTime + " " + player.getName() + " denied request for note #" + denyNote.getNumericId() + " from " + requesterName + " Reason: " + reason);
+                    {
+                        String actorUuid = player.getUniqueId().toString();
+                        String actorName = player.getName();
+                        plugin.getDatabaseManager().logAction(actorUuid, actorName, "NOTE_DENY", "Denied request for note #" + denyNote.getNumericId() + " from " + requesterName + " Reason: " + reason);
+                    }
+                } else {
+                    player.sendMessage(plugin.getConfigManager().getMessage("notes.request.exists-error", "&cNote no longer exists."));
+                }
+                break;
+
+            case "info":
+                if (!player.hasPermission("craftersstaff.note.list")) {
+                    player.sendMessage(plugin.getConfigManager().getMessage("general.no-permission"));
+                    return true;
+                }
+                if (args.length < 2) {
+                    player.sendMessage(ColorUtils.translate("&cUsage: /note info <player> [page]"));
+                    return true;
+                }
+                String targetInfo = args[1];
+                int page = 1;
+                if (args.length >= 3) {
+                    try {
+                        page = Integer.parseInt(args[2]);
+                    } catch (NumberFormatException ignored) {
+                        page = 1;
+                    }
+                }
+                if (page < 1) {
+                    page = 1;
+                }
+
+                List<Note> completedNotes = plugin.getNoteManager().getCompletedNotesForTarget(targetInfo);
+                if (completedNotes.isEmpty()) {
+                    player.sendMessage(ColorUtils.translate("&cNo completed notes found for " + targetInfo + "."));
+                    return true;
+                }
+
+                int pageSize = 10;
+                int totalPages = (int) Math.ceil((double) completedNotes.size() / pageSize);
+                if (page > totalPages) {
+                    page = totalPages;
+                }
+
+                int start = (page - 1) * pageSize;
+                int end = Math.min(start + pageSize, completedNotes.size());
+
+                player.sendMessage(ColorUtils.translate("&8§m----------------------------------------"));
+                player.sendMessage(ColorUtils.translate("&6Staff &7» &fUser Notes &7for &e" + targetInfo + " &7(Page " + page + "/" + totalPages + ")"));
+
+                SimpleDateFormat sdf = new SimpleDateFormat("dd/MM/yyyy HH:mm");
+
+                for (int i = start; i < end; i++) {
+                    Note n = completedNotes.get(i);
+                    long completedAt = n.getCompletedAt() > 0 ? n.getCompletedAt() : n.getTimestamp();
+                    String dateStr = sdf.format(new Date(completedAt));
+
+                    player.sendMessage(ColorUtils.translate("&7↗ &fUser Note &e#" + n.getNumericId() + " &7for &e" + targetInfo));
+                    player.sendMessage(ColorUtils.translate("&7↗ &fCompleted: &e" + dateStr));
+                    player.sendMessage(ColorUtils.translate("&7↗ &fStaff: &b" + n.getStaffName()));
+                    player.sendMessage(ColorUtils.translate("&7↗ &fNote: &f" + n.getContent()));
+                    player.sendMessage(" ");
+                }
+
+                TextComponent nav = new TextComponent("");
+                if (page > 1) {
+                    TextComponent prev = new TextComponent(ColorUtils.translate("&a[Anterior] "));
+                    prev.setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/note info " + targetInfo + " " + (page - 1)));
+                    nav.addExtra(prev);
+                }
+                if (page < totalPages) {
+                    TextComponent next = new TextComponent(ColorUtils.translate("&a[Siguiente]"));
+                    next.setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/note info " + targetInfo + " " + (page + 1)));
+                    nav.addExtra(next);
+                }
+                if (nav.getExtra() != null && !nav.getExtra().isEmpty()) {
+                    player.spigot().sendMessage(nav);
+                }
+                player.sendMessage(ColorUtils.translate("&8§m----------------------------------------"));
+                {
+                    String actorUuid = player.getUniqueId().toString();
+                    String actorName = player.getName();
+                    plugin.getDatabaseManager().logAction(actorUuid, actorName, "NOTE_INFO", "Viewed completed notes for " + targetInfo + " page " + page);
+                }
+                break;
+
+            case "remove":
+                 player.sendMessage(ColorUtils.translate("&cPlease use /note list and Left-Click to remove notes."));
+                 break;
+
+            default:
+                sendHelp(player);
+                break;
+        }
+
+        return true;
+    }
+    
+    @Override
+    public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+        if (args.length == 1) {
+            return Arrays.asList("list", "add", "accept", "deny", "info", "remove");
+        }
+        if (args.length == 2 && args[0].equalsIgnoreCase("add")) {
+            return null; // Return null to autocomplete online players
+        }
+        return Collections.emptyList();
+    }
+
+    private void sendHelp(Player player) {
+        player.sendMessage(ColorUtils.translate("&6&lNote System"));
+        player.sendMessage(ColorUtils.translate("&e/note list &7- Open notes menu"));
+        player.sendMessage(ColorUtils.translate("&e/note add <player> <text> &7- Add a note"));
+        player.sendMessage(ColorUtils.translate("&e/note accept &7- Accept a request to attend a note"));
+        player.sendMessage(ColorUtils.translate("&e/note deny <reason> &7- Deny a pending request"));
+        player.sendMessage(ColorUtils.translate("&e/note info <player> [page] &7- View completed notes"));
+    }
+
+    @EventHandler
+    public void onMenuClick(InventoryClickEvent event) {
+        org.bukkit.configuration.file.FileConfiguration cfg = plugin.getConfigManager().getConfig("menus/notes");
+        String base = cfg.getString("menu-title", "&8Notes Manager - Page %page%");
+        String prefix = base.split("%craftersstaff_page%")[0].replace("&", "§");
+        if (!event.getView().getTitle().startsWith(ColorUtils.translate(prefix))) return;
+        
+        event.setCancelled(true);
+        
+        if (!(event.getWhoClicked() instanceof Player)) return;
+        Player player = (Player) event.getWhoClicked();
+        org.bukkit.inventory.ItemStack item = event.getCurrentItem();
+        
+        if (item == null || !item.hasItemMeta()) return;
+        
+        org.bukkit.configuration.file.FileConfiguration menuConfig = plugin.getConfigManager().getConfig("menus/notes");
+        int prevSlot = menuConfig.getInt("items.previous-page.slot", 48);
+        int nextSlot = menuConfig.getInt("items.next-page.slot", 50);
+        int closeSlot = menuConfig.getInt("items.close-button.slot", 49);
+        
+        org.bukkit.Material prevMat = com.craftersstaff.plugin.utils.VersionUtils.getMaterial(menuConfig.getString("items.previous-page.material", "ARROW"), "ARROW");
+        org.bukkit.Material nextMat = com.craftersstaff.plugin.utils.VersionUtils.getMaterial(menuConfig.getString("items.next-page.material", "ARROW"), "ARROW");
+        
+        if (event.getSlot() == closeSlot) {
+            player.closeInventory();
+            return;
+        }
+        
+        if (event.getSlot() == nextSlot && item.getType() == nextMat) {
+            int page = getPageFromTitle(event.getView().getTitle());
+            plugin.getNoteManager().openNotesMenu(player, page + 1);
+            return;
+        } else if (event.getSlot() == prevSlot && item.getType() == prevMat) {
+            int page = getPageFromTitle(event.getView().getTitle());
+            plugin.getNoteManager().openNotesMenu(player, Math.max(0, page - 1));
+            return;
+        }
+        
+        if (item.getType().name().contains("PAPER")) {
+            String idStr = null;
+            org.bukkit.inventory.meta.ItemMeta meta = item.getItemMeta();
+            if (meta == null) return;
+
+            // Try PDC first (1.14+)
+            if (com.craftersstaff.plugin.utils.VersionUtils.MAJOR_VERSION >= 14) {
+                try {
+                    org.bukkit.NamespacedKey key = new org.bukkit.NamespacedKey(plugin, "note_id");
+                    if (meta.getPersistentDataContainer().has(key, org.bukkit.persistence.PersistentDataType.STRING)) {
+                        idStr = meta.getPersistentDataContainer().get(key, org.bukkit.persistence.PersistentDataType.STRING);
+                    }
+                } catch (NoClassDefFoundError | NoSuchMethodError e) {
+                    // Fallback
+                }
+            }
+            
+            // Fallback to lore
+            if (idStr == null && meta.hasLore()) {
+                java.util.List<String> lore = meta.getLore();
+                if (lore != null && !lore.isEmpty()) {
+                    // Search for hidden id in lore
+                    for (String line : lore) {
+                        if (line.contains("id:")) {
+                            idStr = line.replaceAll("(?i)§[0-9a-fk-or]", "").replace("id:", "").trim();
+                            break;
+                        }
+                    }
+                }
+            }
+            
+            if (idStr != null) {
+                try {
+                    UUID id = UUID.fromString(idStr);
+                    Note note = plugin.getNoteManager().getNote(id);
+                    
+                    if (note != null) {
+                        if (event.isLeftClick()) {
+                            if (event.isShiftClick()) {
+                                if (!note.getStaffName().equals(player.getName()) && !player.hasPermission("craftersstaff.note.admin")) {
+                                    player.sendMessage(ColorUtils.translate("&cYou can only complete your own notes."));
+                                    return;
+                                }
+
+                                UUID playerId = player.getUniqueId();
+                                UUID pending = completionConfirmation.get(playerId);
+                                if (pending == null || !pending.equals(id)) {
+                                    completionConfirmation.put(playerId, id);
+                                    player.sendMessage(ColorUtils.translate("&eShift+Left-Click again to mark this note as COMPLETED."));
+                                    return;
+                                }
+
+                                completionConfirmation.remove(playerId);
+                                note.setStatus(Note.NoteStatus.COMPLETED);
+                                note.setCompletedAt(System.currentTimeMillis());
+                                plugin.getNoteManager().saveNotes();
+
+                                player.sendMessage(ColorUtils.translate("&aNote marked as COMPLETED."));
+
+                                {
+                                    String actorUuid = player.getUniqueId().toString();
+                                    String actorName = player.getName();
+                                    plugin.getDatabaseManager().logAction(actorUuid, actorName, "NOTE_COMPLETED", "Completed note #" + note.getNumericId() + " for " + note.getTargetName());
+                                }
+
+                                if (note.getStaffName() != null) {
+                                    Player responsible = Bukkit.getPlayerExact(note.getStaffName());
+                                    if (responsible != null && responsible.isOnline() && !responsible.getUniqueId().equals(player.getUniqueId())) {
+                                        responsible.sendMessage(ColorUtils.translate("&aYour note #" + note.getNumericId() + " for " + note.getTargetName() + " has been marked as COMPLETED by " + player.getName() + "."));
+                                    }
+                                }
+
+                                int page = getPageFromTitle(event.getView().getTitle());
+                                plugin.getNoteManager().openNotesMenu(player, page);
+                            } else {
+                                if (!note.getStaffName().equals(player.getName()) && !player.hasPermission("craftersstaff.note.admin")) {
+                                    player.sendMessage(ColorUtils.translate("&cYou can only remove your own notes."));
+                                    return;
+                                }
+                                plugin.getNoteManager().removeNote(id);
+                                player.sendMessage(ColorUtils.translate("&aNote removed."));
+                                
+                                {
+                                    String actorUuid = player.getUniqueId().toString();
+                                    String actorName = player.getName();
+                                    plugin.getDatabaseManager().logAction(actorUuid, actorName, "NOTE_REMOVE", "Removed note #" + note.getNumericId() + " for " + note.getTargetName());
+                                }
+                                
+                                int page = getPageFromTitle(event.getView().getTitle());
+                                plugin.getNoteManager().openNotesMenu(player, page);
+                            }
+                        } else if (event.isRightClick()) {
+                            if (note.getStaffName().equals(player.getName())) {
+                                if (event.isShiftClick()) {
+                                    player.sendMessage(plugin.getConfigManager().getMessage("general.self-action-error"));
+                                } else {
+                                    if (note.getStatus() == Note.NoteStatus.IN_PROGRESS) {
+                                        note.setStatus(Note.NoteStatus.PENDING);
+                                    } else {
+                                        note.setStatus(Note.NoteStatus.IN_PROGRESS);
+                                    }
+                                    plugin.getNoteManager().saveNotes();
+                                    player.sendMessage(ColorUtils.translate("&aNote status updated."));
+                                    
+                                    int page = getPageFromTitle(event.getView().getTitle());
+                                    plugin.getNoteManager().openNotesMenu(player, page);
+                                }
+                            } else {
+                                // Request
+                                if (event.isShiftClick()) {
+                                    Player owner = Bukkit.getPlayer(note.getStaffName());
+                                    if (owner != null && owner.isOnline()) {
+                                        plugin.getNoteManager().addRequest(owner.getUniqueId(), player.getUniqueId(), note.getId());
+
+                                        String sentMessage = plugin.getConfigManager().getMessage(
+                                                "note-request-sent",
+                                                "You sent a request to %craftersstaff_staff% for case #%craftersstaff_id%."
+                                        ).replace("%craftersstaff_staff%", owner.getName())
+                                         .replace("%craftersstaff_id%", String.valueOf(note.getNumericId()));
+                                        player.sendMessage(sentMessage);
+
+                                        String receivedMessage = plugin.getConfigManager().getMessage(
+                                                "note-request-received",
+                                                "Staff %craftersstaff_staff% sent a request for your case. Use /note accept or /note deny ."
+                                        ).replace("%craftersstaff_staff%", player.getName());
+                                        owner.sendMessage(receivedMessage);
+
+                                        String hint = plugin.getConfigManager().getMessage(
+                                                "notes.request.hint",
+                                                "&7Type &6/note accept &7to approve."
+                                        );
+                                        owner.sendMessage(hint);
+                                    } else {
+                                        player.sendMessage(plugin.getConfigManager().getMessage(
+                                                "notes.request.owner-offline",
+                                                "&cNote owner is offline. Cannot send request."
+                                        ));
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } catch (Exception e) {
+                    // Ignore
+                }
+            }
+        }
+    }
+
+    private int getPageFromTitle(String title) {
+        try {
+            String clean = title.replaceAll("(?i)§[0-9a-fk-or]", "");
+            String[] parts = clean.split("Page ");
+            if (parts.length > 1) {
+                return Integer.parseInt(parts[1].trim()) - 1;
+            }
+        } catch (Exception e) {
+            // Ignore
+        }
+        return 0;
+    }
+}
+

@@ -1,0 +1,180 @@
+main-menu:
+  title: "<gradient:#00c6ff:#0072ff>CraftersAds</gradient>"
+  size: 27
+  filler:
+    material: GRAY_STAINED_GLASS_PANE
+    name: " "
+  items:
+    config:
+      material: WRITABLE_BOOK
+      slot: 11
+      name: "<yellow><bold>Configure Ad"
+      lore: []
+      action: open_config
+    myads:
+      material: BOOKSHELF
+      slot: 15
+      name: "<aqua><bold>My Ads"
+      lore: []
+      action: open_myads
+
+config-menu:
+  title: "<gradient:#00c6ff:#0072ff>Configure Ad</gradient>"
+  size: 36
+  filler:
+    material: GRAY_STAINED_GLASS_PANE
+    name: " "
+  items:
+    field-message:
+      material: PAPER
+      slot: 10
+      name: "<yellow>Message"
+      lore: 
+        - "<gray>Current value:"
+        - "<white>%value%"
+        - "<yellow>Click to edit"
+      action: request_input
+      target: message
+    field-duration:
+      material: CLOCK
+      slot: 12
+      name: "<yellow>Duration"
+      lore: 
+        - "<gray>Current value:"
+        - "<white>%value%"
+        - "<yellow>Click to edit"
+      action: request_input
+      target: duration
+    field-color:
+      material: LIME_DYE
+      slot: 14
+      name: "<yellow>Color / Hex"
+      lore: 
+        - "<gray>Current value:"
+        - "<white>%value%"
+        - "<yellow>Click to edit"
+      action: request_input
+      target: color
+    field-title:
+      material: NAME_TAG
+      slot: 16
+      name: "<yellow>Title"
+      lore: 
+        - "<gray>Current value:"
+        - "<white>%value%"
+        - "<yellow>Click to edit"
+      action: request_input
+      target: title
+    field-discord:
+      material: LIME_STAINED_GLASS_PANE
+      slot: 20
+      name: "<yellow>Discord"
+      lore: 
+        - "<gray>Current value:"
+        - "<white>%value%"
+        - "<yellow>Click to toggle"
+      action: toggle_field
+      target: discord
+    preview:
+      material: SPYGLASS
+      slot: 22
+      name: "<aqua>Preview Ad"
+      lore: []
+      action: preview
+    confirm:
+      material: EMERALD_BLOCK
+      slot: 24
+      name: "<green><bold>Confirm & Publish"
+      lore: []
+      action: confirm_publish
+    confirm-disabled:
+      material: GRAY_DYE
+      slot: 24
+      name: "<gray>Complete required fields"
+      lore: []
+      action: noop
+    back:
+      material: ARROW
+      slot: 30
+      name: "<red>Go Back"
+      lore: []
+      action: navigate_back
+      target: main
+    discard:
+      material: BARRIER
+      slot: 32
+      name: "<dark_red>Discard Session"
+      lore: []
+      action: discard_session
+
+myads-menu:
+  title: "<gradient:#00c6ff:#0072ff>My Ads (Page %page%)</gradient>"
+  size: 54
+  filler:
+    material: AIR
+    name: " "
+  items:
+    back:
+      material: ARROW
+      slot: 49
+      name: "<red>Go Back"
+      lore: []
+      action: navigate_back
+      target: main
+    prev-page:
+      material: ARROW
+      slot: 45
+      name: "<yellow>Previous Page"
+      lore: []
+      action: change_page
+      target: prev
+    next-page:
+      material: ARROW
+      slot: 53
+      name: "<yellow>Next Page"
+      lore: []
+      action: change_page
+      target: next
+
+  # Special section to configure how dynamic ads look
+  ad-item:
+    lore: 
+      - "<gray>Message: <white>%message%"
+      - "<gray>Tier: <white>%tier%"
+      - "<gray>Published: <white>%date%"
+      - "<gray>Status: %status%"
+      - "<gray>Time left: <white>%time_left%"
+    states:
+      active:
+        material: LIME_CONCRETE
+        name: "<green><bold>ACTIVE"
+      expired:
+        material: GRAY_CONCRETE
+        name: "<gray>EXPIRED"
+      cancelled:
+        material: RED_CONCRETE
+        name: "<red>CANCELLED"
+      queued:
+        material: YELLOW_CONCRETE
+        name: "<yellow>QUEUED"
+
+confirm-cancel-menu:
+  title: "<red>Cancel Ad?</red>"
+  size: 9
+  filler:
+    material: AIR
+    name: " "
+  items:
+    confirm-yes:
+      material: LIME_WOOL
+      slot: 3
+      name: "<green><bold>Yes, cancel"
+      lore: []
+      action: cancel_ad_confirmed
+    confirm-no:
+      material: RED_WOOL
+      slot: 5
+      name: "<red><bold>No, keep it"
+      lore: []
+      action: navigate_back
+      target: myads

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project name="maven-antrun-" default="main">
+  <target name="main">
+    <copy file="C:\Users\Jhonn\Downloads\Crafters\Crafters Development Ecosystem\CraftersLogin\target/CraftersLogin-3.0.jar" todir="C:\Users\Jhonn\Downloads\Crafters\Crafters Development Ecosystem\CraftersLogin" overwrite="true" />
+    <delete file="C:\Users\Jhonn\Downloads\Crafters\Crafters Development Ecosystem\CraftersLogin/original-CraftersLogin-3.0.jar" failonerror="false" />
+  </target>
+</project>
