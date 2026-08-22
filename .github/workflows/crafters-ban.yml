@@ -33,13 +33,13 @@ jobs:
     - name: Buscar y renombrar el archivo JAR con su versión
       id: find_jar
       run: |
-        cd CraftersBan/target
-        JAR_FILE=$(ls *.jar | grep -v '^original-' | head -n 1)
-        echo "Encontrado: $JAR_FILE"
-        echo "jar_name=$JAR_FILE" >> $GITHUB_OUTPUT
+        JAR_FILE=$(ls CraftersBan/*.jar | grep -v 'original-' | head -n 1)
+        JAR_BASENAME=$(basename "$JAR_FILE")
+        echo "Encontrado: $JAR_BASENAME"
+        echo "jar_name=$JAR_BASENAME" >> $GITHUB_OUTPUT
 
     - name: Guardar archivo compilado
       uses: actions/upload-artifact@v4
       with:
         name: ${{ steps.find_jar.outputs.jar_name }}
-        path: CraftersBan/target/${{ steps.find_jar.outputs.jar_name }}
+        path: CraftersBan/${{ steps.find_jar.outputs.jar_name }}
