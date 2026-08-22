@@ -1,7 +1,6 @@
 package dev.xunknown.craftersban.proxy.bungee;
 
 import dev.xunknown.craftersban.api.models.Punishment;
-import dev.xunknown.craftersban.network.BackendNetworkBridge;
 import dev.xunknown.craftersban.network.NetworkCodec;
 import dev.xunknown.craftersban.network.NetworkPayload;
 import dev.xunknown.craftersban.proxy.ProxyCoordinator;
@@ -63,13 +62,13 @@ public class CraftersBanBungeeBootstrap extends Plugin implements Listener {
             return;
         }
 
-        getProxy().registerChannel(BackendNetworkBridge.CHANNEL);
+        getProxy().registerChannel(NetworkPayload.CHANNEL);
         getProxy().getPluginManager().registerListener(this, this);
     }
 
     @Override
     public void onDisable() {
-        getProxy().unregisterChannel(BackendNetworkBridge.CHANNEL);
+        getProxy().unregisterChannel(NetworkPayload.CHANNEL);
         if (coordinator != null) {
             coordinator.disable();
         }
@@ -79,7 +78,7 @@ public class CraftersBanBungeeBootstrap extends Plugin implements Listener {
 
     @EventHandler
     public void onPluginMessage(PluginMessageEvent event) {
-        if (!BackendNetworkBridge.CHANNEL.equals(event.getTag())) {
+        if (!NetworkPayload.CHANNEL.equals(event.getTag())) {
             return;
         }
 
@@ -128,7 +127,7 @@ public class CraftersBanBungeeBootstrap extends Plugin implements Listener {
         if (decoded != null && decoded.getTargetServer() != null && !decoded.getTargetServer().isBlank()) {
             ServerInfo target = getProxy().getServerInfo(decoded.getTargetServer());
             if (target != null) {
-                target.sendData(BackendNetworkBridge.CHANNEL, result.forwardPayload, true);
+                target.sendData(NetworkPayload.CHANNEL, result.forwardPayload, true);
             }
             return;
         }
@@ -248,7 +247,7 @@ public class CraftersBanBungeeBootstrap extends Plugin implements Listener {
             if (skipServer != null && serverInfo.getName().equalsIgnoreCase(skipServer)) {
                 continue;
             }
-            serverInfo.sendData(BackendNetworkBridge.CHANNEL, payload, true);
+            serverInfo.sendData(NetworkPayload.CHANNEL, payload, true);
         }
     }
 }

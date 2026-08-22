@@ -15,7 +15,6 @@ import com.velocitypowered.api.proxy.messages.ChannelIdentifier;
 import com.velocitypowered.api.proxy.messages.MinecraftChannelIdentifier;
 import com.velocitypowered.api.proxy.server.RegisteredServer;
 import dev.xunknown.craftersban.api.models.Punishment;
-import dev.xunknown.craftersban.network.BackendNetworkBridge;
 import dev.xunknown.craftersban.network.NetworkCodec;
 import dev.xunknown.craftersban.network.NetworkPayload;
 import dev.xunknown.craftersban.proxy.ProxyCoordinator;
@@ -38,7 +37,7 @@ import org.slf4j.Logger;
  *
  * <h3>Two notification channels</h3>
  * <ol>
- *   <li><b>Plugin messaging</b> – {@link BackendNetworkBridge#CHANNEL}.
+ *   <li><b>Plugin messaging</b> – {@link NetworkPayload#CHANNEL}.
  *       Requires a backend player to carry the message.</li>
  *   <li><b>Internal TCP</b> – opened by {@link ProxyCoordinator}.
  *       Works with zero players online on any backend.</li>
@@ -61,7 +60,7 @@ public class CraftersBanVelocityBootstrap {
         this.proxyServer       = proxyServer;
         this.logger            = logger;
         this.dataDirectory     = dataDirectory;
-        this.channelIdentifier = MinecraftChannelIdentifier.from(BackendNetworkBridge.CHANNEL);
+        this.channelIdentifier = MinecraftChannelIdentifier.from(NetworkPayload.CHANNEL);
     }
 
     @Subscribe
