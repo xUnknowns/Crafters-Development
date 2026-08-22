@@ -20,10 +20,6 @@
             <groupId>dev.xunknown</groupId>
             <artifactId>craftersban-core</artifactId>
         </dependency>
-        <dependency>
-            <groupId>dev.xunknown</groupId>
-            <artifactId>craftersban-proxy</artifactId>
-        </dependency>
 
         <!-- Spigot / Paper -->
         <dependency>

@@ -15,7 +15,6 @@ import org.bukkit.plugin.messaging.PluginMessageListener;
 import net.kyori.adventure.text.Component;
 
 public class BackendNetworkBridge implements PluginMessageListener {
-    public static final String CHANNEL = "craftersban:network";
     private static final UUID ZERO_UUID = UUID.fromString("00000000-0000-0000-0000-000000000000");
 
     private final CraftersBan plugin;
@@ -32,8 +31,8 @@ public class BackendNetworkBridge implements PluginMessageListener {
             plugin.getLogger().info("[Network] DB centralizada detectada. Bridge proxy desactivado.");
             return;
         }
-        plugin.getServer().getMessenger().registerOutgoingPluginChannel(plugin, CHANNEL);
-        plugin.getServer().getMessenger().registerIncomingPluginChannel(plugin, CHANNEL, this);
+        plugin.getServer().getMessenger().registerOutgoingPluginChannel(plugin, NetworkPayload.CHANNEL);
+        plugin.getServer().getMessenger().registerIncomingPluginChannel(plugin, NetworkPayload.CHANNEL, this);
 
         // ── TCP client (optional) ──────────────────────────────────
         String proxyHost = plugin.getConfigManager().getProxyTcpHost();

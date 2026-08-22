@@ -6,6 +6,7 @@ import dev.xunknown.craftersban.api.models.PunishmentType;
 import java.util.UUID;
 
 public class NetworkPayload {
+    public static final String CHANNEL = "craftersban:network";
     private static final String ZERO_UUID = "00000000-0000-0000-0000-000000000000";
 
     @SerializedName("type")
