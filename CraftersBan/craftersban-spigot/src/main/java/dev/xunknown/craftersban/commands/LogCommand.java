@@ -76,7 +76,6 @@ public class LogCommand implements CommandExecutor {
             }
 
             int limit = 10;
-            int offset = (page - 1) * limit;
             List<Punishment> history = plugin.getPunishmentRepository().getPlayerHistory(targetUuid, page, limit);
             int total = plugin.getPunishmentRepository().getHistoryCount(targetUuid);
             int maxPages = (int) Math.ceil(total / (double) limit);

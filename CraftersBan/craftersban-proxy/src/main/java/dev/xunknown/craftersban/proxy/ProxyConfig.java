@@ -12,6 +12,23 @@ public class ProxyConfig {
     private boolean kickFromAllServers = true;
     private boolean networkLockdown = true;
 
+    // ── TCP internal server (proxy side) ──────────────────────────────────
+    /** Whether the internal TCP server is active on the proxy. */
+    private boolean tcpEnabled = true;
+    /** Port the proxy listens on for backend connections (default 25590). */
+    private int tcpPort = 25590;
+    /**
+     * Address to bind the TCP server on.
+     * Use {@code localhost} (default) when all backends are on the same machine.
+     * Use {@code 0.0.0.0} for multi-machine setups.
+     */
+    private String tcpBindHost = "localhost";
+    /**
+     * Shared secret that every backend must send as the first frame.
+     * Leave blank to disable authentication (not recommended in production).
+     */
+    private String tcpSecret = "";
+
     public String getNetworkName() {
         return networkName;
     }
@@ -91,4 +108,39 @@ public class ProxyConfig {
     public void setNetworkLockdown(boolean networkLockdown) {
         this.networkLockdown = networkLockdown;
     }
+
+    // ── TCP server getters / setters ───────────────────────────────────────
+
+    public boolean isTcpEnabled() {
+        return tcpEnabled;
+    }
+
+    public void setTcpEnabled(boolean tcpEnabled) {
+        this.tcpEnabled = tcpEnabled;
+    }
+
+    public int getTcpPort() {
+        return tcpPort;
+    }
+
+    public void setTcpPort(int tcpPort) {
+        this.tcpPort = tcpPort;
+    }
+
+    public String getTcpBindHost() {
+        return tcpBindHost;
+    }
+
+    public void setTcpBindHost(String tcpBindHost) {
+        this.tcpBindHost = tcpBindHost;
+    }
+
+    public String getTcpSecret() {
+        return tcpSecret;
+    }
+
+    public void setTcpSecret(String tcpSecret) {
+        this.tcpSecret = tcpSecret;
+    }
 }
+

@@ -20,6 +20,10 @@
             <groupId>dev.xunknown</groupId>
             <artifactId>craftersban-core</artifactId>
         </dependency>
+        <dependency>
+            <groupId>dev.xunknown</groupId>
+            <artifactId>craftersban-proxy</artifactId>
+        </dependency>
 
         <!-- Spigot / Paper -->
         <dependency>
@@ -47,17 +51,7 @@
             <artifactId>guice</artifactId>
         </dependency>
 
-        <!-- Velocity API (compile-time only, not shaded) -->
-        <dependency>
-            <groupId>com.velocitypowered</groupId>
-            <artifactId>velocity-api</artifactId>
-        </dependency>
 
-        <!-- BungeeCord API (compile-time only, not shaded) -->
-        <dependency>
-            <groupId>net.md-5</groupId>
-            <artifactId>bungeecord-api</artifactId>
-        </dependency>
     </dependencies>
 
     <build>

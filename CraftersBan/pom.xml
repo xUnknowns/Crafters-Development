@@ -15,6 +15,7 @@
     <modules>
         <module>craftersban-api</module>
         <module>craftersban-core</module>
+        <module>craftersban-proxy</module>
         <module>craftersban-spigot</module>
     </modules>
 
@@ -64,6 +65,11 @@
             <dependency>
                 <groupId>dev.xunknown</groupId>
                 <artifactId>craftersban-core</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>dev.xunknown</groupId>
+                <artifactId>craftersban-proxy</artifactId>
                 <version>${project.version}</version>
             </dependency>
 

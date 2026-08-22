@@ -26,11 +26,13 @@ public class CraftersBanPlaceholderExpansion extends PlaceholderExpansion {
     }
 
     @Override
+    @SuppressWarnings("deprecation")
     public @NotNull String getAuthor() {
         return String.join(", ", plugin.getDescription().getAuthors());
     }
 
     @Override
+    @SuppressWarnings("deprecation")
     public @NotNull String getVersion() {
         return plugin.getDescription().getVersion();
     }

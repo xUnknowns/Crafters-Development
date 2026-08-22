@@ -4,6 +4,7 @@ import dev.xunknown.craftersban.managers.LockdownManager;
 import dev.xunknown.craftersban.api.models.Punishment;
 import dev.xunknown.craftersban.api.models.PunishmentType;
 import dev.xunknown.craftersban.network.NetworkCodec;
+import dev.xunknown.craftersban.network.NetworkMessage;
 import dev.xunknown.craftersban.network.NetworkPayload;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -20,6 +21,7 @@ public class ProxyCoordinator {
     private final LockdownManager lockdownManager = new LockdownManager();
     private ProxyConfig proxyConfig;
     private ProxyDatabaseManager databaseManager;
+    private ProxyTcpServer tcpServer;
 
     // Cache for verified players (players who have been checked for bans)
     private final Set<UUID> verifiedPlayers = ConcurrentHashMap.newKeySet();
@@ -27,6 +29,9 @@ public class ProxyCoordinator {
     private final Set<UUID> firstConnectionAttempted = ConcurrentHashMap.newKeySet();
     // Cache for active ban info (UUID -> Punishment) for quick lookup
     private final ConcurrentHashMap<UUID, Punishment> cachedBans = new ConcurrentHashMap<>();
+    // Kick results produced by the TCP server thread for Bootstraps to consume
+    private final java.util.concurrent.ConcurrentLinkedQueue<ProxyKickResult> pendingTcpKickResults
+        = new java.util.concurrent.ConcurrentLinkedQueue<>();
 
     public ProxyCoordinator(String environmentName, ClassLoader classLoader, Path dataDirectory, ProxyLogger logger) {
         this.environmentName = environmentName;
@@ -52,17 +57,74 @@ public class ProxyCoordinator {
             logger.warn("[CraftersBan] Proxy is using local H2 storage. No MySQL server is required.");
         }
 
+        // ── TCP internal server ───────────────────────────────────────────
+        tcpServer = new ProxyTcpServer(logger, proxyConfig, payload -> {
+            ProxyKickResult result = processInboundFull(
+                NetworkCodec.toBytes(payload), null, 0, 0);
+            // The TCP path bypasses plugin-messaging forwarding intentionally;
+            // Bungee/Velocity bootstraps still forward via their plugin-message
+            // handlers.  Here we only care about the proxy-DB write + ban cache
+            // which happens inside processInboundFull.
+            if (result != null && result.forwardPayload != null) {
+                pendingTcpKickResults.offer(result);
+            }
+        });
+        try {
+            tcpServer.start();
+        } catch (IOException e) {
+            logger.warn("[CraftersBan] TCP server failed to start: " + e.getMessage()
+                + ". Falling back to plugin-messaging only.");
+        }
+
         logger.info("[CraftersBan] Environment detected: " + environmentName);
         logger.info("[CraftersBan] CraftersBan v1.9 enabled successfully (proxy mode).");
     }
 
     public void disable() {
+        if (tcpServer != null) {
+            tcpServer.stop();
+        }
         if (databaseManager != null) {
             databaseManager.disconnect();
         }
     }
 
+    /**
+     * Returns and clears any {@link ProxyKickResult} objects produced by the TCP
+     * server thread.  Bootstraps should call this periodically (e.g. on every
+     * plugin-message event) and process the returned kicks.
+     */
+    public java.util.List<ProxyKickResult> drainTcpKickResults() {
+        java.util.List<ProxyKickResult> results = new java.util.ArrayList<>();
+        ProxyKickResult r;
+        while ((r = pendingTcpKickResults.poll()) != null) {
+            results.add(r);
+        }
+        return results;
+    }
+
+    /**
+     * Legacy method kept for backwards compatibility.
+     * Prefer {@link #processInboundFull} which also returns kick targets.
+     */
     public byte[] processInbound(byte[] message, String originServer, int originServerOnline, int networkOnline) {
+        ProxyKickResult result = processInboundFull(message, originServer, originServerOnline, networkOnline);
+        return result != null ? result.forwardPayload : null;
+    }
+
+    /**
+     * Full pipeline: deserialize → persist → update cache → build {@link ProxyKickResult}.
+     * <p>
+     * The result carries:
+     * <ul>
+     *   <li>{@link ProxyKickResult#forwardPayload} – bytes to relay to all backends</li>
+     *   <li>{@link ProxyKickResult#kickTarget}     – non-null when a proxy-level kick is needed</li>
+     *   <li>{@link ProxyKickResult#kickByIp}       – true for IP_BAN (kick all matching IPs)</li>
+     * </ul>
+     */
+    public ProxyKickResult processInboundFull(
+            byte[] message, String originServer, int originServerOnline, int networkOnline) {
+
         NetworkPayload payload = NetworkCodec.fromBytes(message);
         if (payload == null || payload.getType() == null) {
             logger.warn("[CraftersBan] Ignored malformed network payload.");
@@ -72,12 +134,12 @@ public class ProxyCoordinator {
         switch (payload.getType()) {
             case PUNISHMENT_APPLIED:
             case PUNISHMENT_REMOVED:
-                return processPunishmentMessage(payload);
+                return processPunishmentMessageFull(payload);
             case LOCKDOWN_TOGGLE:
-                return processLockdownMessage(payload);
+                return ProxyKickResult.forwardOnly(processLockdownMessage(payload));
             case SYNC_REQUEST:
             default:
-                return message;
+                return ProxyKickResult.forwardOnly(message);
         }
     }
 
@@ -187,22 +249,66 @@ public class ProxyCoordinator {
         cachedBans.remove(uuid);
     }
 
+    /** @deprecated Use {@link #processPunishmentMessageFull(NetworkPayload)} */
+    @Deprecated
     private byte[] processPunishmentMessage(NetworkPayload payload) {
-        if (payload.getType() == dev.xunknown.craftersban.network.NetworkMessage.PUNISHMENT_APPLIED) {
+        return processPunishmentMessageFull(payload).forwardPayload;
+    }
+
+    /**
+     * Persists the punishment, updates the proxy-level ban cache immediately,
+     * and determines whether a proxy-level kick is required.
+     */
+    private ProxyKickResult processPunishmentMessageFull(NetworkPayload payload) {
+        boolean isApplied = payload.getType() == NetworkMessage.PUNISHMENT_APPLIED;
+
+        if (isApplied) {
             databaseManager.recordPunishment(payload);
         } else {
             databaseManager.deactivatePunishment(payload);
+            // Remove from cache so banned player can reconnect after unban
+            if (payload.getPlayerUuid() != null) {
+                try {
+                    removeCachedBan(UUID.fromString(payload.getPlayerUuid()));
+                } catch (IllegalArgumentException ignored) { }
+            }
         }
 
         if (!proxyConfig.isBroadcastNetworkWide()) {
             payload.setBroadcastMessage(null);
         }
 
-        if (isBan(payload) && !proxyConfig.isKickFromAllServers()) {
+        boolean shouldKickAtProxy = isBan(payload) && proxyConfig.isKickFromAllServers();
+
+        if (!shouldKickAtProxy) {
             payload.setKickNetworkWide(Boolean.FALSE);
         }
 
-        return NetworkCodec.toBytes(payload);
+        byte[] forwardBytes = NetworkCodec.toBytes(payload);
+
+        // ── Cache + kick ───────────────────────────────────────────────────
+        if (isApplied && shouldKickAtProxy) {
+            Punishment punishment = payload.toPunishment();
+            if (punishment != null && punishment.getUuid() != null) {
+                // Cache so ServerConnect checks find the ban instantly (no async DB round-trip)
+                cacheBan(punishment.getUuid(), punishment);
+
+                PunishmentType type;
+                try {
+                    type = PunishmentType.valueOf(payload.getTypePunishment());
+                } catch (Exception e) {
+                    return ProxyKickResult.forwardOnly(forwardBytes);
+                }
+
+                if (type == PunishmentType.IP_BAN) {
+                    return ProxyKickResult.withIpKick(forwardBytes, punishment);
+                } else if (type == PunishmentType.BAN) {
+                    return ProxyKickResult.withUuidKick(forwardBytes, punishment);
+                }
+            }
+        }
+
+        return ProxyKickResult.forwardOnly(forwardBytes);
     }
 
     private byte[] processLockdownMessage(NetworkPayload payload) {

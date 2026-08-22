@@ -28,6 +28,22 @@ kick-from-all-servers: true
 network-lockdown: true
 
 # =====================================================
+#   INTERNAL TCP SERVER (Proxy Side)
+# =====================================================
+# The proxy opens a lightweight internal TCP port so that
+# Spigot servers can send bans instantly even if 0 players
+# are online on that server.
+tcp-enabled: true
+# Port for the proxy to listen on. Must match backend config.yml
+tcp-port: 25590
+# Bind address. Use "localhost" if proxy & backend share the same machine.
+# Use "0.0.0.0" if they are on different machines.
+tcp-bind-host: "localhost"
+# Shared secret for authentication.
+# Must be identical in the proxy and all backend configs.
+tcp-secret: ""
+
+# =====================================================
 #   KICK SCREEN MESSAGES (shown when proxy blocks banned players)
 # =====================================================
 # These messages are shown when the proxy blocks a player

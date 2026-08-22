@@ -28,6 +28,10 @@ public final class ProxyConfigLoader {
             config.setBroadcastNetworkWide(booleanValue(root.get("broadcast-network-wide"), true));
             config.setKickFromAllServers(booleanValue(root.get("kick-from-all-servers"), true));
             config.setNetworkLockdown(booleanValue(root.get("network-lockdown"), true));
+            config.setTcpEnabled(booleanValue(root.get("tcp-enabled"), true));
+            config.setTcpPort(intValue(root.get("tcp-port"), 25590));
+            config.setTcpBindHost(stringValue(root.get("tcp-bind-host"), "localhost"));
+            config.setTcpSecret(stringValue(root.get("tcp-secret"), ""));
 
             Object databaseNode = root.get("database");
             if (databaseNode instanceof Map) {

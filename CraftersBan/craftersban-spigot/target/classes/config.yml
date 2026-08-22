@@ -25,6 +25,21 @@ config-version: 2
 server-name: "Survival"
 network-name: "CraftersNetwork"
 
+# ─── Proxy TCP Bridge ──────────────────────────────────────────────────────────
+# If you run a Proxy (Bungee/Velocity) and have the CraftersBan jar installed
+# on it, the proxy opens an internal TCP port to receive bans even when 
+# no players are online on this backend server.
+# ─────────────────────────────────────────────────────────────────────────────
+proxy-tcp:
+  # Host IP where the proxy is located. 
+  # Use "127.0.0.1" if proxy and Spigot are on the same machine.
+  # Leave blank ("") to disable TCP and fall back to plugin messaging.
+  host: "127.0.0.1"
+  # Port must match 'tcp-port' in the proxy's proxy-config.yml
+  port: 25590
+  # Secret must match 'tcp-secret' in the proxy's proxy-config.yml
+  secret: ""
+
 # ─── Localization ──────────────────────────────────────────────────────────────
 # Date and time format used across ALL plugin messages, menus, and logs.
 # Follows Java's SimpleDateFormat patterns.

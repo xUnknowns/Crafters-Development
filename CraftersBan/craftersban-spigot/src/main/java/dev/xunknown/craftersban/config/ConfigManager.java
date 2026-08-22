@@ -308,6 +308,10 @@ public final class ConfigManager {
     public String getDateFormat()  { return mainConfig.getString("date-format", "dd/MM/yyyy"); }
     public String getTimeFormat()  { return mainConfig.getString("time-format", "HH:mm:ss"); }
 
+    public String getProxyTcpHost()   { return mainConfig.getString("proxy-tcp.host", "127.0.0.1"); }
+    public int    getProxyTcpPort()   { return mainConfig.getInt("proxy-tcp.port", 25590); }
+    public String getProxyTcpSecret() { return mainConfig.getString("proxy-tcp.secret", ""); }
+
     // =========================================================================
     //  TYPED ACCESSORS — settings/punishments.yml
     // =========================================================================

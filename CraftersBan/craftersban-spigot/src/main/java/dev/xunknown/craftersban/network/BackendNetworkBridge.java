@@ -20,6 +20,8 @@ public class BackendNetworkBridge implements PluginMessageListener {
 
     private final CraftersBan plugin;
     private final ConcurrentLinkedQueue<byte[]> pendingMessages = new ConcurrentLinkedQueue<>();
+    /** TCP client – null when local DB is in use or not configured. */
+    private TcpProxyClient tcpClient;
 
     public BackendNetworkBridge(CraftersBan plugin) {
         this.plugin = plugin;
@@ -32,9 +34,24 @@ public class BackendNetworkBridge implements PluginMessageListener {
         }
         plugin.getServer().getMessenger().registerOutgoingPluginChannel(plugin, CHANNEL);
         plugin.getServer().getMessenger().registerIncomingPluginChannel(plugin, CHANNEL, this);
+
+        // ── TCP client (optional) ──────────────────────────────────
+        String proxyHost = plugin.getConfigManager().getProxyTcpHost();
+        int    proxyPort = plugin.getConfigManager().getProxyTcpPort();
+        String secret    = plugin.getConfigManager().getProxyTcpSecret();
+        if (proxyHost != null && !proxyHost.isBlank()) {
+            tcpClient = new TcpProxyClient(plugin, proxyHost, proxyPort, secret);
+            tcpClient.start();
+        } else {
+            plugin.getLogger().info("[Network] proxy-tcp-host not set – using plugin messaging only.");
+        }
     }
 
     public void unregister() {
+        if (tcpClient != null) {
+            tcpClient.stop();
+            tcpClient = null;
+        }
         plugin.getServer().getMessenger().unregisterOutgoingPluginChannel(plugin, CHANNEL);
         plugin.getServer().getMessenger().unregisterIncomingPluginChannel(plugin, CHANNEL, this);
     }
@@ -107,12 +124,21 @@ public class BackendNetworkBridge implements PluginMessageListener {
 
     private void send(NetworkPayload payload) {
         byte[] bytes = NetworkCodec.toBytes(payload);
+
+        // ── Try TCP first (works even with 0 players online) ─────────────────
+        if (tcpClient != null && tcpClient.isConnected()) {
+            if (tcpClient.enqueue(bytes)) {
+                return; // TCP delivery confirmed – skip plugin messaging
+            }
+        }
+
+        // ── Fallback: plugin messaging ────────────────────────────────
         Player carrier = firstOnlinePlayer();
         if (carrier == null) {
             pendingMessages.add(bytes);
             plugin.getLogger().warning(
-                "Queued network message because no player connection is available for plugin messaging."
-            );
+                "[Network] No TCP connection and no online player available. " +
+                "Message queued for delivery when a player joins.");
             return;
         }
         carrier.sendPluginMessage(plugin, CHANNEL, bytes);

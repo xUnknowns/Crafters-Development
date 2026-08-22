@@ -50,7 +50,6 @@ public class MenuListener implements Listener {
     private void openPage(Player player, UUID targetUuid, String targetName, int page) {
         CompletableFuture.runAsync(() -> {
             int limit = 28; // Items per page
-            int offset = (page - 1) * limit;
             List<Punishment> history = plugin.getPunishmentRepository().getPlayerHistory(targetUuid, page, limit);
             int total = plugin.getPunishmentRepository().countPlayerHistory(targetUuid);
             
