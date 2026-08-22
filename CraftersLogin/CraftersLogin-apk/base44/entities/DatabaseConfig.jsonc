@@ -1,0 +1,51 @@
+{
+  "name": "DatabaseConfig",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "title": "Nombre de la conexi\u00f3n"
+    },
+    "type": {
+      "type": "string",
+      "enum": [
+        "local",
+        "mysql",
+        "mariadb",
+        "postgresql",
+        "sqlite"
+      ],
+      "default": "local",
+      "title": "Tipo de base de datos"
+    },
+    "host": {
+      "type": "string",
+      "title": "Host"
+    },
+    "port": {
+      "type": "number",
+      "title": "Puerto"
+    },
+    "database_name": {
+      "type": "string",
+      "title": "Nombre de la base de datos"
+    },
+    "username": {
+      "type": "string",
+      "title": "Usuario"
+    },
+    "password": {
+      "type": "string",
+      "title": "Contrase\u00f1a"
+    },
+    "is_active": {
+      "type": "boolean",
+      "default": false,
+      "title": "Conexi\u00f3n activa"
+    }
+  },
+  "required": [
+    "name",
+    "type"
+  ]
+}

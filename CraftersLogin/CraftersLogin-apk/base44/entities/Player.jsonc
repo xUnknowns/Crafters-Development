@@ -1,0 +1,60 @@
+{
+  "name": "Player",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "title": "Nombre (IGN)"
+    },
+    "uuid": {
+      "type": "string",
+      "title": "UUID"
+    },
+    "ip_address": {
+      "type": "string",
+      "title": "Direcci\u00f3n IP"
+    },
+    "is_premium": {
+      "type": "boolean",
+      "default": false,
+      "title": "Premium"
+    },
+    "is_online": {
+      "type": "boolean",
+      "default": false,
+      "title": "Online"
+    },
+    "is_authenticated": {
+      "type": "boolean",
+      "default": false,
+      "title": "Autenticado"
+    },
+    "login_method": {
+      "type": "string",
+      "enum": [
+        "premium",
+        "offline",
+        "cracked"
+      ],
+      "default": "offline",
+      "title": "M\u00e9todo de login"
+    },
+    "last_seen": {
+      "type": "string",
+      "format": "date-time",
+      "title": "\u00daltima conexi\u00f3n"
+    },
+    "ip_history": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "default": [],
+      "title": "Historial de IPs"
+    }
+  },
+  "required": [
+    "name",
+    "uuid"
+  ]
+}

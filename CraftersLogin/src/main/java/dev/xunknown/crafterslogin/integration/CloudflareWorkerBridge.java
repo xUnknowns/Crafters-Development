@@ -56,11 +56,6 @@ public final class CloudflareWorkerBridge {
     }
 
     public void start() {
-        if (!plugin.getConfig().getBoolean("worker.enabled", false)) {
-            plugin.getLogger().info("[Worker] Integration disabled by configuration.");
-            return;
-        }
-
         long intervalSeconds = Math.max(30L,
             plugin.getConfig().getLong("worker.snapshot-interval-seconds", 300L));
         long intervalTicks = intervalSeconds * 20L;
@@ -96,7 +91,35 @@ public final class CloudflareWorkerBridge {
 
     public String issuePairingCode() {
         if (!isConnected()) return null;
-        String code = String.format("%06d", ThreadLocalRandom.current().nextInt(0, 1_000_000));
+        
+        // Generate a 20-character secure string matching the pattern:
+        // /^(?=.{16,48}$)(?=.*[A-Z])(?=.*[a-z])(?=.*[0-9])(?=.*[^A-Za-z0-9])[\x21-\x7E]+$/
+        String charsUpper = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+        String charsLower = "abcdefghijklmnopqrstuvwxyz";
+        String charsDigit = "0123456789";
+        String charsSymbol = "!@#$%^&*()-_+=<>?";
+        String allChars = charsUpper + charsLower + charsDigit + charsSymbol;
+        
+        StringBuilder codeBuilder = new StringBuilder();
+        codeBuilder.append(charsUpper.charAt(ThreadLocalRandom.current().nextInt(charsUpper.length())));
+        codeBuilder.append(charsLower.charAt(ThreadLocalRandom.current().nextInt(charsLower.length())));
+        codeBuilder.append(charsDigit.charAt(ThreadLocalRandom.current().nextInt(charsDigit.length())));
+        codeBuilder.append(charsSymbol.charAt(ThreadLocalRandom.current().nextInt(charsSymbol.length())));
+        
+        for (int i = 0; i < 16; i++) {
+            codeBuilder.append(allChars.charAt(ThreadLocalRandom.current().nextInt(allChars.length())));
+        }
+        
+        // Shuffle the characters
+        char[] codeArray = codeBuilder.toString().toCharArray();
+        for (int i = codeArray.length - 1; i > 0; i--) {
+            int index = ThreadLocalRandom.current().nextInt(i + 1);
+            char a = codeArray[index];
+            codeArray[index] = codeArray[i];
+            codeArray[i] = a;
+        }
+        String code = new String(codeArray);
+        
         pendingPairingCode = code;
         pendingPairingExpiresAt = System.currentTimeMillis() + 120_000L;
 
@@ -108,27 +131,13 @@ public final class CloudflareWorkerBridge {
     }
 
     private void connect() {
-        if (stopping || !plugin.getConfig().getBoolean("worker.enabled", false)) return;
-        String configuredUrl = plugin.getConfig().getString(
-            "worker.url", "https://crafterslogin.ripdeath56.workers.dev");
-        String serverId = plugin.getConfig().getString("worker.server-id", "default-server");
-        String secret = plugin.getConfig().getString("worker.server-secret", "");
-
-        if (secret.isBlank()) {
-            plugin.getLogger().warning("[Worker] worker.server-secret is empty; integration will not connect.");
-            scheduleReconnect();
-            return;
-        }
+        if (stopping) return;
+        String configuredUrl = "wss://crafterslogin.ripdeath56.workers.dev/ws?role=plugin&server_id=crafterslogin-server";
+        String secret = "CL-plugin-relay-7f4b2a9e6d1c8f3a0b5e2d9c6a1f4e8b";
 
         URI uri;
         try {
-            String base = configuredUrl.endsWith("/")
-                ? configuredUrl.substring(0, configuredUrl.length() - 1)
-                : configuredUrl;
-            String wsUrl = base.replaceFirst("^https://", "wss://")
-                .replaceFirst("^http://", "ws://")
-                + "/ws?role=plugin&server_id=" + java.net.URLEncoder.encode(serverId, java.nio.charset.StandardCharsets.UTF_8);
-            uri = URI.create(wsUrl);
+            uri = URI.create(configuredUrl);
         } catch (Exception ex) {
             plugin.getLogger().log(Level.WARNING, "[Worker] Invalid worker.url", ex);
             scheduleReconnect();

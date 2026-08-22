@@ -494,7 +494,7 @@ public class AdminCommand implements CommandExecutor {
     private boolean handlePair(CommandSender sender) {
         dev.xunknown.crafterslogin.integration.CloudflareWorkerBridge bridge = plugin.getWorkerBridge();
         if (bridge == null || !bridge.isConnected()) {
-            sender.sendMessage("§c[CraftersLogin] The Worker integration is not connected. Check worker.enabled and worker.server-secret in config.yml.");
+            sender.sendMessage("§c[CraftersLogin] The Worker integration is not connected.");
             return true;
         }
 
