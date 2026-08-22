@@ -15,6 +15,8 @@ import org.bukkit.plugin.messaging.PluginMessageListener;
 import net.kyori.adventure.text.Component;
 
 public class BackendNetworkBridge implements PluginMessageListener {
+    /** Channel name — single source of truth is NetworkPayload.CHANNEL (craftersban-core). */
+    static final String CHANNEL = NetworkPayload.CHANNEL;
     private static final UUID ZERO_UUID = UUID.fromString("00000000-0000-0000-0000-000000000000");
 
     private final CraftersBan plugin;
