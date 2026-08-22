@@ -24,6 +24,7 @@ public class BackendNetworkBridge implements PluginMessageListener {
     /** TCP client – null when local DB is in use or not configured. */
     private TcpProxyClient tcpClient;
 
+    @com.google.inject.Inject
     public BackendNetworkBridge(CraftersBan plugin) {
         this.plugin = plugin;
     }

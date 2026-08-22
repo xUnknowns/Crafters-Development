@@ -10,6 +10,7 @@ public class GeoIpManager {
     private final Map<String, GeoData> cache = new ConcurrentHashMap<>();
     private boolean enabled = true;
     
+    @com.google.inject.Inject
     public GeoIpManager(CraftersBan plugin) {
         this.plugin = plugin;
         this.enabled = plugin.getConfig().getBoolean("geoip.enabled", true);

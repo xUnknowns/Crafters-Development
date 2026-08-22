@@ -21,6 +21,7 @@ public class MessageManager {
     private final CraftersBan plugin;
     private FileConfiguration messagesConfig;
 
+    @com.google.inject.Inject
     public MessageManager(CraftersBan plugin) {
         this.plugin = plugin;
         load();

@@ -16,6 +16,7 @@ public class ShadowBanManager {
     // Uses a ConcurrentHashMap key set for thread-safe operations
     private final Set<UUID> shadowBannedPlayers = ConcurrentHashMap.newKeySet();
 
+    @com.google.inject.Inject
     public ShadowBanManager(CraftersBan plugin) {
     }
 

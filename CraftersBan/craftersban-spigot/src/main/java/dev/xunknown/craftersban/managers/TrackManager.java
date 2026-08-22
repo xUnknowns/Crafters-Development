@@ -16,6 +16,7 @@ public class TrackManager {
 
     private final CraftersBan plugin;
 
+    @com.google.inject.Inject
     public TrackManager(CraftersBan plugin) {
         this.plugin = plugin;
     }

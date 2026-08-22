@@ -24,6 +24,7 @@ public class DiscordWebhookManager {
     private final CraftersBan plugin;
     private YamlConfiguration discordConfig;
 
+    @com.google.inject.Inject
     public DiscordWebhookManager(CraftersBan plugin) {
         this.plugin = plugin;
         load();
