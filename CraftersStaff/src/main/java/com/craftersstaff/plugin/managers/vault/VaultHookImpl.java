@@ -30,7 +30,6 @@ public class VaultHookImpl implements IVaultHook {
         }
     }
 
-    @SuppressWarnings("deprecation")
     @Override
     public double getBalance(String playerName) {
         if (economy != null) {
@@ -42,7 +41,6 @@ public class VaultHookImpl implements IVaultHook {
         return 0.0;
     }
 
-    @SuppressWarnings("deprecation")
     @Override
     public String getRank(String playerName) {
         if (chat != null) {

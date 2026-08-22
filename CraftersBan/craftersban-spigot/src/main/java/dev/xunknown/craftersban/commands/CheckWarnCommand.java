@@ -9,7 +9,6 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import dev.xunknown.craftersban.CraftersBan;
 import dev.xunknown.craftersban.managers.MessageManager;
-import dev.xunknown.craftersban.api.PunishmentRepository;
 import dev.xunknown.craftersban.api.models.Punishment;
 import dev.xunknown.craftersban.api.models.PunishmentType;
 import dev.xunknown.craftersban.api.models.PlayerData;

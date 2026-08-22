@@ -3,7 +3,6 @@ package dev.xunknown.crafterslogin.commands;
 import dev.xunknown.crafterslogin.CraftersLogin;
 import dev.xunknown.crafterslogin.database.DatabaseManager;
 import dev.xunknown.crafterslogin.managers.MessageManager;
-import dev.xunknown.crafterslogin.managers.SecurityManager;
 import dev.xunknown.crafterslogin.managers.SessionManager;
 import dev.xunknown.crafterslogin.models.PlayerAccount;
 import dev.xunknown.crafterslogin.utils.PasswordUtils;

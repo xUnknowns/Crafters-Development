@@ -52,6 +52,7 @@ public class CraftersLogin extends JavaPlugin {
     private Injector injector;
     private dev.xunknown.crafterslogin.network.ProxyMessagingManager proxyMessagingManager;
     private dev.xunknown.crafterslogin.network.NetworkSessionManager networkSessionManager;
+    private dev.xunknown.crafterslogin.integration.CloudflareWorkerBridge workerBridge;
 
     // Phase 1 External Services
     private dev.xunknown.crafterslogin.services.DiscordWebhookService discordService;
@@ -214,6 +215,10 @@ public class CraftersLogin extends JavaPlugin {
 
         startCleanupTask();
 
+        // Cloudflare Worker relay is opt-in and sends periodic, sanitized snapshots only.
+        workerBridge = new dev.xunknown.crafterslogin.integration.CloudflareWorkerBridge(this);
+        workerBridge.start();
+
         // Register PlaceholderAPI expansion if PlaceholderAPI is installed
         if (Bukkit.getPluginManager().getPlugin("PlaceholderAPI") != null) {
             try {
@@ -275,6 +280,11 @@ public class CraftersLogin extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        if (workerBridge != null) {
+            workerBridge.stop();
+            workerBridge = null;
+        }
+
         // Shutdown network session tracking
         if (networkSessionManager != null) {
             networkSessionManager.shutdown();
@@ -526,6 +536,16 @@ public class CraftersLogin extends JavaPlugin {
             modified = true;
         }
 
+        // Cloudflare Worker relay integration
+        if (!getConfig().contains("worker.enabled")) {
+            getConfig().set("worker.enabled", false);
+            getConfig().set("worker.url", "https://crafterslogin.ripdeath56.workers.dev");
+            getConfig().set("worker.server-id", "survival-01");
+            getConfig().set("worker.server-secret", "");
+            getConfig().set("worker.snapshot-interval-seconds", 300);
+            modified = true;
+        }
+
         // Updates configuration (added in 2.1)
         if (!getConfig().contains("updates.enable")) {
             getConfig().set("updates.enable", true);
@@ -573,6 +593,7 @@ public class CraftersLogin extends JavaPlugin {
     public dev.xunknown.crafterslogin.hooks.SynergyStateStore getSynergyStateStore() { return synergyStateStore; }
     public dev.xunknown.crafterslogin.network.NetworkSessionManager getNetworkSessionManager() { return networkSessionManager; }
     public dev.xunknown.crafterslogin.network.ProxyMessagingManager getProxyMessagingManager() { return proxyMessagingManager; }
+    public dev.xunknown.crafterslogin.integration.CloudflareWorkerBridge getWorkerBridge() { return workerBridge; }
 
     // Phase 1 Services Getters
     public dev.xunknown.crafterslogin.services.DiscordWebhookService getDiscordService() { return discordService; }

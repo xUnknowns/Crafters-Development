@@ -26,7 +26,6 @@ import dev.xunknown.craftersban.commands.UnwarnCommand;
 import dev.xunknown.craftersban.commands.WarnCommand;
 import dev.xunknown.craftersban.commands.WarnListCommand;
 import dev.xunknown.craftersban.api.CraftersBanAPI;
-import dev.xunknown.craftersban.api.CraftersBanAPIImpl;
 import dev.xunknown.craftersban.config.ConfigManager;
 import dev.xunknown.craftersban.api.PunishmentRepository;
 import dev.xunknown.craftersban.core.repository.CachedPunishmentRepository;

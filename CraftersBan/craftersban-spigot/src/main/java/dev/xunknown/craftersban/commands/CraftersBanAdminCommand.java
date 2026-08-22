@@ -1,6 +1,5 @@
 package dev.xunknown.craftersban.commands;
 import com.google.inject.Inject;
-import dev.xunknown.craftersban.api.PunishmentRepository;
 
 import org.bukkit.Bukkit;
 import org.bukkit.command.Command;
@@ -9,8 +8,6 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.command.ConsoleCommandSender;
 import dev.xunknown.craftersban.CraftersBan;
 import dev.xunknown.craftersban.managers.MessageManager;
-import java.sql.Connection;
-import java.sql.Statement;
 
 public class CraftersBanAdminCommand implements CommandExecutor {
 

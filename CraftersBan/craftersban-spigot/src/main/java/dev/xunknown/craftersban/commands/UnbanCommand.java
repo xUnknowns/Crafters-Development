@@ -3,7 +3,6 @@ import com.google.inject.Inject;
 import dev.xunknown.craftersban.api.PunishmentRepository;
 
 import dev.xunknown.craftersban.CraftersBan;
-import dev.xunknown.craftersban.api.PunishmentRepository;
 import dev.xunknown.craftersban.api.models.PlayerData;
 
 import dev.xunknown.craftersban.managers.MessageManager;

@@ -9,7 +9,6 @@ import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
 import dev.xunknown.craftersban.CraftersBan;
 import dev.xunknown.craftersban.managers.MessageManager;
-import dev.xunknown.craftersban.api.PunishmentRepository;
 import dev.xunknown.craftersban.api.models.PlayerData;
 import dev.xunknown.craftersban.managers.GeoIpManager;
 import dev.xunknown.craftersban.models.GeoData;

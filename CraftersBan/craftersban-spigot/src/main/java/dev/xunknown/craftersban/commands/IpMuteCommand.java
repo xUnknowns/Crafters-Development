@@ -3,7 +3,6 @@ import com.google.inject.Inject;
 import dev.xunknown.craftersban.api.PunishmentRepository;
 
 import dev.xunknown.craftersban.CraftersBan;
-import dev.xunknown.craftersban.api.PunishmentRepository;
 import dev.xunknown.craftersban.api.models.PlayerData;
 
 import dev.xunknown.craftersban.managers.MessageManager;
@@ -11,7 +10,6 @@ import dev.xunknown.craftersban.api.models.Punishment;
 import dev.xunknown.craftersban.api.models.PunishmentType;
 import dev.xunknown.craftersban.utils.DurationParser;
 import java.util.Arrays;
-import java.util.Optional;
 import java.util.UUID;
 import org.bukkit.Bukkit;
 import org.bukkit.command.Command;

@@ -1,6 +1,5 @@
 package dev.xunknown.craftersban.commands;
 import com.google.inject.Inject;
-import dev.xunknown.craftersban.api.PunishmentRepository;
 
 import dev.xunknown.craftersban.CraftersBan;
 import dev.xunknown.craftersban.api.models.Punishment;

@@ -63,6 +63,7 @@ permissions:
       crafterslogin.admin.spawns: true
       crafterslogin.admin.convert: true
       crafterslogin.admin.migratedb: true
+      crafterslogin.admin.pair: true
       crafterslogin.notify: true
       crafterslogin.bypass.ip-limit: true
       crafterslogin.admin.2fa: true
@@ -128,4 +129,7 @@ permissions:
     default: op
   crafterslogin.admin.migratedb:
     description: Permission to migrate data to another configured database
+    default: op
+  crafterslogin.admin.pair:
+    description: Permission to generate an app pairing code
     default: op

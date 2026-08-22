@@ -18,16 +18,7 @@ import com.craftersstaff.plugin.managers.ReportManager;
 import com.craftersstaff.plugin.managers.StaffManager;
 import com.google.inject.Inject;
 import com.google.inject.Singleton;
-import org.bukkit.command.Command;
-import org.bukkit.command.CommandSender;
-import org.bukkit.command.TabExecutor;
-import org.bukkit.entity.Player;
-import org.bukkit.util.StringUtil;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
-import java.util.concurrent.CompletableFuture;
 
 @Singleton
 public class StaffCommand implements TabExecutor {

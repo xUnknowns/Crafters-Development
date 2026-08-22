@@ -16,7 +16,6 @@ import com.craftersstaff.plugin.listeners.*;
 import com.craftersstaff.plugin.network.StaffMessenger;
 import com.craftersstaff.plugin.managers.*;
 import com.craftersstaff.plugin.module.PluginModule;
-import com.craftersstaff.plugin.placeholders.CraftersStaffExpansion;
 import com.google.inject.Guice;
 import com.google.inject.Injector;
 import com.craftersstaff.plugin.tasks.ActionBarTask;

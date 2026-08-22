@@ -62,6 +62,7 @@ public class AdminCommand implements CommandExecutor {
             sender.sendMessage(messages.getMessageNoPrefix("admin.help.spawn"));
             sender.sendMessage(messages.getMessageNoPrefix("admin.help.migratedb"));
             sender.sendMessage(messages.getMessageNoPrefix("admin.help.import"));
+            sender.sendMessage("§7/crafterslogin pair §f- Generate an app pairing code");
             return true;
         }
 
@@ -139,6 +140,8 @@ public class AdminCommand implements CommandExecutor {
                 return handleMigrateDb(sender, args);
             case "import":
                 return handleImport(sender, args);
+            case "pair":
+                return handlePair(sender);
             default:
                 sender.sendMessage(messages.getMessage("errors.unknown-subcommand"));
                 return true;
@@ -488,6 +491,23 @@ public class AdminCommand implements CommandExecutor {
         });
         return true;
     }
+    private boolean handlePair(CommandSender sender) {
+        dev.xunknown.crafterslogin.integration.CloudflareWorkerBridge bridge = plugin.getWorkerBridge();
+        if (bridge == null || !bridge.isConnected()) {
+            sender.sendMessage("§c[CraftersLogin] The Worker integration is not connected. Check worker.enabled and worker.server-secret in config.yml.");
+            return true;
+        }
+
+        String code = bridge.issuePairingCode();
+        if (code == null) {
+            sender.sendMessage("§c[CraftersLogin] Failed to generate a pairing code.");
+            return true;
+        }
+
+        sender.sendMessage("§a[CraftersLogin] Pairing code: §f§l" + code + " §a(valid for 2 minutes). Enter it in the CraftersLogin app.");
+        return true;
+    }
+
     private boolean handleImport(CommandSender sender, String[] args) {
         if (!sender.isOp()) {
             sender.sendMessage(messages.getMessage("admin.no-permission"));

@@ -1,7 +1,6 @@
 package com.craftersstaff.plugin.listeners;
 
 import com.craftersstaff.plugin.CraftersStaffPlugin;
-import com.craftersstaff.plugin.utils.ColorUtils;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.configuration.file.FileConfiguration;

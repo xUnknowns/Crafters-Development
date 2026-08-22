@@ -5,7 +5,6 @@ import org.bukkit.Bukkit;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabCompleter;
-import org.bukkit.entity.Player;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -15,7 +14,7 @@ import java.util.stream.Collectors;
 public class CraftersLoginTabCompleter implements TabCompleter {
     private final List<String> subCommands = Arrays.asList(
         "help", "reload", "version", "info", "accounts", "forcelogin", "forcelogout",
-        "changepass", "unregister", "delete", "dupeip", "purge", "spawn", "migratedb", "import"
+        "changepass", "unregister", "delete", "dupeip", "purge", "spawn", "migratedb", "import", "pair"
     );
     private final List<String> spawnSubCommands = Arrays.asList(
         "set", "unset", "teleport", "list"

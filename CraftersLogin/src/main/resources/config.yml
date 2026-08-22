@@ -127,3 +127,11 @@ network-sessions:
     port: 6379
     password: ""
     database: 0
+
+# Cloudflare Worker Relay
+worker:
+  enabled: false
+  url: "https://crafterslogin.ripdeath56.workers.dev"
+  server-id: "survival-01"
+  server-secret: ""
+  snapshot-interval-seconds: 300

@@ -39,7 +39,6 @@ public class CraftersStaffSynergyHook {
     /**
      * Checks at startup whether CraftersStaff is loaded and has exposed the Synergy API.
      */
-    @SuppressWarnings({"unchecked", "rawtypes"})
     private void detectAvailability() {
         try {
             Class<?> apiClass = Class.forName(API_CLASS);
@@ -110,7 +109,6 @@ public class CraftersStaffSynergyHook {
      * Checks whether the given player is currently in Staff Mode.
      * Returns {@code false} if CraftersStaff is not available.
      */
-    @SuppressWarnings({"unchecked", "rawtypes"})
     public boolean isStaffModeActive(Player player) {
         try {
             Class<?> apiClass = Class.forName(API_CLASS);
@@ -132,7 +130,6 @@ public class CraftersStaffSynergyHook {
      * Checks whether the given player is currently vanished.
      * Returns {@code false} if CraftersStaff is not available.
      */
-    @SuppressWarnings({"unchecked", "rawtypes"})
     public boolean isVanishActive(Player player) {
         try {
             Class<?> apiClass = Class.forName(API_CLASS);
@@ -154,7 +151,6 @@ public class CraftersStaffSynergyHook {
     // Internal helpers
     // -------------------------------------------------------------------------
 
-    @SuppressWarnings({"unchecked", "rawtypes"})
     private void invokeSetStaffMode(Player player, boolean enable) {
         if (!available) return;
         try {
@@ -172,7 +168,6 @@ public class CraftersStaffSynergyHook {
         }
     }
 
-    @SuppressWarnings({"unchecked", "rawtypes"})
     private void invokeSetVanish(Player player, boolean enable) {
         if (!available) return;
         try {

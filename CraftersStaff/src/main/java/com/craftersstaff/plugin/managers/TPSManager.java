@@ -1,7 +1,6 @@
 package com.craftersstaff.plugin.managers;
 
 import com.craftersstaff.plugin.CraftersStaffPlugin;
-import com.craftersstaff.plugin.managers.ConfigManager;
 import com.craftersstaff.plugin.utils.EnvironmentType;
 import org.bukkit.Bukkit;
 

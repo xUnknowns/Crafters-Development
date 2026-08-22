@@ -25,6 +25,7 @@ public interface DatabaseManager {
     int getAccountCountByIp(String ip) throws SQLException;
     int getAccountCount() throws SQLException;
     int getPremiumAccountCount() throws SQLException;
+    List<PlayerAccount> getAllAccounts() throws SQLException;
     void incrementFailedAttempts(UUID uuid) throws SQLException;
     void resetFailedAttempts(UUID uuid) throws SQLException;
     void updateLastSeen(UUID uuid, String ip) throws SQLException;

@@ -1,6 +1,5 @@
 package com.craftersstaff.plugin.network;
 
-import com.craftersstaff.plugin.CraftersStaffPlugin;
 import com.google.common.io.ByteArrayDataOutput;
 import com.google.common.io.ByteStreams;
 import com.google.inject.Inject;

@@ -355,6 +355,23 @@ public class MySQLDatabase extends AbstractDatabase {
     }
 
     @Override
+    public List<PlayerAccount> getAllAccounts() throws SQLException {
+        Connection conn = null;
+        PreparedStatement stmt = null;
+        ResultSet rs = null;
+        try {
+            conn = getConnection();
+            stmt = conn.prepareStatement("SELECT * FROM crafterslogin_accounts ORDER BY last_seen DESC");
+            rs = stmt.executeQuery();
+            List<PlayerAccount> accounts = new ArrayList<>();
+            while (rs.next()) accounts.add(mapResultSetToAccount(rs));
+            return accounts;
+        } finally {
+            closeQuietly(rs, stmt, conn);
+        }
+    }
+
+    @Override
     public void incrementFailedAttempts(UUID uuid) throws SQLException {
         Connection conn = null;
         PreparedStatement stmt = null;

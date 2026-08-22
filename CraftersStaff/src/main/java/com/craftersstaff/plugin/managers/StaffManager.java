@@ -2,7 +2,6 @@ package com.craftersstaff.plugin.managers;
 
 import com.craftersstaff.api.events.StaffModeChangeEvent;
 import com.craftersstaff.plugin.CraftersStaffPlugin;
-import com.craftersstaff.plugin.managers.ConfigManager;
 import com.craftersstaff.plugin.utils.ColorUtils;
 import com.craftersstaff.plugin.utils.VersionUtils;
 import com.google.inject.Inject;
@@ -20,7 +19,6 @@ import java.io.File;
 import java.io.IOException;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.CopyOnWriteArraySet;
 
 @Singleton
 public class StaffManager {
