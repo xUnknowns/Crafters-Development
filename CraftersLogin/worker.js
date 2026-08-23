@@ -97,6 +97,9 @@ function readBearer(request) {
   return header.startsWith("Bearer ") ? header.slice(7).trim() : "";
 }
 
+// Global connection pool
+const connectedSockets = new Set();
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -151,39 +154,21 @@ export default {
       return json({ error: "pairing_code_required" }, 401, cors);
     }
 
-    const id = env.RELAY_ROOM.idFromName("global");
-    const room = env.RELAY_ROOM.get(id);
-    const headers = new Headers(request.headers);
-    headers.set("x-relay-role", role);
-    headers.set("x-relay-server-id", serverId);
-    if (pairingCode) headers.set("x-relay-pairing-code", pairingCode);
-    if (appClaims) headers.set("x-relay-app-token", token);
-    return room.fetch(new Request(request, { headers }));
-  },
-};
-
-export class RelayRoom extends DurableObject {
-  constructor(ctx, env) {
-    super(ctx, env);
-    this.env = env;
-  }
-
-  async fetch(request) {
-    const role = request.headers.get("x-relay-role");
-    const serverId = request.headers.get("x-relay-server-id");
-    const pairingCode = request.headers.get("x-relay-pairing-code") || null;
-    const appToken = request.headers.get("x-relay-app-token") || null;
-
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
-    this.ctx.acceptWebSocket(server);
-    server.serializeAttachment({
+    
+    server.accept();
+    
+    const connection = {
+      socket: server,
       role,
       serverId,
-      pairingCode,
-      appToken,
+      pairingCode: pairingCode || null,
+      appToken: token || null,
       connectedAt: Date.now(),
-    });
+    };
+    
+    connectedSockets.add(connection);
 
     server.send(JSON.stringify({
       type: "connection.ready",
@@ -193,185 +178,67 @@ export class RelayRoom extends DurableObject {
       generated_at: new Date().toISOString(),
     }));
 
-    return new Response(null, { status: 101, webSocket: client });
-  }
+    server.addEventListener("message", async (event) => {
+      try {
+        const message = JSON.parse(event.data);
+        const { type } = message;
 
-  sockets(role, serverId) {
-    return this.ctx.getWebSockets().filter((socket) => {
-      const attachment = socket.deserializeAttachment();
-      return attachment?.role === role && attachment?.serverId === serverId;
+        if (role === "plugin") {
+          if (type === "pairing.created") {
+            const secret = env.TOKEN_SIGNING_SECRET || "";
+            const newToken = await signAppToken({ role: "app", server_id: serverId, exp: Date.now() + 1000 * 60 * 60 * 24 * 30 }, secret);
+            
+            for (const conn of connectedSockets) {
+              if (conn.role === "app" && conn.serverId === serverId && conn.pairingCode === message.code) {
+                conn.appToken = newToken;
+                conn.pairingCode = null;
+                conn.socket.send(JSON.stringify({
+                  type: "pairing.accepted",
+                  app_token: newToken,
+                  server_id: serverId,
+                }));
+              }
+            }
+          } else {
+            // Forward plugin messages to all apps connected to this server
+            for (const conn of connectedSockets) {
+              if (conn.role === "app" && conn.serverId === serverId && conn.appToken) {
+                conn.socket.send(event.data);
+              }
+            }
+          }
+        } else if (role === "app") {
+          if (type === "pair.request") {
+            for (const conn of connectedSockets) {
+              if (conn.role === "plugin" && conn.serverId === serverId) {
+                conn.socket.send(JSON.stringify({
+                  type: "pairing.confirm",
+                  code: message.code,
+                }));
+              }
+            }
+          } else if (appClaims) {
+            // Forward app commands to the plugin
+            for (const conn of connectedSockets) {
+              if (conn.role === "plugin" && conn.serverId === serverId) {
+                conn.socket.send(event.data);
+              }
+            }
+          }
+        }
+      } catch (err) {
+        server.send(JSON.stringify({ type: "error", message: "Invalid message format." }));
+      }
     });
-  }
 
-  send(socket, message) {
-    try {
-      if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message));
-    } catch {
-      // A closed socket is removed by the WebSocket close event.
-    }
-  }
+    server.addEventListener("close", () => {
+      connectedSockets.delete(connection);
+    });
+    
+    server.addEventListener("error", () => {
+      connectedSockets.delete(connection);
+    });
 
-  broadcast(role, serverId, message) {
-    for (const socket of this.sockets(role, serverId)) this.send(socket, message);
-  }
-
-  broadcastAuthorizedApps(serverId, message) {
-    for (const socket of this.sockets("app", serverId)) {
-      const attachment = socket.deserializeAttachment() || {};
-      if (attachment.appToken) this.send(socket, message);
-    }
-  }
-
-  findPlugin(serverId, pairingCode = null) {
-    return this.sockets("plugin", serverId).find((socket) => {
-      if (!pairingCode) return true;
-      const attachment = socket.deserializeAttachment();
-      return attachment?.pairingCode === pairingCode
-        && Number(attachment?.pairingExpiresAt || 0) > Date.now();
-    }) || null;
-  }
-
-  async webSocketMessage(socket, rawMessage) {
-    if (typeof rawMessage !== "string") return;
-    let message;
-    try {
-      message = JSON.parse(rawMessage);
-    } catch {
-      this.send(socket, { type: "error", code: "invalid_json", message: "Invalid JSON message." });
-      return;
-    }
-
-    const attachment = socket.deserializeAttachment() || {};
-    const type = message?.type;
-    const serverId = attachment.serverId;
-
-    if (attachment.role === "plugin") {
-      if (type === "pairing.created") {
-        const code = String(message.code || "");
-        if (!isValidPairingCode(code)) {
-          this.send(socket, { type: "error", code: "invalid_pairing_code", message: "Pairing code must contain uppercase, lowercase, numeric, and symbol characters." });
-          return;
-        }
-        socket.serializeAttachment({ ...attachment, pairingCode: code, pairingExpiresAt: Date.now() + 120000 });
-        this.send(socket, { type: "pairing.ready", server_id: serverId, expires_at: new Date(Date.now() + 120000).toISOString() });
-        return;
-      }
-
-      if (type === "pairing.rejected") {
-        const code = String(message.code || "");
-        for (const appSocket of this.sockets("app", serverId)) {
-          const appAttachment = appSocket.deserializeAttachment() || {};
-          if (appAttachment.pairingCode === code) this.send(appSocket, message);
-        }
-        return;
-      }
-
-      if (type === "pairing.accepted") {
-        const code = String(message.code || "");
-        const deviceId = String(message.device_id || "");
-        if (!this.env.TOKEN_SIGNING_SECRET) {
-          this.broadcast("app", serverId, { type: "error", code: "token_signing_secret_missing", message: "The Worker token signing secret is not configured." });
-          return;
-        }
-        let approved = false;
-        for (const appSocket of this.sockets("app", serverId)) {
-          const appAttachment = appSocket.deserializeAttachment() || {};
-          if (appAttachment.pairingCode !== code || appAttachment.deviceId !== deviceId) continue;
-          approved = true;
-          const token = await signAppToken({
-            v: 1,
-            role: "app",
-            server_id: serverId,
-            device_id: String(appAttachment.deviceId || "").slice(0, 128),
-            iat: Date.now(),
-            exp: Date.now() + 30 * 24 * 60 * 60 * 1000,
-            jti: crypto.randomUUID(),
-          }, this.env.TOKEN_SIGNING_SECRET);
-          appSocket.serializeAttachment({ ...appAttachment, appToken: token, pairingCode: null });
-          this.send(appSocket, {
-            type: "pairing.accepted",
-            protocol_version: 1,
-            server_id: serverId,
-            device_id: String(appAttachment.deviceId || "").slice(0, 128),
-            app_token: token,
-            generated_at: new Date().toISOString(),
-          });
-          break;
-        }
-        socket.serializeAttachment({ ...attachment, pairingCode: null, pairingExpiresAt: 0 });
-        if (!approved) {
-          this.send(socket, { type: "pairing.rejected", code, server_id: serverId, message: "The pairing device could not be matched." });
-        }
-        return;
-      }
-
-      if (type === "snapshot" || type === "player.updated" || type === "player.online" || type === "player.offline" || type === "server.status" || type === "command.result" || type === "error") {
-        this.broadcastAuthorizedApps(serverId, message);
-        return;
-      }
-
-      if (type === "heartbeat") {
-        this.send(socket, { type: "heartbeat.ack", server_id: serverId, generated_at: new Date().toISOString() });
-      }
-      return;
-    }
-
-    if (attachment.role === "app") {
-      if (type === "pair.request") {
-        const code = String(message.code || attachment.pairingCode || "");
-        if (!isValidPairingCode(code) || !String(message.device_id || "").trim()) {
-          this.send(socket, { type: "pairing.rejected", code, server_id: serverId, message: "A valid pairing code and device ID are required." });
-          return;
-        }
-        const pluginSocket = this.findPlugin(serverId, code);
-        if (!pluginSocket) {
-          this.send(socket, { type: "pairing.rejected", code, server_id: serverId, message: "No plugin pairing request is available for this code." });
-          return;
-        }
-        socket.serializeAttachment({ ...attachment, pairingCode: code, deviceId: String(message.device_id || "").slice(0, 128) });
-        this.send(pluginSocket, { type: "pairing.confirm", code, device_id: String(message.device_id || "").slice(0, 128), server_id: serverId, generated_at: new Date().toISOString() });
-        this.send(socket, { type: "pairing.pending", server_id: serverId, generated_at: new Date().toISOString() });
-        return;
-      }
-
-      if (!attachment.appToken && (type === "snapshot.request" || type === "command.force_close_session")) {
-        this.send(socket, { type: "command.result", request_id: message.request_id || null, status: "rejected", code: "app_authorization_required", message: "Plugin approval is required before using server data or commands." });
-        return;
-      }
-
-      if (type === "snapshot.request") {
-        const pluginSocket = this.findPlugin(serverId);
-        if (!pluginSocket) {
-          this.send(socket, { type: "error", code: "plugin_offline", message: "The CraftersLogin plugin is offline." });
-          return;
-        }
-        this.send(pluginSocket, { type: "snapshot.request", server_id: serverId, generated_at: new Date().toISOString() });
-        return;
-      }
-
-      if (type === "command.force_close_session") {
-        if (!message.request_id || !message.uuid || !message.username || !message.ip_address) {
-          this.send(socket, { type: "command.result", request_id: message.request_id || null, status: "rejected", code: "invalid_command", message: "UUID, username, IP address, and request ID are required." });
-          return;
-        }
-        const pluginSocket = this.findPlugin(serverId);
-        if (!pluginSocket) {
-          this.send(socket, { type: "command.result", request_id: message.request_id, status: "rejected", code: "plugin_offline", message: "The CraftersLogin plugin is offline." });
-          return;
-        }
-        this.send(pluginSocket, { ...message, server_id: serverId, generated_at: new Date().toISOString() });
-        this.send(socket, { type: "command.accepted", request_id: message.request_id, server_id: serverId, generated_at: new Date().toISOString() });
-        return;
-      }
-
-      if (type === "heartbeat") {
-        this.send(socket, { type: "heartbeat.ack", server_id: serverId, generated_at: new Date().toISOString() });
-      }
-    }
-  }
-
-  async webSocketClose(socket) {
-    // No player data or command data is persisted. The socket attachment dies with the connection.
-    try { socket.close(); } catch {}
-  }
-}
+    return new Response(null, { status: 101, webSocket: client });
+  },
+};

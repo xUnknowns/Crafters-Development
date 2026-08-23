@@ -39,11 +39,11 @@ public class CraftersStaffSynergyHook {
     /**
      * Checks at startup whether CraftersStaff is loaded and has exposed the Synergy API.
      */
+    @SuppressWarnings("unchecked")
     private void detectAvailability() {
         try {
             Class<?> apiClass = Class.forName(API_CLASS);
             RegisteredServiceProvider<?> provider = Bukkit.getServicesManager().getRegistration(
-                // noinspection unchecked
                 (Class<Object>) apiClass
             );
             available = provider != null;
@@ -109,6 +109,7 @@ public class CraftersStaffSynergyHook {
      * Checks whether the given player is currently in Staff Mode.
      * Returns {@code false} if CraftersStaff is not available.
      */
+    @SuppressWarnings("unchecked")
     public boolean isStaffModeActive(Player player) {
         try {
             Class<?> apiClass = Class.forName(API_CLASS);
@@ -130,6 +131,7 @@ public class CraftersStaffSynergyHook {
      * Checks whether the given player is currently vanished.
      * Returns {@code false} if CraftersStaff is not available.
      */
+    @SuppressWarnings("unchecked")
     public boolean isVanishActive(Player player) {
         try {
             Class<?> apiClass = Class.forName(API_CLASS);
@@ -151,6 +153,7 @@ public class CraftersStaffSynergyHook {
     // Internal helpers
     // -------------------------------------------------------------------------
 
+    @SuppressWarnings("unchecked")
     private void invokeSetStaffMode(Player player, boolean enable) {
         if (!available) return;
         try {
@@ -168,6 +171,7 @@ public class CraftersStaffSynergyHook {
         }
     }
 
+    @SuppressWarnings("unchecked")
     private void invokeSetVanish(Player player, boolean enable) {
         if (!available) return;
         try {

@@ -130,8 +130,5 @@ network-sessions:
 
 # Cloudflare Worker Relay
 worker:
-  enabled: false
-  url: "https://crafterslogin.ripdeath56.workers.dev"
-  server-id: "survival-01"
-  server-secret: ""
+  enabled: true
   snapshot-interval-seconds: 300

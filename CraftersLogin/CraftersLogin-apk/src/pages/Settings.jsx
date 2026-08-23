@@ -11,6 +11,7 @@ import {
 import { refreshLocalData } from "@/lib/crafters";
 import { disconnectWorker, getWorkerState, subscribeWorker } from "@/lib/workerService";
 import { cn } from "@/lib/utils";
+import MigrationWizard from "@/components/MigrationWizard";
 
 const LOCAL_DB = {
   id: "local-device",
@@ -36,6 +37,8 @@ export default function Settings() {
   const [storeInfo, setStoreInfo] = useState(null);
   const [workerState, setWorkerState] = useState(() => getWorkerState());
   const { theme, setTheme } = useTheme();
+  const [migrationOldDb, setMigrationOldDb] = useState(null);
+  const [migrationNewDb, setMigrationNewDb] = useState(null);
 
   const refresh = async () => {
     const configs = withLocalDefault(await getLocalDatabaseConfigs());
@@ -64,18 +67,40 @@ export default function Settings() {
 
   const save = async () => {
     if (!form.name.trim()) return;
+    
+    const activeDb = dbs.find(d => d.is_active) || LOCAL_DB;
+    
+    const created = {
+      id: `db-profile-${Date.now()}`,
+      name: form.name.trim(),
+      type: form.type,
+      config: { ...form },
+      is_active: false,
+    };
+    
+    setMigrationOldDb(activeDb);
+    setMigrationNewDb(created);
+  };
+
+  const handleMigrationComplete = async () => {
     setSaving(true);
     try {
       const configs = withLocalDefault(await getLocalDatabaseConfigs());
-      const created = {
-        id: `local-profile-${Date.now()}`,
-        name: form.name.trim(),
-        type: "local",
-        is_active: false,
-      };
-      await setLocalDatabaseConfigs([...configs, created]);
+      
+      // Delete old active db if it was not the default LOCAL_DB
+      const filteredConfigs = configs.filter(c => c.id !== migrationOldDb.id || c.id === LOCAL_DB.id);
+      
+      // Add the new one and make it active
+      const finalConfigs = [...filteredConfigs, migrationNewDb].map(c => ({
+        ...c,
+        is_active: c.id === migrationNewDb.id
+      }));
+      
+      await setLocalDatabaseConfigs(finalConfigs);
       setForm({ name: "", type: "local" });
       setShowForm(false);
+      setMigrationOldDb(null);
+      setMigrationNewDb(null);
       await refresh();
     } finally {
       setSaving(false);
@@ -161,6 +186,7 @@ export default function Settings() {
         <div className="flex items-center justify-between">
           <div><p className="text-sm font-medium">Theme</p><p className="text-[11px] text-muted-foreground">Saved on this device.</p></div>
           <div className="flex rounded-xl border border-border overflow-hidden">
+            <button onClick={() => setTheme("system")} className={cn("px-3 py-1.5 text-xs font-medium", theme === "system" ? "bg-primary text-primary-foreground" : "bg-background text-muted-foreground")}>System</button>
             <button onClick={() => setTheme("dark")} className={cn("px-3 py-1.5 text-xs font-medium", theme === "dark" ? "bg-primary text-primary-foreground" : "bg-background text-muted-foreground")}>Dark</button>
             <button onClick={() => setTheme("light")} className={cn("px-3 py-1.5 text-xs font-medium", theme === "light" ? "bg-primary text-primary-foreground" : "bg-background text-muted-foreground")}>Light</button>
           </div>
@@ -169,18 +195,46 @@ export default function Settings() {
 
       <div>
         <div className="flex items-center justify-between mb-1">
-          <h2 className="text-sm font-semibold">Local Profiles</h2>
+          <h2 className="text-sm font-semibold">Databases</h2>
           <button onClick={() => setShowForm((value) => !value)} className="flex items-center gap-1 text-xs font-medium text-primary"><Plus className="w-4 h-4" /> Add</button>
         </div>
-        <p className="text-xs text-muted-foreground mb-3">The interface is bundled with the app. Only snapshots approved by the plugin are cached locally.</p>
+        <p className="text-xs text-muted-foreground mb-3">Configure local or remote databases to store your players, servers, and app settings.</p>
 
         <AnimatePresence>
           {showForm && (
             <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} className="overflow-hidden">
               <div className="rounded-2xl border border-primary/40 bg-card p-4 space-y-3 mb-3">
-                <Field label="Profile Name" value={form.name} onChange={(value) => setForm({ ...form, name: value })} placeholder="Tournament Profile" />
-                <p className="text-[11px] text-muted-foreground">Profiles are local labels only. They do not create a second database connection.</p>
-                <button onClick={save} disabled={saving} className="w-full py-3 rounded-xl bg-primary text-primary-foreground text-sm font-semibold disabled:opacity-50">{saving ? "Saving…" : "Save Local Profile"}</button>
+                <Field label="Profile Name" value={form.name} onChange={(value) => setForm({ ...form, name: value })} placeholder="My Database" />
+                
+                <div>
+                  <label className="text-[11px] text-muted-foreground uppercase tracking-wide">Database Type</label>
+                  <select 
+                    value={form.type} 
+                    onChange={(e) => setForm({ ...form, type: e.target.value })}
+                    className="w-full mt-1 bg-background border border-border rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
+                  >
+                    <option value="local">Local Storage (This Device)</option>
+                    <option value="firebase">Firebase (Cloud Firestore)</option>
+                    <option value="supabase">Supabase</option>
+                  </select>
+                </div>
+
+                {form.type === "firebase" && (
+                  <div className="space-y-3 border-t border-border pt-3">
+                    <Field label="Project ID" value={form.projectId || ""} onChange={(v) => setForm({ ...form, projectId: v })} placeholder="your-project-id" />
+                    <Field label="Web API Key" value={form.apiKey || ""} onChange={(v) => setForm({ ...form, apiKey: v })} placeholder="AIzaSy..." />
+                  </div>
+                )}
+
+                {form.type === "supabase" && (
+                  <div className="space-y-3 border-t border-border pt-3">
+                    <Field label="Project URL" value={form.url || ""} onChange={(v) => setForm({ ...form, url: v })} placeholder="https://xyz.supabase.co" />
+                    <Field label="Anon Key" value={form.key || ""} onChange={(v) => setForm({ ...form, key: v })} placeholder="eyJhbGciOiJIUzI1Ni..." />
+                  </div>
+                )}
+
+                <p className="text-[11px] text-muted-foreground">Adding a new database will migrate all existing data from your active database into the new one, and then delete the old one.</p>
+                <button onClick={save} disabled={saving} className="w-full py-3 rounded-xl bg-primary text-primary-foreground text-sm font-semibold disabled:opacity-50">{saving ? "Saving…" : "Save and Migrate"}</button>
               </div>
             </motion.div>
           )}
@@ -192,10 +246,10 @@ export default function Settings() {
           <div className="space-y-2.5">
             {dbs.map((item) => (
               <div key={item.id} className={cn("rounded-2xl border bg-card p-4 flex items-center gap-3", item.is_active ? "border-primary/50" : "border-border")}>
-                <div className={cn("w-10 h-10 rounded-xl flex items-center justify-center", item.is_active ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground")}><HardDrive className="w-5 h-5" /></div>
+                <div className={cn("w-10 h-10 rounded-xl flex items-center justify-center", item.is_active ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground")}><Database className="w-5 h-5" /></div>
                 <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2"><p className="text-sm font-semibold truncate">{item.name}</p><span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-muted text-muted-foreground">LOCAL</span>{item.is_active && <span className="text-[9px] font-bold text-primary flex items-center gap-0.5"><Check className="w-3 h-3" />ACTIVE</span>}</div>
-                  <p className="text-[11px] text-muted-foreground font-mono truncate">Device-local cache</p>
+                  <div className="flex items-center gap-2"><p className="text-sm font-semibold truncate">{item.name}</p><span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-muted text-muted-foreground">{item.type}</span>{item.is_active && <span className="text-[9px] font-bold text-primary flex items-center gap-0.5"><Check className="w-3 h-3" />ACTIVE</span>}</div>
+                  <p className="text-[11px] text-muted-foreground font-mono truncate">{item.type === "local" ? "Device-local cache" : "Remote Database"}</p>
                 </div>
                 {!item.is_active && <button onClick={() => activate(item.id)} className="text-[11px] font-medium text-primary px-2 py-1 rounded-lg bg-primary/10">Activate</button>}
                 {item.id !== LOCAL_DB.id && <button onClick={() => deleteConfig(item.id)} className="text-muted-foreground hover:text-destructive p-1"><Trash2 className="w-4 h-4" /></button>}
@@ -206,6 +260,15 @@ export default function Settings() {
       </div>
 
       <div className="flex items-center gap-2 text-[11px] text-muted-foreground/70 pt-2"><Database className="w-3.5 h-3.5" /><span>UI assets and cached data stay on this device.</span></div>
+      
+      {migrationNewDb && (
+        <MigrationWizard 
+          oldDb={migrationOldDb}
+          newDb={migrationNewDb}
+          onComplete={handleMigrationComplete}
+          onCancel={() => { setMigrationNewDb(null); setMigrationOldDb(null); }}
+        />
+      )}
     </div>
   );
 }

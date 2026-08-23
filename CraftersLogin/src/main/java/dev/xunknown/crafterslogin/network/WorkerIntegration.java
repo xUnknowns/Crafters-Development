@@ -3,12 +3,12 @@ package dev.xunknown.crafterslogin.network;
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import dev.xunknown.crafterslogin.CraftersLogin;
-import org.bukkit.Bukkit;
+
 
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.WebSocket;
-import java.nio.ByteBuffer;
+
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.logging.Level;
