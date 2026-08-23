@@ -249,11 +249,6 @@ public class ProxyCoordinator {
         cachedBans.remove(uuid);
     }
 
-    /** @deprecated Use {@link #processPunishmentMessageFull(NetworkPayload)} */
-    @Deprecated
-    private byte[] processPunishmentMessage(NetworkPayload payload) {
-        return processPunishmentMessageFull(payload).forwardPayload;
-    }
 
     /**
      * Persists the punishment, updates the proxy-level ban cache immediately,

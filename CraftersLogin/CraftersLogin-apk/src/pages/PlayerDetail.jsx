@@ -24,10 +24,11 @@ export default function PlayerDetail() {
 
   const revokeSession = async () => {
     if (!player?.is_online || revoking) return;
-    const live = isWorkerConnected();
-    const confirmation = live
-      ? `Force close ${player.name}'s authenticated session on the Minecraft server?`
-      : `Close ${player.name}'s cached local session? The Worker is not connected.`;
+    if (!isWorkerConnected()) {
+      window.alert("An approved Worker connection is required to close a live server session.");
+      return;
+    }
+    const confirmation = `Force close ${player.name}'s authenticated session on the Minecraft server?`;
     if (!window.confirm(confirmation)) return;
     if (!player.uuid || !player.ip_address) {
       window.alert("This player record does not contain the UUID and IP address required for a safe session close.");
@@ -37,7 +38,6 @@ export default function PlayerDetail() {
     try {
       const updated = await closeSession(player.id);
       if (updated) setPlayer(updated);
-      if (!live) window.alert("The local cache was updated. Reconnect the Worker to close the live server session.");
     } catch (error) {
       window.alert(error.message || "The server could not close the session.");
     } finally {
@@ -76,7 +76,7 @@ export default function PlayerDetail() {
 
       <div className="flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 text-[11px] text-muted-foreground">
         {workerState.status === "connected" ? <Wifi className="w-3.5 h-3.5 text-emerald-400" /> : <ShieldCheck className="w-3.5 h-3.5" />}
-        <span>{workerState.status === "connected" ? "Live Worker data and server commands are enabled." : "Offline cache/demo mode. Connect the Worker in Settings for live commands."}</span>
+        <span>{workerState.status === "connected" ? "Live Worker data and server commands are enabled." : "No current plugin snapshot is available. Live commands require an approved Worker connection."}</span>
       </div>
 
       <div className="grid grid-cols-2 gap-3">
@@ -97,9 +97,9 @@ export default function PlayerDetail() {
         <p className="text-[11px] text-muted-foreground/70 mt-3">The history shown here is the copy saved in the app's local store.</p>
       </div>
 
-      <button onClick={revokeSession} disabled={revoking || !player.is_online} className={cn("w-full flex items-center justify-center gap-2 py-3.5 rounded-2xl font-semibold text-sm transition-all", player.is_online ? "bg-destructive text-destructive-foreground active:scale-[0.99]" : "bg-card border border-border text-muted-foreground")}>
+      <button onClick={revokeSession} disabled={revoking || !player.is_online || workerState.status !== "connected" || !player.uuid || !player.ip_address} className={cn("w-full flex items-center justify-center gap-2 py-3.5 rounded-2xl font-semibold text-sm transition-all", player.is_online && workerState.status === "connected" && player.uuid && player.ip_address ? "bg-destructive text-destructive-foreground active:scale-[0.99]" : "bg-card border border-border text-muted-foreground")}>
         <LogOut className="w-4 h-4" />
-        {revoking ? "Closing session…" : player.is_online ? "Force Close Session" : "No Active Session"}
+        {revoking ? "Closing session…" : !player.is_online ? "No Active Session" : workerState.status !== "connected" ? "Worker Approval Required" : !player.uuid || !player.ip_address ? "Missing Session Identity" : "Force Close Session"}
       </button>
     </div>
   );

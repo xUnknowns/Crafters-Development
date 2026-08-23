@@ -7,13 +7,13 @@ export default function OAuthConsent() {
   const navigate = useNavigate();
 
   return (
-    <AuthLayout icon={ShieldCheck} title="Local demo mode" subtitle="External authorization is disabled">
+    <AuthLayout icon={ShieldCheck} title="Plugin authorization" subtitle="External account authorization is not used">
       <div className="space-y-4 text-center">
         <p className="text-sm text-muted-foreground">
-          This prototype does not connect to OAuth, MCP, Base44, or any external API.
+          This application uses the CraftersLogin plugin as the authority for server access. Enter a pairing code to continue.
         </p>
         <Button className="w-full h-12 font-medium" onClick={() => navigate("/")}>
-          Open dashboard
+          Open sign-in
         </Button>
       </div>
     </AuthLayout>

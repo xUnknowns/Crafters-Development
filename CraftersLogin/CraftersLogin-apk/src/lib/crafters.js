@@ -6,10 +6,7 @@ import {
   replaceLocalServers,
   upsertLocalPlayer,
 } from "@/lib/localStore";
-import { cloneDemoPlayers, cloneDemoServers } from "@/lib/demoData";
 import { isWorkerConnected, sendForceCloseSession } from "@/lib/workerService";
-
-const DEMO_SYNC_DELAY = 280;
 
 function asArray(value) {
   if (Array.isArray(value)) return value;
@@ -18,10 +15,6 @@ function asArray(value) {
   if (Array.isArray(value?.players)) return value.players;
   if (Array.isArray(value?.servers)) return value.servers;
   return [];
-}
-
-function waitForDemoResponse() {
-  return new Promise((resolve) => setTimeout(resolve, DEMO_SYNC_DELAY));
 }
 
 function normalizeUuid(uuid) {
@@ -48,17 +41,16 @@ export function fullBody3dUrl(uuid) {
 }
 
 export function timeAgo(dateStr) {
-  if (!dateStr) return "Never";
+  if (!dateStr) return "N/A";
   const d = new Date(dateStr);
-  if (Number.isNaN(d.getTime())) return "Never";
+  if (Number.isNaN(d.getTime())) return "N/A";
   const diff = Math.max(0, Date.now() - d.getTime());
   const mins = Math.floor(diff / 60000);
   if (mins < 1) return "Just now";
   if (mins < 60) return `${mins} min ago`;
   const hours = Math.floor(mins / 60);
   if (hours < 24) return `${hours}h ago`;
-  const days = Math.floor(hours / 24);
-  return `${days}d ago`;
+  return `${Math.floor(hours / 24)}d ago`;
 }
 
 export function buildConnectionFlow(value) {
@@ -78,38 +70,16 @@ export function buildConnectionFlow(value) {
   return buckets;
 }
 
-async function ensureDemoPlayers() {
-  const stored = asArray(await getLocalPlayers());
-  if (stored.length > 0) return stored;
-  const demo = cloneDemoPlayers();
-  await replaceLocalPlayers(demo, { syncedAt: new Date().toISOString() });
-  return demo;
-}
-
-async function ensureDemoServers() {
-  const stored = asArray(await getLocalServers());
-  if (stored.length > 0) return stored;
-  const demo = cloneDemoServers();
-  await replaceLocalServers(demo, { syncedAt: new Date().toISOString() });
-  return demo;
-}
-
 async function getRenderablePlayers() {
-  if (isWorkerConnected()) return asArray(await getLocalPlayers());
-  return ensureDemoPlayers();
+  return asArray(await getLocalPlayers());
 }
 
 async function getRenderableServers() {
-  if (isWorkerConnected()) return asArray(await getLocalServers());
-  return ensureDemoServers();
+  return asArray(await getLocalServers());
 }
 
 export async function syncPlayers() {
-  if (isWorkerConnected()) return getRenderablePlayers();
-  await waitForDemoResponse();
-  const demo = cloneDemoPlayers();
-  await replaceLocalPlayers(demo, { syncedAt: new Date().toISOString() });
-  return demo;
+  return getRenderablePlayers();
 }
 
 /** @param {{onUpdate?: (players: any[]) => void}} [options] */
@@ -134,37 +104,16 @@ export async function closeSession(id) {
   const players = await getRenderablePlayers();
   const player = players.find((item) => String(item.id) === String(id));
   if (!player) return null;
+  if (!isWorkerConnected()) throw new Error("Authenticate with the plugin before closing a session.");
 
-  if (isWorkerConnected()) {
-    await sendForceCloseSession({
-      uuid: player.uuid,
-      username: player.name,
-      ipAddress: player.ip_address,
-    });
-    const updated = {
-      ...player,
-      is_online: false,
-      is_authenticated: false,
-      last_seen: new Date().toISOString(),
-    };
-    await upsertLocalPlayer(updated);
-    return updated;
-  }
-
+  await sendForceCloseSession({ uuid: player.uuid, username: player.name, ipAddress: player.ip_address });
   const updated = { ...player, is_online: false, is_authenticated: false, last_seen: new Date().toISOString() };
   await upsertLocalPlayer(updated);
   return updated;
 }
 
-// Backward-compatible name for any existing screen or integration.
-export const closeDemoSession = closeSession;
-
 export async function syncServers() {
-  if (isWorkerConnected()) return getRenderableServers();
-  await waitForDemoResponse();
-  const demo = cloneDemoServers();
-  await replaceLocalServers(demo, { syncedAt: new Date().toISOString() });
-  return demo;
+  return getRenderableServers();
 }
 
 /** @param {{onUpdate?: (servers: any[]) => void}} [options] */
@@ -174,7 +123,12 @@ export async function loadServers({ onUpdate } = {}) {
   return servers;
 }
 
-export async function refreshDemoData() {
+export async function refreshLocalData() {
   const [players, servers] = await Promise.all([syncPlayers(), syncServers()]);
   return { players, servers };
+}
+
+export async function clearLiveData() {
+  await replaceLocalPlayers([]);
+  await replaceLocalServers([]);
 }

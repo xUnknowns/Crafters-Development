@@ -16,7 +16,7 @@ export default function PageNotFound() {
           <div className="space-y-3">
             <h2 className="text-2xl font-medium">Page Not Found</h2>
             <p className="text-muted-foreground leading-relaxed">
-              The page <span className="font-medium text-foreground">"{pageName}"</span> is not part of this local demo.
+              The page <span className="font-medium text-foreground">"{pageName}"</span> is not available in this application.
             </p>
           </div>
           <button onClick={() => navigate("/")} className="inline-flex items-center px-4 py-2 text-sm font-medium text-foreground bg-card border border-border rounded-lg hover:bg-muted transition-colors">

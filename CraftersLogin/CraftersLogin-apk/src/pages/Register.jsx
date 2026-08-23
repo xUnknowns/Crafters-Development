@@ -7,13 +7,13 @@ export default function Register() {
   const navigate = useNavigate();
 
   return (
-    <AuthLayout icon={UserPlus} title="Demo mode" subtitle="Account creation is disabled in this local prototype">
+    <AuthLayout icon={UserPlus} title="Plugin-managed access" subtitle="Account creation is managed by the Minecraft server">
       <div className="space-y-4 text-center">
         <p className="text-sm text-muted-foreground">
-          The dashboard uses sample records stored on this device. No registration is required.
+          The dashboard is available only after the CraftersLogin plugin approves this device with a one-time pairing code.
         </p>
         <Button className="w-full h-12 font-medium" onClick={() => navigate("/")}>
-          Open dashboard
+          Open sign-in
         </Button>
       </div>
     </AuthLayout>

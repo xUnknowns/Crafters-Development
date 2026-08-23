@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { loadPlayers, buildConnectionFlow } from "@/lib/crafters";
+import { subscribeWorker } from "@/lib/workerService";
 import { PieChart, Pie, Cell, ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip, CartesianGrid, BarChart, Bar } from "recharts";
 import { motion } from "framer-motion";
 
@@ -8,7 +9,19 @@ export default function Statistics() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    loadPlayers({ onUpdate: setPlayers }).then((p) => { setPlayers(p); setLoading(false); }).catch(() => setLoading(false));
+    const load = () => {
+      setLoading(true);
+      loadPlayers({ onUpdate: setPlayers }).then((p) => { setPlayers(p); setLoading(false); }).catch(() => setLoading(false));
+    };
+    let lastSnapshotAt = null;
+    const unsubscribe = subscribeWorker((nextState) => {
+      if (nextState.lastSnapshotAt && nextState.lastSnapshotAt !== lastSnapshotAt) {
+        lastSnapshotAt = nextState.lastSnapshotAt;
+        load();
+      }
+    });
+    load();
+    return unsubscribe;
   }, []);
 
   const total = players.length;

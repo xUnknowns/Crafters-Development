@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Database, Plus, Check, Trash2, HardDrive, RefreshCw, Wifi, Link2, Unplug, ShieldCheck } from "lucide-react";
+import { Database, Plus, Check, Trash2, HardDrive, RefreshCw, Wifi, Unplug, ShieldCheck } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useTheme } from "@/components/ThemeProvider";
 import {
@@ -8,17 +8,8 @@ import {
   getLocalStoreInfo,
   setLocalDatabaseConfigs,
 } from "@/lib/localStore";
-import { refreshDemoData } from "@/lib/crafters";
-import {
-  DEFAULT_SERVER_ID,
-  DEFAULT_WORKER_URL,
-  connectSavedWorker,
-  disconnectWorker,
-  getWorkerConfig,
-  getWorkerState,
-  pairWithWorker,
-  subscribeWorker,
-} from "@/lib/workerService";
+import { refreshLocalData } from "@/lib/crafters";
+import { disconnectWorker, getWorkerState, subscribeWorker } from "@/lib/workerService";
 import { cn } from "@/lib/utils";
 
 const LOCAL_DB = {
@@ -43,10 +34,7 @@ export default function Settings() {
   const [syncing, setSyncing] = useState(false);
   const [clearing, setClearing] = useState(false);
   const [storeInfo, setStoreInfo] = useState(null);
-  const [workerConfig, setWorkerConfig] = useState(() => getWorkerConfig());
   const [workerState, setWorkerState] = useState(() => getWorkerState());
-  const [pairingCode, setPairingCode] = useState("");
-  const [connecting, setConnecting] = useState(false);
   const { theme, setTheme } = useTheme();
 
   const refresh = async () => {
@@ -62,45 +50,17 @@ export default function Settings() {
     return unsubscribe;
   }, []);
 
-  useEffect(() => {
-    setWorkerConfig(getWorkerConfig());
-  }, [workerState.status]);
 
-  const refreshLocalData = async () => {
+  const reloadLocalCache = async () => {
     setSyncing(true);
     try {
-      await refreshDemoData();
+      await refreshLocalData();
       await refresh();
     } finally {
       setSyncing(false);
     }
   };
 
-  const connect = async () => {
-    const code = pairingCode.replace(/\D/g, "").slice(0, 6);
-    if (!/^\d{6}$/.test(code)) {
-      setWorkerState((current) => ({ ...current, status: "error", error: "Enter the six-digit code shown by /crafterslogin pair." }));
-      return;
-    }
-    setConnecting(true);
-    try {
-      await pairWithWorker({ url: workerConfig.url, serverId: workerConfig.serverId, code });
-      setPairingCode("");
-    } catch (error) {
-      setWorkerState((current) => ({ ...current, status: "error", error: error.message }));
-    } finally {
-      setConnecting(false);
-    }
-  };
-
-  const reconnect = async () => {
-    setConnecting(true);
-    try {
-      await connectSavedWorker();
-    } finally {
-      setConnecting(false);
-    }
-  };
 
   const save = async () => {
     if (!form.name.trim()) return;
@@ -153,7 +113,7 @@ export default function Settings() {
           <p className="text-xs text-muted-foreground">CraftersLogin</p>
           <h1 className="text-2xl font-bold tracking-tight">Settings</h1>
         </div>
-        <button onClick={refreshLocalData} disabled={syncing} className="flex items-center gap-1.5 rounded-xl border border-border bg-card px-3 py-2 text-xs font-medium disabled:opacity-50">
+        <button onClick={reloadLocalCache} disabled={syncing} className="flex items-center gap-1.5 rounded-xl border border-border bg-card px-3 py-2 text-xs font-medium disabled:opacity-50">
           <RefreshCw className={cn("w-3.5 h-3.5", syncing && "animate-spin")} />
           {syncing ? "Refreshing" : "Refresh Local Data"}
         </button>
@@ -162,40 +122,22 @@ export default function Settings() {
       <section className="rounded-2xl border border-primary/30 bg-card p-4 space-y-3">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h2 className="text-sm font-semibold">CraftersLogin Worker</h2>
-            <p className="text-[11px] text-muted-foreground mt-1">The Worker relays live snapshots. Player data remains stored locally on this device.</p>
+            <h2 className="text-sm font-semibold">Live server connection</h2>
+            <p className="text-[11px] text-muted-foreground mt-1">The endpoint is built into the app. Live data appears only after the plugin approves this device.</p>
           </div>
           <StatusBadge status={workerState.status} />
         </div>
-
-        <Field label="Worker URL" value={workerConfig.url || DEFAULT_WORKER_URL} onChange={(value) => setWorkerConfig({ ...workerConfig, url: value })} placeholder={DEFAULT_WORKER_URL} />
-        <Field label="Server ID" value={workerConfig.serverId || DEFAULT_SERVER_ID} onChange={(value) => setWorkerConfig({ ...workerConfig, serverId: value })} placeholder={DEFAULT_SERVER_ID} />
-
-        {workerState.status !== "connected" && (
-          <>
-            <Field label="Pairing Code" value={pairingCode} onChange={(value) => setPairingCode(value.replace(/\D/g, "").slice(0, 6))} placeholder="123456" />
-            <button onClick={connect} disabled={connecting} className="w-full flex items-center justify-center gap-2 rounded-xl bg-primary px-3 py-3 text-sm font-semibold text-primary-foreground disabled:opacity-50">
-              <Link2 className="w-4 h-4" />
-              {connecting ? "Connecting…" : "Connect with Pairing Code"}
-            </button>
-            {workerConfig.token && (
-              <button onClick={reconnect} disabled={connecting} className="w-full flex items-center justify-center gap-2 rounded-xl border border-border px-3 py-2.5 text-xs font-semibold disabled:opacity-50">
-                <RefreshCw className={cn("w-3.5 h-3.5", connecting && "animate-spin")} /> Reconnect Saved Pairing
-              </button>
-            )}
-          </>
-        )}
-
+        <div className="rounded-xl border border-border bg-background p-3 text-[11px] text-muted-foreground">
+          <p className="font-medium text-foreground">Server: {workerState.serverId || "N/A"}</p>
+          <p className="mt-1">Last snapshot: {workerState.lastSnapshotAt ? new Date(workerState.lastSnapshotAt).toLocaleString() : "N/A"}</p>
+        </div>
         {workerState.status === "connected" && (
           <button onClick={() => disconnectWorker()} className="w-full flex items-center justify-center gap-2 rounded-xl border border-border px-3 py-2.5 text-xs font-semibold">
-            <Unplug className="w-3.5 h-3.5" /> Disconnect Worker
+            <Unplug className="w-3.5 h-3.5" /> Sign out from server
           </button>
         )}
-        {workerConfig.token && (
-          <button onClick={() => disconnectWorker({ clearToken: true })} className="w-full text-xs text-destructive font-medium">Forget pairing on this device</button>
-        )}
         {workerState.error && <p className="text-xs text-destructive">{workerState.error}</p>}
-        <p className="flex items-center gap-1.5 text-[10px] text-muted-foreground"><ShieldCheck className="w-3.5 h-3.5" /> Pairing tokens are saved only in device preferences.</p>
+        <p className="flex items-center gap-1.5 text-[10px] text-muted-foreground"><ShieldCheck className="w-3.5 h-3.5" /> Authentication is approved by the CraftersLogin plugin.</p>
       </section>
 
       <div className="rounded-2xl border border-border bg-card p-4">
@@ -230,7 +172,7 @@ export default function Settings() {
           <h2 className="text-sm font-semibold">Local Profiles</h2>
           <button onClick={() => setShowForm((value) => !value)} className="flex items-center gap-1 text-xs font-medium text-primary"><Plus className="w-4 h-4" /> Add</button>
         </div>
-        <p className="text-xs text-muted-foreground mb-3">The interface is bundled with the app. Live data is optional and is cached locally after a Worker connection.</p>
+        <p className="text-xs text-muted-foreground mb-3">The interface is bundled with the app. Only snapshots approved by the plugin are cached locally.</p>
 
         <AnimatePresence>
           {showForm && (

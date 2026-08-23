@@ -7,13 +7,13 @@ export default function ForgotPassword() {
   const navigate = useNavigate();
 
   return (
-    <AuthLayout icon={Mail} title="Demo mode" subtitle="Password recovery is disabled in this local prototype">
+    <AuthLayout icon={Mail} title="Administrator pairing" subtitle="Password recovery is not used for server access">
       <div className="space-y-4 text-center">
         <p className="text-sm text-muted-foreground">
-          There is no external account service connected. Your local demo data does not require a password.
+          Server access is granted only after the CraftersLogin plugin approves this device with a one-time pairing code.
         </p>
         <Button className="w-full h-12 font-medium" onClick={() => navigate("/")}>
-          <ArrowLeft className="w-4 h-4 mr-2" /> Back to dashboard
+          <ArrowLeft className="w-4 h-4 mr-2" /> Back to sign-in
         </Button>
       </div>
     </AuthLayout>

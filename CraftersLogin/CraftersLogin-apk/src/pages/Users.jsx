@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { loadPlayers, timeAgo } from "@/lib/crafters";
+import { subscribeWorker } from "@/lib/workerService";
 import CachedAvatar from "@/components/CachedAvatar";
 import { Search, X } from "lucide-react";
 import { motion } from "framer-motion";
@@ -22,7 +23,19 @@ export default function Users() {
   const [filter, setFilter] = useState("all");
 
   useEffect(() => {
-    loadPlayers({ onUpdate: setPlayers }).then((p) => { setPlayers(p); setLoading(false); }).catch(() => setLoading(false));
+    const load = () => {
+      setLoading(true);
+      loadPlayers({ onUpdate: setPlayers }).then((p) => { setPlayers(p); setLoading(false); }).catch(() => setLoading(false));
+    };
+    let lastSnapshotAt = null;
+    const unsubscribe = subscribeWorker((nextState) => {
+      if (nextState.lastSnapshotAt && nextState.lastSnapshotAt !== lastSnapshotAt) {
+        lastSnapshotAt = nextState.lastSnapshotAt;
+        load();
+      }
+    });
+    load();
+    return unsubscribe;
   }, []);
 
   const filtered = useMemo(() => {

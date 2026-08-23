@@ -1,75 +1,97 @@
-import { createContext, useContext, useEffect, useState } from "react";
-import { getWorkerConfig, subscribeWorker, connectSavedWorker } from "@/lib/workerService";
-import { useNavigate } from "react-router-dom";
-import { DEMO_USER, DEMO_PUBLIC_SETTINGS } from "@/lib/demoData";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import {
+  getDeviceId,
+  getWorkerState,
+  pairWithWorker,
+  subscribeWorker,
+  disconnectWorker,
+} from "@/lib/workerService";
 
 const AuthContext = createContext(null);
 
+const AUTH_USER = {
+  id: "worker-admin",
+  name: "CraftersLogin Administrator",
+  role: "administrator",
+};
+
 export const AuthProvider = ({ children }) => {
-  const [user, setUser] = useState(DEMO_USER);
+  const [user, setUser] = useState(null);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [isLoadingAuth, setIsLoadingAuth] = useState(true);
+  const [isLoadingAuth, setIsLoadingAuth] = useState(false);
+  const [isLoadingPublicSettings] = useState(false);
   const [authError, setAuthError] = useState(null);
-  const [authChecked, setAuthChecked] = useState(false);
-  const [appPublicSettings] = useState(DEMO_PUBLIC_SETTINGS);
+  const [authChecked, setAuthChecked] = useState(true);
+  const [workerState, setWorkerState] = useState(() => getWorkerState());
 
-  useEffect(() => {
-    // Attempt to connect using saved token
-    const init = async () => {
-      try {
-        await connectSavedWorker();
-      } catch (error) {
-        console.error("Failed to connect saved worker", error);
-      }
-    };
-    init();
+  useEffect(() => subscribeWorker((nextState) => {
+    setWorkerState(nextState);
+    if (nextState.status === "connected") {
+      setIsAuthenticated(true);
+      setUser(AUTH_USER);
+      setAuthError(null);
+    } else if (nextState.status === "error" || nextState.status === "disconnected") {
+      setIsAuthenticated(false);
+      setUser(null);
+      if (nextState.error) setAuthError({ type: "worker", message: nextState.error });
+    }
+  }), []);
 
-    // Subscribe to worker state changes
-    const unsubscribe = subscribeWorker((state) => {
-      if (state.status === "connected") {
-        setIsAuthenticated(true);
-        setAuthError(null);
-      } else if (state.status === "error") {
-        setAuthError({ type: "worker_error", message: state.error });
-      } else if (state.status === "disconnected") {
-        setIsAuthenticated(false);
-      }
-      setIsLoadingAuth(state.status === "connecting" || state.status === "pairing");
-      setAuthChecked(true);
-    });
-
-    return unsubscribe;
+  const authenticateWithCode = useCallback(async (code) => {
+    setIsLoadingAuth(true);
+    setAuthError(null);
+    try {
+      await pairWithWorker(code);
+      return AUTH_USER;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "The pairing request could not be sent.";
+      setIsAuthenticated(false);
+      setUser(null);
+      setAuthError({ type: "worker", message });
+      throw error;
+    } finally {
+      setIsLoadingAuth(false);
+    }
   }, []);
 
-  const checkUserAuth = async () => {
-    return user;
-  };
+  const checkUserAuth = useCallback(async () => {
+    const current = getWorkerState();
+    const connected = current.status === "connected";
+    setIsAuthenticated(connected);
+    setUser(connected ? AUTH_USER : null);
+    setAuthChecked(true);
+    return connected ? AUTH_USER : null;
+  }, []);
 
-  const checkAppState = async () => checkUserAuth();
+  const checkAppState = useCallback(async () => checkUserAuth(), [checkUserAuth]);
 
-  const logout = () => {
+  const logout = useCallback(() => {
+    disconnectWorker();
     setIsAuthenticated(false);
+    setUser(null);
     setAuthError(null);
-    window.location.href = "/login";
-  };
+  }, []);
 
-  const navigateToLogin = () => {
-    window.location.href = "/login";
-  };
+  const navigateToLogin = useCallback(() => {
+    logout();
+  }, [logout]);
 
   return (
     <AuthContext.Provider value={{
       user,
+      deviceId: getDeviceId(),
+      workerState,
       isAuthenticated,
       isLoadingAuth,
-      isLoadingPublicSettings: false,
+      isLoadingPublicSettings,
       authError,
-      appPublicSettings,
+      appPublicSettings: { appName: "CraftersLogin", authentication: "worker-pairing" },
       authChecked,
       logout,
       navigateToLogin,
       checkUserAuth,
       checkAppState,
+      authenticateWithCode,
     }}>
       {children}
     </AuthContext.Provider>

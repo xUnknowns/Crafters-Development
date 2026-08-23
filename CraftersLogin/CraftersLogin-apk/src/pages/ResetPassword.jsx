@@ -7,13 +7,13 @@ export default function ResetPassword() {
   const navigate = useNavigate();
 
   return (
-    <AuthLayout icon={Lock} title="Demo mode" subtitle="Password changes are disabled in this local prototype">
+    <AuthLayout icon={Lock} title="Plugin-managed access" subtitle="Password changes are managed by the Minecraft server">
       <div className="space-y-4 text-center">
         <p className="text-sm text-muted-foreground">
-          The local demo has no external account service or password database.
+          Server access is controlled by the CraftersLogin plugin. Use a new pairing code when administrator approval is required.
         </p>
         <Button className="w-full h-12 font-medium" onClick={() => navigate("/")}>
-          <ArrowLeft className="w-4 h-4 mr-2" /> Back to dashboard
+          <ArrowLeft className="w-4 h-4 mr-2" /> Back to sign-in
         </Button>
       </div>
     </AuthLayout>

@@ -7,6 +7,7 @@ import dev.xunknown.craftersban.api.models.PunishmentType;
 import dev.xunknown.craftersban.managers.MessageManager;
 import dev.xunknown.craftersban.utils.TimeFormatter;
 
+import com.google.inject.Inject;
 import java.util.UUID;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -21,7 +22,8 @@ public class PlayerLoginListener implements Listener {
     private final PunishmentRepository punishmentRepository;
     private final MessageManager messageManager;
 
-        public PlayerLoginListener(
+    @Inject
+    public PlayerLoginListener(
         CraftersBan plugin,
         PunishmentRepository punishmentRepository,
         MessageManager messageManager
@@ -30,6 +32,7 @@ public class PlayerLoginListener implements Listener {
         this.punishmentRepository = punishmentRepository;
         this.messageManager = messageManager;
     }
+
 
     @EventHandler(priority = EventPriority.HIGH)
     public void onPlayerPreLogin(AsyncPlayerPreLoginEvent event) {

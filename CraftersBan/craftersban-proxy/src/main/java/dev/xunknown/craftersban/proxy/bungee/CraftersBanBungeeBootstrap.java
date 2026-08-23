@@ -226,7 +226,7 @@ public class CraftersBanBungeeBootstrap extends Plugin implements Listener {
                     String playerIp = ((InetSocketAddress) p.getSocketAddress())
                         .getAddress().getHostAddress();
                     if (bannedIp.equals(playerIp)) {
-                        p.disconnect(net.md_5.bungee.api.chat.TextComponent.fromLegacyText(banMessage));
+                        p.disconnect(new net.md_5.bungee.api.chat.TextComponent(banMessage));
                     }
                 }
             }
@@ -237,9 +237,10 @@ public class CraftersBanBungeeBootstrap extends Plugin implements Listener {
             }
             ProxiedPlayer target = getProxy().getPlayer(targetUuid);
             if (target != null && target.isConnected()) {
-                target.disconnect(net.md_5.bungee.api.chat.TextComponent.fromLegacyText(banMessage));
+                target.disconnect(new net.md_5.bungee.api.chat.TextComponent(banMessage));
             }
         }
+
     }
 
     private void forwardToAllServers(byte[] payload, String skipServer) {

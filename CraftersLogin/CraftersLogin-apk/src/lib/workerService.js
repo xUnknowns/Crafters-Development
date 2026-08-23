@@ -1,5 +1,4 @@
 import {
-  getLocalPlayers,
   getLocalServers,
   replaceLocalPlayers,
   replaceLocalServers,
@@ -8,24 +7,23 @@ import {
 import { pref } from "@/lib/preferences";
 
 export const DEFAULT_WORKER_URL = "https://crafterslogin.ripdeath56.workers.dev";
-export const DEFAULT_SERVER_ID = "crafterslogin-server";
+export const DEFAULT_SERVER_ID = "survival-01";
 
-const TOKEN_KEY = "crafterslogin_worker_app_token";
-const URL_KEY = "crafterslogin_worker_url";
-const SERVER_KEY = "crafterslogin_worker_server_id";
+const DEVICE_KEY = "crafterslogin_device_id";
 const REQUEST_TIMEOUT_MS = 30_000;
-
-/** @typedef {{url?: string, serverId?: string, token?: string, pairingCode?: string}} WorkerConnectionOptions */
-/** @typedef {{clearToken?: boolean}} WorkerDisconnectOptions */
+const PAIRING_CODE_PATTERN = /^(?=.{16,48}$)(?=.*[A-Z])(?=.*[a-z])(?=.*[0-9])(?=.*[^A-Za-z0-9])[\x21-\x7E]+$/;
+const PAIRING_CODE_MIN_LENGTH = 16;
+const PAIRING_CODE_MAX_LENGTH = 48;
 
 const listeners = new Set();
 const pendingCommands = new Map();
+let pairingWaiter = null;
 let socket = null;
 let activeConfig = null;
 let state = {
   status: "disconnected",
   error: null,
-  serverId: null,
+  serverId: DEFAULT_SERVER_ID,
   lastMessageAt: null,
   lastSnapshotAt: null,
 };
@@ -42,16 +40,39 @@ function setState(next) {
 }
 
 function cleanUrl(value) {
-  const raw = String(value || DEFAULT_WORKER_URL).trim();
-  return raw.replace(/\/+$/, "");
+  return String(value || DEFAULT_WORKER_URL).trim().replace(/\/+$/, "");
 }
 
-function websocketUrl(url, serverId, token, code) {
-  const base = cleanUrl(url).replace(/^http:/i, "ws:").replace(/^https:/i, "wss:");
-  const query = new URLSearchParams({ role: "app", server_id: serverId });
+function websocketUrl(token = "", code = "") {
+  const base = cleanUrl(DEFAULT_WORKER_URL).replace(/^http:/i, "ws:").replace(/^https:/i, "wss:");
+  const query = new URLSearchParams({ role: "app", server_id: DEFAULT_SERVER_ID });
   if (token) query.set("token", token);
   if (code) query.set("code", code);
   return `${base}/ws?${query.toString()}`;
+}
+
+function ensureDeviceId() {
+  const existing = pref.get(DEVICE_KEY, "");
+  if (existing) return existing;
+  const generated = globalThis.crypto?.randomUUID?.()
+    || `device-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  pref.set(DEVICE_KEY, generated);
+  return generated;
+}
+
+function isValidPairingCode(value) {
+  const code = String(value || "");
+  return code.length >= PAIRING_CODE_MIN_LENGTH
+    && code.length <= PAIRING_CODE_MAX_LENGTH
+    && PAIRING_CODE_PATTERN.test(code);
+}
+
+function settlePairing(error = null, value = true) {
+  const waiter = pairingWaiter;
+  pairingWaiter = null;
+  if (!waiter) return;
+  if (error) waiter.reject(error);
+  else waiter.resolve(value);
 }
 
 function normalizePlayer(value) {
@@ -77,7 +98,7 @@ function normalizeServer(value) {
   const server = value.server && typeof value.server === "object" ? value.server : value;
   return {
     ...server,
-    id: String(server.id || server.server_id || "default-server"),
+    id: String(server.id || server.server_id || DEFAULT_SERVER_ID),
     name: server.name || server.id || "Minecraft server",
     status: server.status || "unknown",
     player_count: Number(server.player_count || 0),
@@ -103,10 +124,10 @@ async function handleMessage(message) {
 
   switch (message?.type) {
     case "connection.ready":
-      if (activeConfig?.token) setState({ status: "connected", error: null });
-      else setState({ status: "pairing", error: null });
+      setState({ status: activeConfig?.token ? "connected" : "pairing", error: null });
       break;
     case "snapshot": {
+      if (!activeConfig?.token) break;
       const players = Array.isArray(message.players) ? message.players.map(normalizePlayer).filter(Boolean) : [];
       const servers = Array.isArray(message.servers) ? message.servers.map(normalizeServer).filter(Boolean) : [];
       await replaceLocalPlayers(players, { syncedAt: message.generated_at || receivedAt });
@@ -117,24 +138,38 @@ async function handleMessage(message) {
     case "player.updated":
     case "player.online":
     case "player.offline": {
+      if (!activeConfig?.token) break;
       const player = normalizePlayer(message.player || message.data || message);
-      if (player) await upsertLocalPlayer({ ...player, is_online: message.type === "player.online" ? true : message.type === "player.offline" ? false : player.is_online });
+      if (player) {
+        await upsertLocalPlayer({
+          ...player,
+          is_online: message.type === "player.online" ? true : message.type === "player.offline" ? false : player.is_online,
+        });
+      }
       break;
     }
     case "server.status":
-      await mergeServer(message.server || message.data || message);
+      if (activeConfig?.token) await mergeServer(message.server || message.data || message);
       break;
     case "pairing.pending":
       setState({ status: "pairing", error: null });
       break;
-    case "pairing.rejected":
-      setState({ status: "error", error: message.message || "The pairing code was rejected." });
+    case "pairing.rejected": {
+      const error = new Error(message.message || "The pairing code was rejected.");
+      setState({ status: "error", error: error.message });
+      settlePairing(error);
       break;
+    }
     case "pairing.accepted":
       if (message.app_token) {
-        await pref.setAsync(TOKEN_KEY, message.app_token);
-        activeConfig = { ...activeConfig, token: message.app_token, pairingCode: null };
-        setState({ status: "connected", error: null, serverId: activeConfig.serverId });
+        activeConfig = { ...activeConfig, token: message.app_token, pairingCode: "" };
+        setState({ status: "connected", error: null, serverId: DEFAULT_SERVER_ID });
+        try {
+          socket?.send(JSON.stringify({ type: "snapshot.request", server_id: DEFAULT_SERVER_ID }));
+        } catch {
+          // The periodic snapshot remains the fallback if the immediate request fails.
+        }
+        settlePairing(null, true);
       }
       break;
     case "command.accepted":
@@ -151,9 +186,12 @@ async function handleMessage(message) {
       }
       break;
     }
-    case "error":
-      setState({ status: activeConfig?.token ? "connected" : "pairing", error: message.message || "Worker request failed." });
+    case "error": {
+      const messageText = message.message || "Worker request failed.";
+      setState({ status: activeConfig?.token ? "connected" : "error", error: messageText });
+      if (!activeConfig?.token) settlePairing(new Error(messageText));
       break;
+    }
     default:
       break;
   }
@@ -167,6 +205,15 @@ function rejectPending(error) {
   }
 }
 
+async function clearCachedLiveData() {
+  try {
+    await replaceLocalPlayers([], { syncedAt: null });
+    await replaceLocalServers([], { syncedAt: null });
+  } catch {
+    // An unavailable local store must not bypass plugin authentication.
+  }
+}
+
 export function getWorkerState() {
   return { ...state };
 }
@@ -174,115 +221,119 @@ export function getWorkerState() {
 export function subscribeWorker(listener) {
   listeners.add(listener);
   listener({ ...state });
-  return () => {
-    listeners.delete(listener);
-  };
+  return () => { listeners.delete(listener); };
 }
 
 export function getWorkerConfig() {
-  return {
-    url: DEFAULT_WORKER_URL,
-    serverId: DEFAULT_SERVER_ID,
-    token: pref.get(TOKEN_KEY, ""),
-  };
+  return { url: DEFAULT_WORKER_URL, serverId: DEFAULT_SERVER_ID };
 }
 
-/** @param {WorkerConnectionOptions} [options] */
-export async function connectWorker({ url, serverId, token, pairingCode } = {}) {
-  const config = {
-    url: DEFAULT_WORKER_URL,
-    serverId: DEFAULT_SERVER_ID,
-    token: token === undefined ? pref.get(TOKEN_KEY, "") : String(token),
-    pairingCode: pairingCode ? String(pairingCode).trim() : "",
-  };
+export function getDeviceId() {
+  return ensureDeviceId();
+}
 
-  if (!config.token && config.pairingCode.length < 16) throw new Error("Enter a valid pairing code.");
+export async function pairWithWorker(code) {
+  const value = String(code || "").trim();
+  if (!isValidPairingCode(value)) {
+    throw new Error("Enter a pairing code with uppercase and lowercase letters, a number, and a symbol.");
+  }
 
-  if (!config.token) await pref.setAsync(TOKEN_KEY, null);
-
+  await clearCachedLiveData();
+  settlePairing(new Error("A previous pairing request was replaced."));
+  const deviceId = ensureDeviceId();
   if (socket) {
-    try { socket.close(1000, "reconnecting"); } catch {}
+    try { socket.close(1000, "new pairing requested"); } catch {}
     socket = null;
   }
 
-  activeConfig = config;
-  setState({ status: config.token ? "connecting" : "pairing", error: null, serverId: config.serverId });
+  activeConfig = { token: "", pairingCode: value, deviceId };
+  setState({ status: "connecting", error: null, serverId: DEFAULT_SERVER_ID, lastSnapshotAt: null });
 
   return new Promise((resolve, reject) => {
-    let settled = false;
-    const current = new WebSocket(websocketUrl(config.url, config.serverId, config.token, config.pairingCode));
-    socket = current;
+    const timeout = setTimeout(() => {
+      const error = new Error("The pairing request expired before plugin approval.");
+      setState({ status: "error", error: error.message });
+      settlePairing(error);
+      try { socket?.close(1000, "pairing timeout"); } catch {}
+    }, 125_000);
+
+    pairingWaiter = {
+      resolve: (result) => { clearTimeout(timeout); resolve(result); },
+      reject: (error) => { clearTimeout(timeout); reject(error); },
+    };
+
+    let current;
+    try {
+      current = new WebSocket(websocketUrl("", value));
+      socket = current;
+    } catch (error) {
+      settlePairing(error instanceof Error ? error : new Error("Unable to open the Worker connection."));
+      return;
+    }
 
     current.onopen = () => {
-      if (config.pairingCode && !config.token) {
-        current.send(JSON.stringify({ type: "pair.request", code: config.pairingCode, server_id: config.serverId }));
+      try {
+        current.send(JSON.stringify({
+          type: "pair.request",
+          code: value,
+          device_id: deviceId,
+          app_id: "com.crafterslogin.admin",
+          app_name: "CraftersLogin Android",
+          server_id: DEFAULT_SERVER_ID,
+        }));
+      } catch {
+        const error = new Error("The pairing request could not be sent to the Worker.");
+        setState({ status: "error", error: error.message });
+        settlePairing(error);
       }
-      if (!settled) { settled = true; resolve(true); }
     };
     current.onmessage = (event) => {
       try {
-        const message = JSON.parse(event.data);
-        void handleMessage(message);
+        void handleMessage(JSON.parse(event.data)).catch((error) => {
+          const message = error instanceof Error ? error.message : "The Worker returned invalid data.";
+          setState({ status: "error", error: message });
+          if (!activeConfig?.token) settlePairing(new Error(message));
+        });
       } catch {
-        setState({ error: "The Worker returned an invalid message." });
+        setState({ status: "error", error: "The Worker returned an invalid message." });
+        settlePairing(new Error("The Worker returned an invalid message."));
       }
     };
     current.onerror = () => {
       const error = new Error("Unable to connect to the CraftersLogin Worker.");
       setState({ status: "error", error: error.message });
-      if (!settled) { settled = true; reject(error); }
+      settlePairing(error);
     };
     current.onclose = () => {
       if (socket !== current) return;
       socket = null;
+      const error = new Error("Worker connection closed before plugin approval.");
+      settlePairing(error);
       rejectPending(new Error("Worker connection closed."));
-      if (state.status !== "error") setState({ status: "disconnected" });
+      setState({ status: "disconnected", error: state.status === "connected" ? null : error.message });
     };
   });
 }
 
-export async function connectSavedWorker() {
-  const config = getWorkerConfig();
-  if (!config.token) return false;
-  try {
-    await connectWorker({ token: config.token });
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-/** @param {{url?: string, serverId?: string, code: string}} options */
-export async function pairWithWorker({ url, serverId, code }) {
-  return connectWorker({ url, serverId, pairingCode: code, token: "" });
-}
-
-/** @param {WorkerDisconnectOptions} [options] */
-export function disconnectWorker({ clearToken = false } = {}) {
+export function disconnectWorker() {
+  settlePairing(new Error("Pairing cancelled."));
   if (socket) {
     try { socket.close(1000, "user disconnected"); } catch {}
     socket = null;
   }
   activeConfig = null;
-  if (clearToken) void pref.setAsync(TOKEN_KEY, null);
   rejectPending(new Error("Worker connection closed."));
-  setState({ status: "disconnected", error: null, serverId: null });
+  setState({ status: "disconnected", error: null, serverId: DEFAULT_SERVER_ID });
 }
 
 export function isWorkerConnected() {
-  return Boolean(socket && socket.readyState === WebSocket.OPEN && state.status === "connected");
+  return Boolean(activeConfig?.token && socket && socket.readyState === WebSocket.OPEN && state.status === "connected");
 }
 
 export function sendForceCloseSession({ uuid, username, ipAddress }) {
-  if (!isWorkerConnected()) return Promise.reject(new Error("The Worker is not connected."));
-  const requestId = crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`;
-  const payload = {
-    type: "command.force_close_session",
-    request_id: requestId,
-    uuid,
-    username,
-    ip_address: ipAddress,
-  };
+  if (!isWorkerConnected()) return Promise.reject(new Error("Authenticate with the plugin before sending commands."));
+  const requestId = globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random()}`;
+  const payload = { type: "command.force_close_session", request_id: requestId, uuid, username, ip_address: ipAddress };
   socket.send(JSON.stringify(payload));
   return new Promise((resolve, reject) => {
     const timeout = setTimeout(() => {
@@ -291,10 +342,4 @@ export function sendForceCloseSession({ uuid, username, ipAddress }) {
     }, REQUEST_TIMEOUT_MS);
     pendingCommands.set(requestId, { resolve, reject, timeout });
   });
-}
-
-export function sendPairRequest(code) {
-  if (!socket || socket.readyState !== WebSocket.OPEN) return Promise.reject(new Error("The Worker is not connected for pairing."));
-  socket.send(JSON.stringify({ type: "pair.request", code: String(code).trim(), server_id: activeConfig?.serverId || DEFAULT_SERVER_ID }));
-  return Promise.resolve(true);
 }
