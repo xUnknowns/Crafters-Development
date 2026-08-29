@@ -13,6 +13,7 @@ import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.SkullMeta;
+@SuppressWarnings("deprecation")
 
 public class StaffMenuListener implements Listener {
 
@@ -160,7 +161,7 @@ public class StaffMenuListener implements Listener {
         }
         
         String title = event.getView().getTitle();
-        String prefixConfig = plugin.getConfigManager().getConfig("config").getString("settings.prefix", "&8[&6CraftersStaff&8]").replace("&", "§");
+        String prefixConfig = plugin.getConfigManager().getConfig("config").getString("settings.prefix", "&8[&6CraftersStaff&8]").replace("&", "Â§");
 
         String format = plugin.getConfigManager().getConfig("menus/staff_detail").getString("menu-title", "&6&lDetails of %player%");
         String[] parts = format.split("%player_name%");
@@ -278,9 +279,7 @@ public class StaffMenuListener implements Listener {
         }
     }
 
-    @SuppressWarnings("deprecation")
     private String getLegacyOwner(SkullMeta meta) {
         return meta.getOwner();
     }
 }
-

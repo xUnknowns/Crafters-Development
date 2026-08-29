@@ -13,6 +13,7 @@ import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.UUID;
+@SuppressWarnings("deprecation")
 
 public class VersionUtils {
 
@@ -74,7 +75,6 @@ public class VersionUtils {
         }
     }
 
-    @SuppressWarnings("deprecation")
     public static void sendActionBar(Player player, String message) {
         if (player == null || message == null) return;
         
@@ -161,7 +161,6 @@ public class VersionUtils {
         }
     }
     
-    @SuppressWarnings("deprecation")
     private static void setLegacyOwner(SkullMeta meta, String name) {
         meta.setOwner(name);
     }
@@ -202,7 +201,6 @@ public class VersionUtils {
         return item;
     }
 
-    @SuppressWarnings("deprecation")
     public static void setDurability(ItemStack item, short durability) {
         item.setDurability(durability);
     }

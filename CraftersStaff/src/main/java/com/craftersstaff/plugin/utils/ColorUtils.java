@@ -1,6 +1,7 @@
-package com.craftersstaff.plugin.utils;
+﻿package com.craftersstaff.plugin.utils;
 
 import org.bukkit.ChatColor;
+@SuppressWarnings("deprecation")
 
 
 public class ColorUtils {

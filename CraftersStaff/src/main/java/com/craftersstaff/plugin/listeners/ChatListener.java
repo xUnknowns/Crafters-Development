@@ -1,4 +1,4 @@
-package com.craftersstaff.plugin.listeners;
+﻿package com.craftersstaff.plugin.listeners;
 
 import com.craftersstaff.plugin.CraftersStaffPlugin;
 import com.craftersstaff.plugin.utils.ColorUtils;
@@ -7,6 +7,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.AsyncPlayerChatEvent;
+@SuppressWarnings("deprecation")
 
 public class ChatListener implements Listener {
 

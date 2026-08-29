@@ -1,4 +1,4 @@
-package com.craftersstaff.plugin.managers;
+﻿package com.craftersstaff.plugin.managers;
 
 import com.craftersstaff.plugin.CraftersStaffPlugin;
 import com.craftersstaff.plugin.objects.Report;
@@ -22,6 +22,7 @@ import com.google.inject.Inject;
 import com.google.inject.Singleton;
 
 @Singleton
+@SuppressWarnings("deprecation")
 public class ReportManager {
 
     private final CraftersStaffPlugin plugin;
@@ -122,7 +123,7 @@ public class ReportManager {
                 .replace("%craftersstaff_reported%", report.getReportedName())
                 .replace("%craftersstaff_category%", report.getCategory())
                 .replace("%craftersstaff_reason%", report.getExplanation());
-        String content = config.getString("features.discord-webhook.messages.report.content", "🚩 **Report** | New report from **%craftersstaff_reporter%** against **%craftersstaff_reported%** for **%craftersstaff_category%**.")
+        String content = config.getString("features.discord-webhook.messages.report.content", "ðŸš© **Report** | New report from **%craftersstaff_reporter%** against **%craftersstaff_reported%** for **%craftersstaff_category%**.")
                 .replace("%craftersstaff_reporter%", report.getReporterName())
                 .replace("%craftersstaff_reported%", report.getReportedName())
                 .replace("%craftersstaff_category%", report.getCategory())
@@ -202,8 +203,8 @@ public class ReportManager {
         int[] reportSlots = {10,11,12,13,14,15,16, 19,20,21,22,23,24,25, 28,29,30,31,32,33,34, 37,38,39,40,41,42,43};
         int slotIdx = 0;
         
-        String pendingLabel = ColorUtils.translate(menuConfig.getString("status-labels.pending", "&a✔ PENDING"));
-        String progressLabel = ColorUtils.translate(menuConfig.getString("status-labels.investigating", "&6⚠ INVESTIGATING"));
+        String pendingLabel = ColorUtils.translate(menuConfig.getString("status-labels.pending", "&aâœ” PENDING"));
+        String progressLabel = ColorUtils.translate(menuConfig.getString("status-labels.investigating", "&6âš  INVESTIGATING"));
 
         SimpleDateFormat sdf = new SimpleDateFormat("dd/MM/yyyy HH:mm");
 

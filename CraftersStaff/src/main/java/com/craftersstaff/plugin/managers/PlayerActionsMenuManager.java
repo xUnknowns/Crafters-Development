@@ -1,4 +1,4 @@
-package com.craftersstaff.plugin.managers;
+﻿package com.craftersstaff.plugin.managers;
 
 import com.craftersstaff.plugin.CraftersStaffPlugin;
 import com.craftersstaff.plugin.utils.ColorUtils;
@@ -20,6 +20,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+@SuppressWarnings("deprecation")
 
 public class PlayerActionsMenuManager implements Listener {
 
@@ -130,7 +131,7 @@ public class PlayerActionsMenuManager implements Listener {
 
         if (!isOurMenu(event.getView().getTitle())) return;
 
-        // Always cancel — no items can be taken out
+        // Always cancel â€” no items can be taken out
         event.setCancelled(true);
 
         ItemStack clicked = event.getCurrentItem();

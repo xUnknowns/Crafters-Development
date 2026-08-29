@@ -146,7 +146,7 @@ public class AdCommand implements TabExecutor {
         if (args.length == 1) {
             return subCommands.values().stream()
                     .filter(sub -> sub.getPermission().isEmpty() || sender.hasPermission(sub.getPermission()))
-                    .map(SubCommand::getName)
+                    .map(sub -> sub.getName())
                     .filter(name -> name.startsWith(args[0].toLowerCase()))
                     .collect(Collectors.toList());
         }

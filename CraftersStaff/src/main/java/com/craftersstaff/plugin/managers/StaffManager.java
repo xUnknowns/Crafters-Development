@@ -21,6 +21,7 @@ import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
 @Singleton
+@SuppressWarnings("deprecation")
 public class StaffManager {
 
     private final CraftersStaffPlugin plugin;
@@ -37,7 +38,7 @@ public class StaffManager {
     // Map of Staff -> FrozenPlayer (Active Chat Session)
     private final Map<UUID, UUID> staffChatTargets = new ConcurrentHashMap<>();
     
-    // Items definition – keyed by item id (compass, freeze, vanish, etc.)
+    // Items definition â€“ keyed by item id (compass, freeze, vanish, etc.)
     private final java.util.Map<String, ItemStack> staffItems = new java.util.LinkedHashMap<>();
     private final java.util.Map<String, Integer> itemSlots = new java.util.LinkedHashMap<>();
 
@@ -90,20 +91,6 @@ public class StaffManager {
 
             Material mat = VersionUtils.getMaterial(matName, matName);
             ItemStack item = createItem(mat, name, lore, id);
-
-            staffItems.put(id, item);
-            itemSlots.put(id, slot);
-        }
-    }
-
-    private ItemStack createItem(Material material, String name, java.util.List<String> lore) {
-        return createItem(material, name, lore, null);
-    }
-
-    private ItemStack createItem(Material material, String name, java.util.List<String> lore, String itemId) {
-        ItemStack item = new ItemStack(material);
-        ItemMeta meta = item.getItemMeta();
-        if (meta != null) {
             meta.setDisplayName(ColorUtils.translate(name));
             java.util.List<String> coloredLore = new ArrayList<>();
             if (lore != null) {
@@ -182,7 +169,7 @@ public class StaffManager {
         }
         
         player.sendMessage(plugin.getConfigManager().getMessage("staff-mode.enabled"));
-        VersionUtils.sendActionBar(player, "§aStaff Mode: ON");
+        VersionUtils.sendActionBar(player, "Â§aStaff Mode: ON");
         plugin.syncStaffState(player);
     }
 
@@ -269,7 +256,7 @@ public class StaffManager {
             .replace("%craftersstaff_prefix%", plugin.getConfigManager().getConfig("config").getString("settings.prefix", ""))
             .replace("%craftersstaff_message%", message);
             
-        finalMessage = finalMessage.replace("&", "§");
+        finalMessage = finalMessage.replace("&", "Â§");
 
         plugin.broadcastStaffMessage("craftersstaff.chat", finalMessage, true);
         if (plugin.getStaffNetworkMessageListener() != null) {
@@ -284,7 +271,7 @@ public class StaffManager {
                 .replace("%craftersstaff_rank_prefix%", "")
                 .replace("%craftersstaff_prefix%", plugin.getConfigManager().getConfig("config").getString("settings.prefix", ""))
                 .replace("%craftersstaff_message%", message)
-                .replace("&", "§");
+                .replace("&", "Â§");
 
         if (originServer != null && !originServer.isEmpty()) {
             finalMessage = "[" + originServer + "] " + finalMessage;
@@ -486,7 +473,7 @@ public class StaffManager {
      * Esto previene fugas de memoria (Memory Leaks) en sesiones largas del servidor.
      * IMPORTANTE: los estados de staffMode y vanished se limpian solo si el jugador
      *             ya fue guardado en DB. El guardado se hace en PlayerListener.onQuit ANTES
-     *             de llamar a este método.
+     *             de llamar a este mÃ©todo.
      */
     public void cleanup(UUID uuid) {
         // Limpiar estado de Staff Mode y Vanish (ya persistidos en DB antes de llegar aqui)
@@ -504,9 +491,9 @@ public class StaffManager {
             org.bukkit.Bukkit.getScheduler().cancelTask(freezeTask);
         }
 
-        // Limpiar freeze: si el jugador era staff, quitar freeze de su víctima
+        // Limpiar freeze: si el jugador era staff, quitar freeze de su vÃ­ctima
         frozen.remove(uuid);
-        // Si el jugador era la víctima de alguien, quitarlo del mapa
+        // Si el jugador era la vÃ­ctima de alguien, quitarlo del mapa
         frozen.values().removeIf(staffWhoFroze -> staffWhoFroze.equals(uuid));
 
         // Limpiar sesiones de watching

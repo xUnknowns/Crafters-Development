@@ -1,4 +1,4 @@
-package com.craftersstaff.plugin.managers;
+﻿package com.craftersstaff.plugin.managers;
 
 import com.craftersstaff.plugin.CraftersStaffPlugin;
 import org.bukkit.configuration.file.FileConfiguration;
@@ -17,6 +17,7 @@ import com.google.inject.Inject;
 import com.google.inject.Singleton;
 
 @Singleton
+@SuppressWarnings("deprecation")
 public class ConfigManager {
 
     private final CraftersStaffPlugin plugin;
@@ -179,7 +180,7 @@ public class ConfigManager {
         if (messages != null && messages.contains(path)) {
             return getMessage(path);
         }
-        return def.replace("&", "§");
+        return def.replace("&", "Â§");
     }
 
     public String getMessage(String path) {
@@ -208,7 +209,7 @@ public class ConfigManager {
             String prefix = rawPrefix.isEmpty() ? "" : com.craftersstaff.utils.MessageUtils.formatColors(rawPrefix);
             return prefix.isEmpty() ? formattedMessage : prefix + " " + formattedMessage;
         }
-        return "§cMessage not found: " + path;
+        return "Â§cMessage not found: " + path;
     }
 
     /**

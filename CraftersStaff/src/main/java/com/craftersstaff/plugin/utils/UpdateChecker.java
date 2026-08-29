@@ -1,10 +1,11 @@
-package com.craftersstaff.plugin.utils;
+﻿package com.craftersstaff.plugin.utils;
 
 import com.craftersstaff.plugin.CraftersStaffPlugin;
 import org.bukkit.Bukkit;
 
 import java.net.URI;
 import java.util.function.Consumer;
+@SuppressWarnings("deprecation")
 
 public class UpdateChecker {
 

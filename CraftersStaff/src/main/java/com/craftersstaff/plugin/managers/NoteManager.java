@@ -32,6 +32,7 @@ import com.google.inject.Inject;
 import com.google.inject.Singleton;
 
 @Singleton
+@SuppressWarnings("deprecation")
 public class NoteManager {
 
     private final CraftersStaffPlugin plugin;
@@ -164,7 +165,7 @@ public class NoteManager {
                 result.add(note);
             }
         }
-        result.sort(Comparator.comparingLong(Note::getCompletedAt).reversed());
+        result.sort(Comparator.comparingLong((Note n) -> n.getCompletedAt()).reversed());
         return result;
     }
 
@@ -226,9 +227,9 @@ public class NoteManager {
         int[] noteSlots = {10,11,12,13,14,15,16, 19,20,21,22,23,24,25, 28,29,30,31,32,33,34, 37,38,39,40,41,42,43};
         int slotIdx = 0;
         
-        String pendingLabel = ColorUtils.translate(menuConfig.getString("status-labels.pending", "&a✔ PENDING"));
-        String progressLabel = ColorUtils.translate(menuConfig.getString("status-labels.in_progress", "&6⚠ IN PROGRESS"));
-        String resolvedLabel = ColorUtils.translate(menuConfig.getString("status-labels.resolved", "&2✔ RESOLVED"));
+        String pendingLabel = ColorUtils.translate(menuConfig.getString("status-labels.pending", "&aâœ” PENDING"));
+        String progressLabel = ColorUtils.translate(menuConfig.getString("status-labels.in_progress", "&6âš  IN PROGRESS"));
+        String resolvedLabel = ColorUtils.translate(menuConfig.getString("status-labels.resolved", "&2âœ” RESOLVED"));
 
         SimpleDateFormat sdf = new SimpleDateFormat("dd/MM/yyyy HH:mm");
 

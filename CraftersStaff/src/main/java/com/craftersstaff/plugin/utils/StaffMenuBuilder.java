@@ -1,4 +1,4 @@
-package com.craftersstaff.plugin.utils;
+﻿package com.craftersstaff.plugin.utils;
 
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
@@ -13,6 +13,7 @@ import com.craftersstaff.plugin.CraftersStaffPlugin;
 import com.craftersstaff.plugin.managers.StaffManager;
 
 import java.util.*;
+@SuppressWarnings("deprecation")
 
 public class StaffMenuBuilder {
 
@@ -161,8 +162,8 @@ public class StaffMenuBuilder {
             }
         }
         
-        String active = menuConfig.getString("status-labels.active", "&a✔");
-        String inactive = menuConfig.getString("status-labels.inactive", "&c✘");
+        String active = menuConfig.getString("status-labels.active", "&aâœ”");
+        String inactive = menuConfig.getString("status-labels.inactive", "&câœ˜");
 
         // Info Head
         if (menuConfig.contains("items.info-head")) {
@@ -278,8 +279,8 @@ public class StaffMenuBuilder {
         Inventory inv = Bukkit.createInventory(null, size, title);
         fillBorders(inv);
         
-        String enabled = ColorUtils.translate(config.getString("placeholders.enabled", "&a✔ Activo"));
-        String disabled = ColorUtils.translate(config.getString("placeholders.disabled", "&c✘ Desactivado"));
+        String enabled = ColorUtils.translate(config.getString("placeholders.enabled", "&aâœ” Activo"));
+        String disabled = ColorUtils.translate(config.getString("placeholders.disabled", "&câœ˜ Desactivado"));
         
         List<Integer> validSlots = getInnerSlots(size);
         int slotIndex = 0;
@@ -301,11 +302,11 @@ public class StaffMenuBuilder {
             for (String line : configLore) {
                 String rank = plugin.getDependencyManager().getRank(online.getName());
                 // Strip prefix from rank if present
-                String prefix = plugin.getConfigManager().getConfig("config").getString("settings.prefix", "&8[&6CraftersStaff&8]").replace("&", "§");
-                String strippedPrefix = prefix.replaceAll("(?i)§[0-9a-fk-or]", "");
+                String prefix = plugin.getConfigManager().getConfig("config").getString("settings.prefix", "&8[&6CraftersStaff&8]").replace("&", "Â§");
+                String strippedPrefix = prefix.replaceAll("(?i)Â§[0-9a-fk-or]", "");
                 
                 // Clean rank string
-                rank = rank.replaceAll("(?i)§[0-9a-fk-or]", "");
+                rank = rank.replaceAll("(?i)Â§[0-9a-fk-or]", "");
                 rank = rank.replace("[CraftersStaff]", "").trim();
                 
                 if (rank.startsWith(strippedPrefix)) {

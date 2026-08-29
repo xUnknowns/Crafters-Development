@@ -18,6 +18,7 @@ import org.bukkit.inventory.ItemStack;
 
 import java.util.*;
 import java.util.stream.Collectors;
+@SuppressWarnings("deprecation")
 
 public class ReportCommand implements CommandExecutor, TabCompleter, Listener {
 
@@ -107,7 +108,7 @@ public class ReportCommand implements CommandExecutor, TabCompleter, Listener {
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         if (args.length == 1) {
-            List<String> completions = Bukkit.getOnlinePlayers().stream().map(Player::getName).collect(Collectors.toList());
+            List<String> completions = Bukkit.getOnlinePlayers().stream().map(p -> p.getName()).collect(Collectors.toList());
             if (sender.hasPermission("craftersstaff.report.admin")) {
                 completions.add("list");
             }
@@ -124,7 +125,7 @@ public class ReportCommand implements CommandExecutor, TabCompleter, Listener {
     public void onMenuClick(InventoryClickEvent event) {
         org.bukkit.configuration.file.FileConfiguration cfg = plugin.getConfigManager().getConfig("menus/reports");
         String base = cfg.getString("menu-title", "&8Reports Manager - Page %page%");
-        String prefix = base.split("%craftersstaff_page%")[0].replace("&", "§");
+        String prefix = base.split("%craftersstaff_page%")[0].replace("&", "Â§");
         if (!event.getView().getTitle().startsWith(ColorUtils.translate(prefix))) return;
 
         event.setCancelled(true);

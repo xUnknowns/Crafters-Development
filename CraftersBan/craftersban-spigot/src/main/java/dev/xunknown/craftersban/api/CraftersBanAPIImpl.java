@@ -50,7 +50,7 @@ public final class CraftersBanAPIImpl implements CraftersBanAPI {
 
             List<Punishment> warnings = db.getPlayerPunishments(uuid, PunishmentType.WARN, 1, 50)
                 .stream()
-                .filter(Punishment::isActive)
+                .filter(p -> p.isActive())
                 .collect(Collectors.toList());
 
             List<Punishment> history = db.getPlayerHistory(uuid, 1, 100);
@@ -74,7 +74,7 @@ public final class CraftersBanAPIImpl implements CraftersBanAPI {
         return CompletableFuture.supplyAsync(() -> {
             if (type == PunishmentType.WARN) {
                 return db.getPlayerPunishments(uuid, PunishmentType.WARN, 1, 1)
-                    .stream().anyMatch(Punishment::isActive);
+                    .stream().anyMatch(p -> p.isActive());
             }
             Punishment p = db.getActivePunishment(uuid, type);
             return p != null && p.isActive();

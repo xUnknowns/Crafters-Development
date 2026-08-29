@@ -1,4 +1,4 @@
-package com.craftersstaff.plugin.managers;
+﻿package com.craftersstaff.plugin.managers;
 
 import com.craftersstaff.plugin.CraftersStaffPlugin;
 import com.craftersstaff.plugin.utils.EnvironmentType;
@@ -10,6 +10,7 @@ import com.google.inject.Inject;
 import com.google.inject.Singleton;
 
 @Singleton
+@SuppressWarnings("deprecation")
 public class TPSManager {
 
     private final CraftersStaffPlugin plugin;
@@ -45,9 +46,9 @@ public class TPSManager {
                     String defaultLocal = "&c[TPS] Server is lagging: &e%tps% &cTPS";
                     String defaultProxy = "&e[%server%] &c[TPS] Server is lagging: &e%tps% &cTPS";
 
-                    if (message.startsWith("§cMessage not found")) {
+                    if (message.startsWith("Â§cMessage not found")) {
                         message = proxyActive ? defaultProxy : defaultLocal;
-                        message = message.replace("&", "§");
+                        message = message.replace("&", "Â§");
                     }
 
                     message = message

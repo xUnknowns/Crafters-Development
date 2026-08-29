@@ -25,6 +25,7 @@ import org.bukkit.potion.PotionEffectType;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
+@SuppressWarnings("deprecation")
 
 public class StaffModeListener implements Listener {
 
@@ -291,12 +292,5 @@ public class StaffModeListener implements Listener {
                 }
             }
         }
-    }
-
-    private boolean isItem(ItemStack item, ItemStack target) {
-        if (item == null || target == null) return false;
-        if (item.getType() != target.getType()) return false;
-        if (!item.hasItemMeta() || !target.hasItemMeta()) return false;
-        return item.getItemMeta().getDisplayName().equals(target.getItemMeta().getDisplayName());
     }
 }

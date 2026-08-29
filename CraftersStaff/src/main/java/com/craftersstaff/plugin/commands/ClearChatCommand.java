@@ -1,4 +1,4 @@
-package com.craftersstaff.plugin.commands;
+﻿package com.craftersstaff.plugin.commands;
 
 import com.craftersstaff.plugin.managers.ConfigManager;
 import org.bukkit.Bukkit;
@@ -6,6 +6,7 @@ import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.plugin.Plugin;
+@SuppressWarnings("deprecation")
 
 public class ClearChatCommand implements CommandExecutor {
 
@@ -57,7 +58,7 @@ public class ClearChatCommand implements CommandExecutor {
                             .setColor(new java.awt.Color(color));
                         webhook.addEmbed(embed);
                     } else {
-                        webhook.setContent("🧹 **ClearChat** | Le chat a été nettoyé par **" + broadcaster + "**.");
+                        webhook.setContent("ðŸ§¹ **ClearChat** | Le chat a Ã©tÃ© nettoyÃ© par **" + broadcaster + "**.");
                     }
                     if (configManager.getConfig("config").getBoolean("features.discord-webhook.events.clearchat", true)) {
                         webhook.execute();

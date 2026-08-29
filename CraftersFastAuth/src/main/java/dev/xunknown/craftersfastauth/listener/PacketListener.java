@@ -41,6 +41,7 @@ public class PacketListener extends PacketAdapter {
     private final SecureRandom random = new SecureRandom();
     private final KeyPair keyPair;
 
+    @SuppressWarnings("null")
     public PacketListener(CraftersFastAuth plugin) {
         super(params()
                 .plugin(plugin)

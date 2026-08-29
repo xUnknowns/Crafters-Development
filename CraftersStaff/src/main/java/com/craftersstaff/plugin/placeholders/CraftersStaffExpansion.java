@@ -1,4 +1,4 @@
-package com.craftersstaff.plugin.placeholders;
+﻿package com.craftersstaff.plugin.placeholders;
 
 import com.craftersstaff.plugin.CraftersStaffPlugin;
 import com.craftersstaff.plugin.managers.StaffManager;
@@ -9,6 +9,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Locale;
+@SuppressWarnings("deprecation")
 
 public class CraftersStaffExpansion extends PlaceholderExpansion {
 
@@ -56,22 +57,22 @@ public class CraftersStaffExpansion extends PlaceholderExpansion {
         switch (key) {
             case "count":
             case "server_count":
-                // Número de staff conectados en este servidor (modo staff activo)
+                // NÃºmero de staff conectados en este servidor (modo staff activo)
                 return String.valueOf(getLocalStaffCount());
 
             case "mode":
                 // Estado del Staff Mode del jugador
                 if (player == null) {
-                    return "&c✘";
+                    return "&câœ˜";
                 }
-                return staffManager.isInStaffMode(player) ? "&a✔" : "&c✘";
+                return staffManager.isInStaffMode(player) ? "&aâœ”" : "&câœ˜";
 
             case "vanish_status":
                 // Estado de vanish del jugador
                 if (player == null) {
-                    return "&c✘";
+                    return "&câœ˜";
                 }
-                return staffManager.isVanished(player) ? "&a✔" : "&c✘";
+                return staffManager.isVanished(player) ? "&aâœ”" : "&câœ˜";
 
             case "proxy_count":
                 // Total de staff conectados en toda la red
@@ -86,7 +87,7 @@ public class CraftersStaffExpansion extends PlaceholderExpansion {
                         return "0";
                     }
 
-                    // Usamos el nombre tal cual (permitiendo guiones/bajos) y lo normalizamos en minúsculas en el plugin
+                    // Usamos el nombre tal cual (permitiendo guiones/bajos) y lo normalizamos en minÃºsculas en el plugin
                     String serverName = inner;
 
                     plugin.requestStaffCount(serverName);

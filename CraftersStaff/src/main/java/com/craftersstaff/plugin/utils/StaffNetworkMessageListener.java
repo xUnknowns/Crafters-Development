@@ -1,4 +1,4 @@
-package com.craftersstaff.plugin.utils;
+﻿package com.craftersstaff.plugin.utils;
 
 import com.craftersstaff.plugin.CraftersStaffPlugin;
 import com.craftersstaff.plugin.managers.DatabaseManager;
@@ -10,6 +10,7 @@ import java.io.*;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+@SuppressWarnings("deprecation")
 
 public class StaffNetworkMessageListener implements PluginMessageListener {
     public static final String CHANNEL = "craftersstaff:main";
@@ -260,7 +261,7 @@ public class StaffNetworkMessageListener implements PluginMessageListener {
         ConsoleUtil.info(plugin, "[Network] Connected to proxy: " + proxyName + " v" + proxyVersion);
         ConsoleUtil.info(plugin, "[Network] Switched to PROXY_BACKEND mode");
 
-        // Responder con información de este backend
+        // Responder con informaciÃ³n de este backend
         sendBackendHello();
     }
 
@@ -283,7 +284,7 @@ public class StaffNetworkMessageListener implements PluginMessageListener {
     private void handleWebDataResponse(DataInputStream in) throws IOException {
         in.readUTF(); // jsonData
         // Los datos ya fueron procesados por el proxy
-        // Este mensaje es principalmente para confirmación
+        // Este mensaje es principalmente para confirmaciÃ³n
         if (plugin.getConfig().getBoolean("settings.debug", false)) {
             ConsoleUtil.debug(plugin, "[Network] Received web data response from proxy");
         }

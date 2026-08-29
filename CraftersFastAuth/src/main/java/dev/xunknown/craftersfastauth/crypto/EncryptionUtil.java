@@ -159,9 +159,9 @@ public final class EncryptionUtil {
     private static byte[] getServerIdHash(String sessionId, PublicKey publicKey, SecretKey sharedSecret) {
         @SuppressWarnings("deprecation")
         Hasher hasher = Hashing.sha1().newHasher();
-        hasher.putBytes(sessionId.getBytes(StandardCharsets.ISO_8859_1));
-        hasher.putBytes(sharedSecret.getEncoded());
-        hasher.putBytes(publicKey.getEncoded());
+        hasher.putBytes(java.util.Objects.requireNonNull(sessionId.getBytes(StandardCharsets.ISO_8859_1)));
+        hasher.putBytes(java.util.Objects.requireNonNull(sharedSecret.getEncoded()));
+        hasher.putBytes(java.util.Objects.requireNonNull(publicKey.getEncoded()));
         return hasher.hash().asBytes();
     }
 

@@ -43,6 +43,7 @@ import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+@SuppressWarnings("deprecation")
 
 public class CraftersStaffPlugin extends JavaPlugin {
     private static CraftersStaffPlugin instance;
@@ -90,7 +91,7 @@ public class CraftersStaffPlugin extends JavaPlugin {
     public void onEnable() {
         instance = this;
         
-        // Créer le dossier de données
+        // CrÃ©er le dossier de donnÃ©es
         if (!getDataFolder().exists()) {
             getDataFolder().mkdirs();
         }
@@ -98,7 +99,7 @@ public class CraftersStaffPlugin extends JavaPlugin {
         environmentType = EnvironmentDetector.detect();
 
         // Inicializar Guice Injector
-        ConsoleUtil.info(this, "Inicializando Inyección de Dependencias (Guice)...");
+        ConsoleUtil.info(this, "Inicializando InyecciÃ³n de Dependencias (Guice)...");
         injector = Guice.createInjector(new PluginModule(this));
 
         // Conectar AsyncHelper al DatabaseManager (circular dep-safe, post-init wiring)
@@ -138,7 +139,7 @@ public class CraftersStaffPlugin extends JavaPlugin {
         // Enregistrer les commandes
         registerCommands();
 
-        // Enregistrer les événements
+        // Enregistrer les Ã©vÃ©nements
         registerEvents();
 
         // Initialize Network Message Manager
@@ -170,12 +171,12 @@ public class CraftersStaffPlugin extends JavaPlugin {
     public void onDisable() {
         if (injector == null) return;
         
-        // Sauvegarder les données
+        // Sauvegarder les donnÃ©es
         if (getStaffManager() != null) {
             getStaffManager().saveAll();
         }
 
-        // Fermer la connexion à la base de données
+        // Fermer la connexion Ã  la base de donnÃ©es
         if (getDatabaseManager() != null) {
             getDatabaseManager().close();
         }
@@ -247,7 +248,7 @@ public class CraftersStaffPlugin extends JavaPlugin {
             createdCommands.put(key, pluginCommand);
         }
 
-        CommandManager commandManager = injector.getInstance(CommandManager.class);
+
 
         for (String originalName : initialCommandNames.keySet()) {
             String key = originalName.toLowerCase();
@@ -387,7 +388,7 @@ public class CraftersStaffPlugin extends JavaPlugin {
         long lagInterval = getConfig().getLong("features.alerts.lag.check-interval", 300) * 20L;
         new LagTask(this).runTaskTimer(this, lagInterval, lagInterval);
 
-        // Tâche de sauvegarde automatique toutes les 5 minutes
+        // TÃ¢che de sauvegarde automatique toutes les 5 minutes
         new BukkitRunnable() {
             @Override
             public void run() {
@@ -397,7 +398,7 @@ public class CraftersStaffPlugin extends JavaPlugin {
             }
         }.runTaskTimerAsynchronously(this, 6000L, 6000L);
 
-        // Tâche de nettoyage toutes les heures
+        // TÃ¢che de nettoyage toutes les heures
         new BukkitRunnable() {
             @Override
             public void run() {
@@ -653,12 +654,12 @@ public class CraftersStaffPlugin extends JavaPlugin {
 
         org.bukkit.command.ConsoleCommandSender console = org.bukkit.Bukkit.getConsoleSender();
         console.sendMessage(ColorUtils.translate("&8--------------------------------------------------"));
-        console.sendMessage(ColorUtils.translate("&6  ██████╗ ██████╗  █████╗ ███████╗████████╗██████╗ "));
-        console.sendMessage(ColorUtils.translate("&6  ██╔══██╗██╔══██╗██╔══██╗██╔════╝╚══██╔══╝██╔══██╗"));
-        console.sendMessage(ColorUtils.translate("&e  ██████╔╝██████╔╝███████║███████╗   ██║   ██████╔╝"));
-        console.sendMessage(ColorUtils.translate("&e  ██╔═══╝ ██╔══██╗██╔══██║╚════██║   ██║   ██╔══██╗"));
-        console.sendMessage(ColorUtils.translate("&6  ██║     ██║  ██║██║  ██║███████║   ██║   ██║  ██║"));
-        console.sendMessage(ColorUtils.translate("&6  ╚═╝     ╚═╝  ╚═╝╚═╝  ╚═╝╚══════╝   ╚═╝   ╚═╝  ╚═╝"));
+        console.sendMessage(ColorUtils.translate("&6  â–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ•— â–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ•—  â–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ•— â–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ•—â–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ•—â–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ•— "));
+        console.sendMessage(ColorUtils.translate("&6  â–ˆâ–ˆâ•”â•â•â–ˆâ–ˆâ•—â–ˆâ–ˆâ•”â•â•â–ˆâ–ˆâ•—â–ˆâ–ˆâ•”â•â•â–ˆâ–ˆâ•—â–ˆâ–ˆâ•”â•â•â•â•â•â•šâ•â•â–ˆâ–ˆâ•”â•â•â•â–ˆâ–ˆâ•”â•â•â–ˆâ–ˆâ•—"));
+        console.sendMessage(ColorUtils.translate("&e  â–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ•”â•â–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ•”â•â–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ•‘â–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ•—   â–ˆâ–ˆâ•‘   â–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ•”â•"));
+        console.sendMessage(ColorUtils.translate("&e  â–ˆâ–ˆâ•”â•â•â•â• â–ˆâ–ˆâ•”â•â•â–ˆâ–ˆâ•—â–ˆâ–ˆâ•”â•â•â–ˆâ–ˆâ•‘â•šâ•â•â•â•â–ˆâ–ˆâ•‘   â–ˆâ–ˆâ•‘   â–ˆâ–ˆâ•”â•â•â–ˆâ–ˆâ•—"));
+        console.sendMessage(ColorUtils.translate("&6  â–ˆâ–ˆâ•‘     â–ˆâ–ˆâ•‘  â–ˆâ–ˆâ•‘â–ˆâ–ˆâ•‘  â–ˆâ–ˆâ•‘â–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ•‘   â–ˆâ–ˆâ•‘   â–ˆâ–ˆâ•‘  â–ˆâ–ˆâ•‘"));
+        console.sendMessage(ColorUtils.translate("&6  â•šâ•â•     â•šâ•â•  â•šâ•â•â•šâ•â•  â•šâ•â•â•šâ•â•â•â•â•â•â•   â•šâ•â•   â•šâ•â•  â•šâ•â•"));
         console.sendMessage(ColorUtils.translate("&8                  CraftersStaff v" + version));
         console.sendMessage(ColorUtils.translate("&8--------------------------------------------------"));
         console.sendMessage(ColorUtils.translate("&7 Environment:&f " + envColor + envLabel));
