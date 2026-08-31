@@ -5,6 +5,7 @@ import com.google.inject.Singleton;
 import dev.xunknown.craftersban.CraftersBan;
 import dev.xunknown.craftersban.api.CraftersBanAPI;
 import dev.xunknown.craftersban.api.CraftersBanAPIImpl;
+import dev.xunknown.craftersban.api.CraftersBanPlaceholderExpansion;
 import dev.xunknown.craftersban.api.PunishmentRepository;
 import dev.xunknown.craftersban.config.ConfigManager;
 import dev.xunknown.craftersban.managers.DiscordWebhookManager;
@@ -26,6 +27,7 @@ public class CraftersBanModule extends AbstractModule {
     }
 
     @Override
+    @SuppressWarnings("deprecation")
     protected void configure() {
         bind(CraftersBan.class).toInstance(plugin);
         bind(ConfigManager.class).toInstance(plugin.getConfigManager());
@@ -44,5 +46,6 @@ public class CraftersBanModule extends AbstractModule {
         bind(BackendNetworkBridge.class).in(Singleton.class);
 
         bind(CraftersBanAPI.class).to(CraftersBanAPIImpl.class).in(Singleton.class);
+        bind(CraftersBanPlaceholderExpansion.class).in(Singleton.class);
     }
 }

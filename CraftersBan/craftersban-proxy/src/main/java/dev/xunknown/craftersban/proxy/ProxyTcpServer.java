@@ -213,13 +213,17 @@ public final class ProxyTcpServer {
         }
 
         String json = new String(frame, StandardCharsets.UTF_8).trim();
-        // Minimal parse: {"secret":"<value>"}
-        String expected = "\"secret\":\"" + secret + "\"";
-        boolean ok = json.contains(expected);
-        if (!ok) {
-            logger.warn("[CraftersBan-TCP] AUTH FAILED from " + remoteAddr);
+        try {
+            com.google.gson.JsonObject obj = com.google.gson.JsonParser.parseString(json).getAsJsonObject();
+            if (obj.has("secret") && obj.get("secret").getAsString().equals(secret)) {
+                return true;
+            }
+        } catch (Exception e) {
+            // Invalid JSON or missing fields
         }
-        return ok;
+        
+        logger.warn("[CraftersBan-TCP] AUTH FAILED from " + remoteAddr);
+        return false;
     }
 
     // ── Frame I/O helpers ──────────────────────────────────────────────────

@@ -80,7 +80,12 @@ public class RollbackCommand implements CommandExecutor {
                     .collect(java.util.stream.Collectors.toList());
             
             int revertedCount = 0;
-            CraftersBanAPI api = Bukkit.getServicesManager().getRegistration(CraftersBanAPI.class).getProvider();
+            org.bukkit.plugin.RegisteredServiceProvider<CraftersBanAPI> rsp = Bukkit.getServicesManager().getRegistration(CraftersBanAPI.class);
+            if (rsp == null) {
+                plugin.getLogger().severe("CraftersBanAPI is not registered! Cannot perform rollback.");
+                return;
+            }
+            CraftersBanAPI api = rsp.getProvider();
             
             UUID revokerUuid = sender instanceof Player ? ((Player) sender).getUniqueId() : null;
             String revokerName = sender.getName();

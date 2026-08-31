@@ -38,6 +38,7 @@ C:\Users\Jhonn\Downloads\Crafters\Crafters Development Ecosystem\CraftersLogin\s
 C:\Users\Jhonn\Downloads\Crafters\Crafters Development Ecosystem\CraftersLogin\src\main\java\dev\xunknown\crafterslogin\hooks\FloodgateHook.java
 C:\Users\Jhonn\Downloads\Crafters\Crafters Development Ecosystem\CraftersLogin\src\main\java\dev\xunknown\crafterslogin\hooks\SynergyStateStore.java
 C:\Users\Jhonn\Downloads\Crafters\Crafters Development Ecosystem\CraftersLogin\src\main\java\dev\xunknown\crafterslogin\inject\CraftersLoginModule.java
+C:\Users\Jhonn\Downloads\Crafters\Crafters Development Ecosystem\CraftersLogin\src\main\java\dev\xunknown\crafterslogin\integration\CloudflareWorkerBridge.java
 C:\Users\Jhonn\Downloads\Crafters\Crafters Development Ecosystem\CraftersLogin\src\main\java\dev\xunknown\crafterslogin\listeners\AsyncPlayerChatListener.java
 C:\Users\Jhonn\Downloads\Crafters\Crafters Development Ecosystem\CraftersLogin\src\main\java\dev\xunknown\crafterslogin\listeners\DiscordEventListener.java
 C:\Users\Jhonn\Downloads\Crafters\Crafters Development Ecosystem\CraftersLogin\src\main\java\dev\xunknown\crafterslogin\listeners\InventoryListener.java
@@ -74,6 +75,7 @@ C:\Users\Jhonn\Downloads\Crafters\Crafters Development Ecosystem\CraftersLogin\s
 C:\Users\Jhonn\Downloads\Crafters\Crafters Development Ecosystem\CraftersLogin\src\main\java\dev\xunknown\crafterslogin\network\ProxyMessagingManager.java
 C:\Users\Jhonn\Downloads\Crafters\Crafters Development Ecosystem\CraftersLogin\src\main\java\dev\xunknown\crafterslogin\network\RedisSessionStore.java
 C:\Users\Jhonn\Downloads\Crafters\Crafters Development Ecosystem\CraftersLogin\src\main\java\dev\xunknown\crafterslogin\network\SessionStore.java
+C:\Users\Jhonn\Downloads\Crafters\Crafters Development Ecosystem\CraftersLogin\src\main\java\dev\xunknown\crafterslogin\network\WorkerIntegration.java
 C:\Users\Jhonn\Downloads\Crafters\Crafters Development Ecosystem\CraftersLogin\src\main\java\dev\xunknown\crafterslogin\placeholders\CraftersLoginPlaceholderExpansion.java
 C:\Users\Jhonn\Downloads\Crafters\Crafters Development Ecosystem\CraftersLogin\src\main\java\dev\xunknown\crafterslogin\proxy\NetworkBridge.java
 C:\Users\Jhonn\Downloads\Crafters\Crafters Development Ecosystem\CraftersLogin\src\main\java\dev\xunknown\crafterslogin\proxy\ProxyData.java

@@ -331,7 +331,9 @@ geoip:
   header: "\n<dark_gray><strikethrough>          </strikethrough></dark_gray> <gradient:#55ffff:#00aaaa><bold>GeoIP:</bold></gradient> <color:#55ffff>%craftersban_player%</color> <dark_gray><strikethrough>          </strikethrough></dark_gray>"
   country: "  <gray>Country</gray>  <white>»</white> <yellow>%craftersban_country%</yellow> <dark_gray>(<white>%craftersban_country_code%</white>)</dark_gray>"
   city: "  <gray>City</gray>  <white>»</white> <yellow>%craftersban_city%</yellow>"
+  timezone: "  <gray>Timezone</gray>  <white>»</white> <yellow>%craftersban_timezone%</yellow>"
   ip: "  <gray>IP</gray>  <white>»</white> <yellow>%craftersban_ip%</yellow>\n"
+  footer: "<dark_gray><strikethrough>          </strikethrough></dark_gray>"
   not-available: "<red>GeoIP is not enabled. Download GeoLite2-City.mmdb and configure it.</red>"
   ip-not-found: "<red>No IP found for</red> <color:#55ffff>%craftersban_player%</color><red>.</red>"
 
@@ -356,6 +358,7 @@ lockdown:
   already-enabled: "<red>The server is already in lockdown.</red>"
   already-disabled: "<green>The server is not in lockdown.</green>"
   staff-notify: "<dark_gray>[<color:#ff5555>Staff</color>]</dark_gray> <color:#ffaa00>%craftersban_staff%</color> <red>activated lockdown on</red> <white>%craftersban_server%</white> <dark_gray>|</dark_gray> <gray>Reason:</gray> <white>%craftersban_reason%</white>"
+  staff-notify-disabled: "<dark_gray>[<color:#ff5555>Staff</color>]</dark_gray> <color:#ffaa00>%craftersban_staff%</color> <green>deactivated lockdown on</green> <white>%craftersban_server%</white>"
   commands-disabled: "<red>The server is in lockdown mode. Commands are disabled.</red>"
   
   kick-screen: |
@@ -424,6 +427,9 @@ errors:
   invalid-duration: "<red>Invalid duration format:</red> <yellow>%craftersban_duration%</yellow> <dark_gray>|</dark_gray> <gray>Use: 30s, 10m, 12h, 7d, 2w, perm</gray>"
   database-error: "<red>Database error. Check console.</red>"
   console-only: "<red>This command can only be run from console.</red>"
+
+updates:
+  available: "<yellow>A new version of CraftersBan is available!</yellow> <gray>(v%craftersban_new_version%)</gray> <click:open_url:'%craftersban_update_url%'><green>[Download here]</green></click>"
   quick-reason-not-found: "<red>Quick reason</red> <yellow>#%craftersban_id%</yellow> <red>not found in config.yml.</red>"
   ip-not-found: "<red>No IP address found for</red> <yellow>%craftersban_player%</yellow><red>.</red>"
   geoip-disabled: "<red>GeoIP lookup is not enabled on this server.</red>"

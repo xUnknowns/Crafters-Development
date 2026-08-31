@@ -1,5 +1,6 @@
 package dev.xunknown.craftersban.api;
 
+import com.google.inject.Inject;
 import dev.xunknown.craftersban.CraftersBan;
 import dev.xunknown.craftersban.api.models.Punishment;
 import dev.xunknown.craftersban.api.models.PunishmentType;
@@ -15,6 +16,7 @@ public class CraftersBanPlaceholderExpansion extends PlaceholderExpansion {
     private final CraftersBan plugin;
     private final PunishmentRepository db;
 
+    @Inject
     public CraftersBanPlaceholderExpansion(CraftersBan plugin, PunishmentRepository db) {
         this.plugin = plugin;
         this.db = db;
@@ -55,7 +57,9 @@ public class CraftersBanPlaceholderExpansion extends PlaceholderExpansion {
         // ─── Ban placeholders ─────────────────────────────────────────────
         if (params.equals("is_banned")) {
             Punishment ban = db.getActivePunishment(uuid, PunishmentType.BAN);
-            return String.valueOf(ban != null && ban.isActive());
+            if (ban != null && ban.isActive()) return "true";
+            Punishment ipBan = ip != null ? db.getActivePunishmentByIp(ip, PunishmentType.IP_BAN) : null;
+            return String.valueOf(ipBan != null && ipBan.isActive());
         }
 
         if (params.equals("ban_reason")) {
@@ -93,6 +97,28 @@ public class CraftersBanPlaceholderExpansion extends PlaceholderExpansion {
         if (params.equals("ban_is_permanent")) {
             Punishment ban = db.getActivePunishment(uuid, PunishmentType.BAN);
             return ban != null && ban.isActive() ? String.valueOf(ban.isPermanent()) : "false";
+        }
+
+        // ─── Requested count placeholders ────────────────────────────────
+        // %craftersban_bans%  → total historical bans (BAN + IP_BAN) for this player
+        if (params.equals("bans")) {
+            int count = db.countPlayerPunishments(uuid, PunishmentType.BAN)
+                      + db.countPlayerPunishments(uuid, PunishmentType.IP_BAN);
+            return String.valueOf(count);
+        }
+
+        // %craftersban_tempbans% → total historical temporary bans for this player
+        if (params.equals("tempbans")) {
+            int count = db.getPlayerPunishments(uuid, PunishmentType.BAN, 0, Integer.MAX_VALUE)
+                .stream().filter(p -> !p.isPermanent()).mapToInt(p -> 1).sum()
+                + db.getPlayerPunishments(uuid, PunishmentType.IP_BAN, 0, Integer.MAX_VALUE)
+                .stream().filter(p -> !p.isPermanent()).mapToInt(p -> 1).sum();
+            return String.valueOf(count);
+        }
+
+        // %craftersban_warns% → total historical warns for this player
+        if (params.equals("warns")) {
+            return String.valueOf(db.countPlayerPunishments(uuid, PunishmentType.WARN));
         }
 
         // ─── Mute placeholders ────────────────────────────────────────────
@@ -170,6 +196,11 @@ public class CraftersBanPlaceholderExpansion extends PlaceholderExpansion {
 
         if (params.equals("total_warns")) {
             return String.valueOf(db.countPlayerPunishments(uuid, PunishmentType.WARN));
+        }
+
+        if (params.equals("total_warns_active")) {
+            return String.valueOf(db.getPlayerPunishments(uuid, PunishmentType.WARN, 0, Integer.MAX_VALUE)
+                .stream().filter(p -> p.isActive()).count());
         }
 
         return null;

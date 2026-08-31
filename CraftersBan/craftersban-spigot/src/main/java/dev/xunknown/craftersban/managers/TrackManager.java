@@ -1,5 +1,7 @@
 package dev.xunknown.craftersban.managers;
 
+import com.google.inject.Inject;
+
 import dev.xunknown.craftersban.CraftersBan;
 import dev.xunknown.craftersban.api.PunishmentRequest;
 import dev.xunknown.craftersban.api.models.PunishmentType;
@@ -16,7 +18,7 @@ public class TrackManager {
 
     private final CraftersBan plugin;
 
-    @com.google.inject.Inject
+    @Inject
     public TrackManager(CraftersBan plugin) {
         this.plugin = plugin;
     }

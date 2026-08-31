@@ -170,7 +170,7 @@ public class BanCommand implements CommandExecutor {
                 .targetName(resolvedName)
                 .executor(staffUuid)
                 .executorName(staffName)
-                .type(finalDuration == -1L ? PunishmentType.BAN : PunishmentType.BAN)
+                .type(PunishmentType.BAN)
                 .duration(finalDuration)
                 .reason(finalReason)
                 .silent(isSilent)

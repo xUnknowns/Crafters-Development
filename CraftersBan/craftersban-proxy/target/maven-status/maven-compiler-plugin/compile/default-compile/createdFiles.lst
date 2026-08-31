@@ -1,0 +1,14 @@
+dev\xunknown\craftersban\proxy\ProxyConfigLoader.class
+dev\xunknown\craftersban\proxy\ProxyDatabaseManager.class
+dev\xunknown\craftersban\proxy\ProxyLogger.class
+dev\xunknown\craftersban\proxy\ProxyKickResult.class
+dev\xunknown\craftersban\proxy\ProxyCoordinator$1.class
+dev\xunknown\craftersban\proxy\bungee\CraftersBanBungeeBootstrap$1.class
+dev\xunknown\craftersban\proxy\bungee\CraftersBanBungeeBootstrap.class
+dev\xunknown\craftersban\proxy\ProxyCoordinator.class
+dev\xunknown\craftersban\proxy\ProxyResourceUtils.class
+dev\xunknown\craftersban\proxy\ProxyDatabaseManager$StaffModeRecord.class
+dev\xunknown\craftersban\proxy\ProxyTcpServer.class
+dev\xunknown\craftersban\proxy\ProxyConfig.class
+dev\xunknown\craftersban\proxy\velocity\CraftersBanVelocityBootstrap$1.class
+dev\xunknown\craftersban\proxy\velocity\CraftersBanVelocityBootstrap.class

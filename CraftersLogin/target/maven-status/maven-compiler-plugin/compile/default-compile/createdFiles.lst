@@ -43,6 +43,7 @@ dev\xunknown\crafterslogin\gui\SignLoginManager$1.class
 dev\xunknown\crafterslogin\velocity\MojangAPI.class
 dev\xunknown\crafterslogin\services\IPSecurityService$IPCheckResult.class
 dev\xunknown\crafterslogin\slf4j\BukkitSLF4JProvider.class
+dev\xunknown\crafterslogin\network\WorkerIntegration.class
 dev\xunknown\crafterslogin\utils\PasswordUtils.class
 dev\xunknown\crafterslogin\CraftersLogin$1.class
 dev\xunknown\crafterslogin\managers\SpawnManager.class
@@ -85,6 +86,7 @@ dev\xunknown\crafterslogin\managers\PremiumVault.class
 dev\xunknown\crafterslogin\listeners\PlayerInteractListener.class
 dev\xunknown\crafterslogin\slf4j\BukkitSLF4JLogger$1.class
 dev\xunknown\crafterslogin\managers\RecoveryManager$RecoveryRequest.class
+dev\xunknown\crafterslogin\integration\CloudflareWorkerBridge.class
 dev\xunknown\crafterslogin\listeners\PlayerDamageListener.class
 dev\xunknown\crafterslogin\managers\CaptchaManager.class
 dev\xunknown\crafterslogin\commands\ChangePasswordCommand.class
@@ -113,6 +115,7 @@ dev\xunknown\crafterslogin\listeners\PlayerCommandListener.class
 dev\xunknown\crafterslogin\managers\StaffSecurityManager.class
 dev\xunknown\crafterslogin\commands\RegisterCommand.class
 dev\xunknown\crafterslogin\hooks\SynergyStateStore.class
+dev\xunknown\crafterslogin\integration\CloudflareWorkerBridge$Listener.class
 dev\xunknown\crafterslogin\database\PluginImportService$ImportResult.class
 dev\xunknown\crafterslogin\managers\AFKManager.class
 dev\xunknown\crafterslogin\proxy\ProxyValidator.class

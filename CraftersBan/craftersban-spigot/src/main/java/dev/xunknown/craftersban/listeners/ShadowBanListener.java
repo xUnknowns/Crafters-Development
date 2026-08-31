@@ -1,4 +1,5 @@
 package dev.xunknown.craftersban.listeners;
+import com.google.inject.Inject;
 
 import dev.xunknown.craftersban.CraftersBan;
 import io.papermc.paper.event.player.AsyncChatEvent;
@@ -24,7 +25,7 @@ public class ShadowBanListener implements Listener {
 
     private final CraftersBan plugin;
 
-    
+    @Inject
     public ShadowBanListener(CraftersBan plugin) {
         this.plugin = plugin;
     }

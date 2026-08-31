@@ -134,6 +134,10 @@ public class MuteCommand implements CommandExecutor {
         mute.setActive(true);
         mute.setSilent(silent);
 
+        // Calculate type-specific sequential ID before insert
+        int nextTypeId = punishmentRepository.countPlayerPunishments(targetUUID, PunishmentType.MUTE) + 1;
+        mute.setTypeId(nextTypeId);
+
         try {
             int generatedId = punishmentRepository.insert(mute);
             mute.setId(generatedId);

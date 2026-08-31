@@ -1,5 +1,7 @@
 package dev.xunknown.craftersban.managers;
 
+import com.google.inject.Inject;
+
 import dev.xunknown.craftersban.CraftersBan;
 import dev.xunknown.craftersban.api.models.Punishment;
 import dev.xunknown.craftersban.utils.TimeFormatter;
@@ -24,7 +26,7 @@ public class DiscordWebhookManager {
     private final CraftersBan plugin;
     private YamlConfiguration discordConfig;
 
-    @com.google.inject.Inject
+    @Inject
     public DiscordWebhookManager(CraftersBan plugin) {
         this.plugin = plugin;
         load();
@@ -52,7 +54,7 @@ public class DiscordWebhookManager {
         }
     }
 
-    // Rule 9: send via CompletableFuture.runAsync — NEVER block the main thread
+    // Rule 9: send via CompletableFuture.runAsync â€” NEVER block the main thread
     public void sendAsync(String type, Punishment punishment, CommandSender sender) {
         // Rule 3a: skip if global discord.enabled is false
         if (!discordConfig.getBoolean("discord.enabled", false)) return;

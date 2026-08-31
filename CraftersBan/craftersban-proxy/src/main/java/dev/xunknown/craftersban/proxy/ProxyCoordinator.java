@@ -160,22 +160,22 @@ public class ProxyCoordinator {
         }
 
         StringBuilder builder = new StringBuilder();
-        builder.append("§cYou are banned from the network.");
+        builder.append("&cYou are banned from the network.");
         if (punishment.getReason() != null && !punishment.getReason().isBlank()) {
-            builder.append("\n§7Reason: §e").append(punishment.getReason());
+            builder.append("\n&7Reason: &e").append(punishment.getReason());
         }
         if (punishment.getStaffName() != null && !punishment.getStaffName().isBlank()) {
-            builder.append("\n§7Staff: §e").append(punishment.getStaffName());
+            builder.append("\n&7Staff: &e").append(punishment.getStaffName());
         }
         if (punishment.getType() == PunishmentType.IP_BAN) {
-            builder.append("\n§7Type: §eIP Ban");
+            builder.append("\n&7Type: &eIP Ban");
         } else {
-            builder.append("\n§7Type: §eBan");
+            builder.append("\n&7Type: &eBan");
         }
         if (!punishment.isPermanent() && punishment.getEnd() > 0L) {
-            builder.append("\n§7Expires: §e").append(new java.util.Date(punishment.getEnd()));
+            builder.append("\n&7Expires: &e").append(new java.util.Date(punishment.getEnd()));
         }
-        return builder.toString();
+        return builder.toString().replace('&', '\u00A7');
     }
 
     /**

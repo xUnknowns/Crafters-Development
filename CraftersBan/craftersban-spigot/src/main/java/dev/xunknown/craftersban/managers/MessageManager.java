@@ -1,5 +1,7 @@
 package dev.xunknown.craftersban.managers;
 
+import com.google.inject.Inject;
+
 import dev.xunknown.craftersban.CraftersBan;
 import dev.xunknown.craftersban.api.models.Punishment;
 import dev.xunknown.craftersban.utils.TimeFormatter;
@@ -21,7 +23,7 @@ public class MessageManager {
     private final CraftersBan plugin;
     private FileConfiguration messagesConfig;
 
-    @com.google.inject.Inject
+    @Inject
     public MessageManager(CraftersBan plugin) {
         this.plugin = plugin;
         load();
@@ -41,10 +43,11 @@ public class MessageManager {
             messagesConfig.setDefaults(defaultConfig);
         }
 
-        messagesConfig.addDefault("geoip.timezone", "&7 Timezone  &f» &e%craftersban_timezone%");
+        messagesConfig.addDefault("geoip.timezone", "&7 Timezone  &fÂ» &e%craftersban_timezone%");
         messagesConfig.addDefault("geoip.footer", "&8&m----------------------------------------");
         messagesConfig.addDefault("lockdown.staff-notify-disabled", "&8[&cStaff&8] &e%craftersban_staff% &adeactivated lockdown on &e%craftersban_server%");
         messagesConfig.addDefault("errors.exempt-player", "&cThat player is exempt from punishments.");
+        messagesConfig.addDefault("updates.available", "<yellow>A new version of CraftersBan is available!</yellow> <gray>(v%craftersban_new_version%)</gray> <click:open_url:'%craftersban_update_url%'><green>[Download here]</green></click>");
     }
 
     /** @deprecated Use getKickScreenComponent for modern kick messages */
@@ -104,7 +107,7 @@ public class MessageManager {
      * <p>
      * Supports: JSON components (Adventure Gson), MiniMessage tags, legacy {@code &} codes,
      * BBCode {@code [COLOR=...]}, hex {@code &#RRGGBB}, bare hex {@code <#RRGGBB>},
-     * and section symbol {@code §} codes. All formats are normalized before parsing.
+     * and section symbol {@code Â§} codes. All formats are normalized before parsing.
      */
     public Component parseComponent(String raw) {
         if (raw == null) return Component.empty();
@@ -122,14 +125,14 @@ public class MessageManager {
 
     /**
      * Parses a MiniMessage string into an Adventure Component.
-     * Now used globally for all plugin messages, safely handling legacy § codes,
+     * Now used globally for all plugin messages, safely handling legacy Â§ codes,
      * BBCode, and JSON configurations.
      */
     private Component parseMiniMessageComponent(String raw) {
         if (raw == null) return Component.empty();
         
         // Pre-process any & ampersand codes, BBCodes, and hex codes into MiniMessage tags
-        String pre = raw.replace('§', '&')
+        String pre = raw.replace('\u00A7', '&')
             .replaceAll("\\[COLOR=([#A-Za-z0-9]+)\\]", "<color:$1>").replace("[/COLOR]", "</color>")
             .replaceAll("&#([0-9a-fA-F]{6})", "<color:#$1>")
             .replaceAll("<#([0-9a-fA-F]{6})>", "<color:#$1>")
@@ -186,11 +189,13 @@ public class MessageManager {
             case "errors.exempt-player":
                 return "&cThat player is exempt from punishments.";
             case "geoip.timezone":
-                return "&7 Timezone  &f» &e%craftersban_timezone%";
+                return "&7 Timezone  &fÂ» &e%craftersban_timezone%";
             case "geoip.footer":
                 return "&8&m----------------------------------------";
             case "lockdown.staff-notify-disabled":
                 return "&8[&cStaff&8] &e%craftersban_staff% &adeactivated lockdown on &e%craftersban_server%";
+            case "updates.available":
+                return "<yellow>A new version of CraftersBan is available!</yellow> <gray>(v%craftersban_new_version%)</gray> <click:open_url:'%craftersban_update_url%'><green>[Download here]</green></click>";
             default:
                 return "&cAn error occurred. Check console for details.";
         }

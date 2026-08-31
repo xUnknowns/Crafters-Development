@@ -357,7 +357,11 @@ public class ProxyDatabaseManager {
         } else {
             statement.setObject(15, null);
         }
-        statement.setInt(16, payload.getPunishmentId() != null ? payload.getPunishmentId() : 0);
+        // typeId is the sequential punishment number for this player (e.g. 1st ban, 2nd ban).
+        // punishmentId is the DB primary key from the Spigot side — a different concept.
+        // We prefer payload.getTypeId(); fall back to 0 if absent (older plugin versions).
+        int resolvedTypeId = payload.getTypeId() != null ? payload.getTypeId() : 0;
+        statement.setInt(16, resolvedTypeId);
         statement.setString(17, payload.getServer());
         statement.setInt(18, payload.getPunishmentId() != null ? payload.getPunishmentId() : 0);
         if (localId != null) {
@@ -389,7 +393,7 @@ public class ProxyDatabaseManager {
         }
 
         String sql =
-            "SELECT * FROM punishments WHERE uuid = ? AND type IN ('BAN', 'IPBAN') AND active = TRUE " +
+            "SELECT * FROM punishments WHERE uuid = ? AND type IN ('BAN', 'IP_BAN') AND active = TRUE " +
             "ORDER BY start_time DESC LIMIT 1";
         try (Connection connection = dataSource.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
@@ -411,7 +415,7 @@ public class ProxyDatabaseManager {
         }
 
         String sql =
-            "SELECT * FROM punishments WHERE ip = ? AND type = 'IPBAN' AND active = TRUE " +
+            "SELECT * FROM punishments WHERE ip = ? AND type = 'IP_BAN' AND active = TRUE " +
             "ORDER BY start_time DESC LIMIT 1";
         try (Connection connection = dataSource.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {

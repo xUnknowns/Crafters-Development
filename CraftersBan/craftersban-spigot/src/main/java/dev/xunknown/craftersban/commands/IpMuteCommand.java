@@ -162,6 +162,10 @@ public class IpMuteCommand implements CommandExecutor {
         mute.setActive(true);
         mute.setSilent(silent);
 
+        // Calculate type-specific sequential ID before insert
+        int nextTypeId = punishmentRepository.countPlayerPunishments(targetUUID, PunishmentType.IP_MUTE) + 1;
+        mute.setTypeId(nextTypeId);
+
         try {
             int generatedId = punishmentRepository.insert(mute);
             mute.setId(generatedId);
@@ -174,7 +178,9 @@ public class IpMuteCommand implements CommandExecutor {
                 if (!isIpLiteral) {
                     }
 
-        String durationText = duration == -1L ? messageManager.get("duration.permanent") : DurationParser.formatDuration(duration);
+        String durationText = duration == -1L 
+            ? (messageManager.get("duration.permanent") != null ? messageManager.get("duration.permanent") : "Permanent") 
+            : DurationParser.formatDuration(duration);
         for (Player online : Bukkit.getOnlinePlayers()) {
             if (online.getAddress() == null) {
                 continue;

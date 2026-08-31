@@ -1,5 +1,7 @@
 package dev.xunknown.craftersban.managers;
 
+import com.google.inject.Inject;
+
 import dev.xunknown.craftersban.CraftersBan;
 
 import java.util.Set;
@@ -16,7 +18,7 @@ public class ShadowBanManager {
     // Uses a ConcurrentHashMap key set for thread-safe operations
     private final Set<UUID> shadowBannedPlayers = ConcurrentHashMap.newKeySet();
 
-    @com.google.inject.Inject
+    @Inject
     public ShadowBanManager(CraftersBan plugin) {
     }
 

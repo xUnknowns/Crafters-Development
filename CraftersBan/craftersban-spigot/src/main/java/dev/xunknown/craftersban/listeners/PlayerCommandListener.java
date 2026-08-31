@@ -1,4 +1,5 @@
 package dev.xunknown.craftersban.listeners;
+import com.google.inject.Inject;
 
 import dev.xunknown.craftersban.CraftersBan;
 import dev.xunknown.craftersban.managers.LockdownManager;
@@ -10,7 +11,7 @@ public class PlayerCommandListener implements Listener {
     private final CraftersBan plugin;
     private final LockdownManager lockdownManager;
 
-    
+    @Inject
     public PlayerCommandListener(CraftersBan plugin, LockdownManager lockdownManager) {
         this.plugin = plugin;
         this.lockdownManager = lockdownManager;

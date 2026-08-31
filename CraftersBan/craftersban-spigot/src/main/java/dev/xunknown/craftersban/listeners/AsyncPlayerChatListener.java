@@ -1,4 +1,5 @@
 package dev.xunknown.craftersban.listeners;
+import com.google.inject.Inject;
 
 import dev.xunknown.craftersban.CraftersBan;
 
@@ -17,7 +18,7 @@ public class AsyncPlayerChatListener implements Listener {
 
     private final CraftersBan plugin;
 
-    
+    @Inject
     public AsyncPlayerChatListener(CraftersBan plugin) {
         this.plugin = plugin;
     }

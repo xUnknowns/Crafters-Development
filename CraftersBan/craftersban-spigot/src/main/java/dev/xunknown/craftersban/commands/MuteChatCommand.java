@@ -6,15 +6,18 @@ import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
 import dev.xunknown.craftersban.CraftersBan;
 import dev.xunknown.craftersban.managers.MessageManager;
+import dev.xunknown.craftersban.managers.LockdownManager;
 
 public class MuteChatCommand implements CommandExecutor {
 
     private final MessageManager messageManager;
+    private final LockdownManager lockdownManager;
 
     
     @Inject
     public MuteChatCommand(CraftersBan plugin) {
         this.messageManager = plugin.getMessageManager();
+        this.lockdownManager = plugin.getLockdownManager();
     }
 
     @Override
@@ -24,8 +27,11 @@ public class MuteChatCommand implements CommandExecutor {
             return true;
         }
 
+        boolean muted = !lockdownManager.isChatMuted();
+        lockdownManager.setChatMuted(muted);
+        
+        // Broadcast the change or tell the sender
         sender.sendMessage(messageManager.getMessage("mutechat.toggled"));
         return true;
     }
 }
-

@@ -1,4 +1,5 @@
 package dev.xunknown.craftersban.listeners;
+import com.google.inject.Inject;
 
 import dev.xunknown.craftersban.CraftersBan;
 import dev.xunknown.craftersban.menus.SanctionLogsMenu;
@@ -18,7 +19,7 @@ public class MenuListener implements Listener {
 
     private final CraftersBan plugin;
 
-    
+    @Inject
     public MenuListener(CraftersBan plugin) {
         this.plugin = plugin;
     }

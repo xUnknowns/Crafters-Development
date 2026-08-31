@@ -6,7 +6,7 @@ import dev.xunknown.craftersban.CraftersBan;
 import dev.xunknown.craftersban.api.models.PlayerData;
 import dev.xunknown.craftersban.managers.MessageManager;
 import dev.xunknown.craftersban.api.models.PunishmentType;
-import dev.xunknown.craftersban.utils.DurationParser;
+
 import java.util.Arrays;
 import java.util.UUID;
 import org.bukkit.Bukkit;
@@ -79,16 +79,8 @@ public class WarnCommand implements CommandExecutor {
             return true;
         }
 
-        String durationArg = (args.length - argOffset >= 2) ? args[argOffset + 1] : null;
-        long duration = -1L;
+        // Warns are always permanent — no duration argument is accepted
         int reasonStart = argOffset + 1;
-        if (durationArg != null) {
-            long parsed = DurationParser.parse(durationArg);
-            if (parsed != -2L) {
-                duration = parsed;
-                reasonStart = argOffset + 2;
-            }
-        }
 
         String reason = String.join(" ", Arrays.copyOfRange(args, reasonStart, args.length));
         if (reason.matches("\\[\\d+\\]")) {
@@ -114,12 +106,18 @@ public class WarnCommand implements CommandExecutor {
         warn.setStaffUuid(getStaffUUID(sender));
         warn.setStaffName(sender.getName());
         warn.setServer(plugin.getConfigManager().getServerName());
+        warn.setDuration(-1L); // warns are always permanent
         long now = System.currentTimeMillis();
-        warn.setDuration(duration);
         warn.setStart(now);
-        warn.setEnd(duration == -1L ? -1L : now + duration);
+        warn.setEnd(-1L);
         warn.setActive(true);
         warn.setSilent(silent);
+        // Calculate type-specific sequential ID before insert
+        // WARNING: This is subject to a race condition if multiple warnings are issued
+        // to the same player concurrently across the network. A robust solution would 
+        // require atomic increments at the database level or synchronized blocks.
+        int nextTypeId = punishmentRepository.countPlayerPunishments(targetUUID, PunishmentType.WARN) + 1;
+        warn.setTypeId(nextTypeId);
 
         try {
             int generatedId = punishmentRepository.insert(warn);
@@ -130,7 +128,7 @@ public class WarnCommand implements CommandExecutor {
             return true;
         }
 
-        String durationText = duration == -1L ? messageManager.get("duration.permanent") : DurationParser.formatDuration(duration);
+        String durationText = messageManager.get("duration.permanent");
 
         if (targetOnline != null && targetOnline.isOnline()) {
             targetOnline.sendMessage(messageManager.get(

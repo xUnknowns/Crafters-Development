@@ -25,7 +25,6 @@ import org.bukkit.potion.PotionEffectType;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
-@SuppressWarnings("deprecation")
 
 public class StaffModeListener implements Listener {
 

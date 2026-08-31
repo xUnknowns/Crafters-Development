@@ -18,6 +18,9 @@ public class NetworkPayload {
     @SerializedName("punishment_id")
     private Integer punishmentId;
 
+    @SerializedName("type_id")
+    private Integer typeId;
+
     @SerializedName("player_uuid")
     private String playerUuid;
 
@@ -125,6 +128,7 @@ public class NetworkPayload {
         payload.setEnd(punishment.getEnd());
         payload.setActive(punishment.isActive());
         payload.setSilent(punishment.isSilent());
+        payload.setTypeId(punishment.getTypeId());
         return payload;
     }
 
@@ -180,6 +184,14 @@ public class NetworkPayload {
 
     public void setPunishmentId(Integer punishmentId) {
         this.punishmentId = punishmentId;
+    }
+
+    public Integer getTypeId() {
+        return typeId;
+    }
+
+    public void setTypeId(Integer typeId) {
+        this.typeId = typeId;
     }
 
     public String getPlayerUuid() {

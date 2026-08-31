@@ -11,7 +11,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitRunnable;
 
 import com.craftersstaff.plugin.commands.*;
-import com.craftersstaff.plugin.commands.api.CommandManager;
+
 import com.craftersstaff.plugin.listeners.*;
 import com.craftersstaff.plugin.network.StaffMessenger;
 import com.craftersstaff.plugin.managers.*;

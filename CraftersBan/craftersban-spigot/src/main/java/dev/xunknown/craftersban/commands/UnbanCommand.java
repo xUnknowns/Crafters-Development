@@ -47,70 +47,75 @@ public class UnbanCommand implements CommandExecutor {
             "^((25[0-5]|2[0-4]\\d|[01]?\\d\\d?)\\.){3}(25[0-5]|2[0-4]\\d|[01]?\\d\\d?)$"
         );
 
-        Punishment activeBan;
-        if (isIp) {
-            activeBan = punishmentRepository.getActivePunishmentByIp(targetArg, PunishmentType.BAN);
-            if (activeBan == null) {
-                activeBan = punishmentRepository.getActivePunishmentByIp(targetArg, PunishmentType.IP_BAN);
-            }
-        } else {
-            Player targetOnline = Bukkit.getPlayerExact(targetArg);
-            UUID targetUUID;
-
-            if (targetOnline != null) {
-                targetUUID = targetOnline.getUniqueId();
+        Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
+            Punishment activeBan = null;
+            if (isIp) {
+                activeBan = punishmentRepository.getActivePunishmentByIp(targetArg, PunishmentType.BAN);
+                if (activeBan == null) {
+                    activeBan = punishmentRepository.getActivePunishmentByIp(targetArg, PunishmentType.IP_BAN);
+                }
             } else {
-                PlayerData data = punishmentRepository.getPlayerData(targetArg);
-                if (data == null) {
-                    data = plugin.getUuidFetcher().fetch(targetArg);
+                Player targetOnline = Bukkit.getPlayerExact(targetArg);
+                UUID targetUUID;
+
+                if (targetOnline != null) {
+                    targetUUID = targetOnline.getUniqueId();
+                } else {
+                    PlayerData data = punishmentRepository.getPlayerData(targetArg);
+                    if (data == null) {
+                        data = plugin.getUuidFetcher().fetch(targetArg);
+                    }
+                    if (data == null) {
+                        sender.sendMessage(messageManager.get("errors.player-not-found", "%craftersban_player%", targetArg));
+                        return;
+                    }
+                    targetUUID = data.getUuid();
                 }
-                if (data == null) {
-                    sender.sendMessage(messageManager.get("errors.player-not-found", "%craftersban_player%", targetArg));
-                    return true;
+
+                activeBan = punishmentRepository.getActivePunishment(targetUUID, PunishmentType.BAN);
+                if (activeBan == null) {
+                    activeBan = punishmentRepository.getActivePunishment(targetUUID, PunishmentType.IP_BAN);
                 }
-                targetUUID = data.getUuid();
             }
 
-            activeBan = punishmentRepository.getActivePunishment(targetUUID, PunishmentType.BAN);
             if (activeBan == null) {
-                activeBan = punishmentRepository.getActivePunishment(targetUUID, PunishmentType.IP_BAN);
+                sender.sendMessage(messageManager.get("errors.not-banned", "%craftersban_player%", targetArg));
+                return;
             }
-        }
 
-        if (activeBan == null) {
-            sender.sendMessage(messageManager.get("errors.not-banned", "%craftersban_player%", targetArg));
-            return true;
-        }
+            try {
+                punishmentRepository.deactivate(activeBan.getId(), getStaffUUID(sender), sender.getName());
+            } catch (Exception exception) {
+                sender.sendMessage(messageManager.get("errors.database-error"));
+                plugin.getLogger().severe("Error disabling ban: " + exception.getMessage());
+                return;
+            }
 
-        try {
-            punishmentRepository.deactivate(activeBan.getId(), getStaffUUID(sender), sender.getName());
-        } catch (Exception exception) {
-            sender.sendMessage(messageManager.get("errors.database-error"));
-            plugin.getLogger().severe("Error disabling ban: " + exception.getMessage());
-            return true;
-        }
+            final Punishment finalBan = activeBan;
 
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                sender.sendMessage(messageManager.get("unban.executor", "%craftersban_player%", finalBan.getName()));
+                String staffMessage = messageManager.get(
+                    "unban.staff-notify",
+                    "%craftersban_player%", finalBan.getName(),
+                    "%craftersban_staff%", sender.getName(),
+                    "%craftersban_server%", finalBan.getServer(),
+                    "%craftersban_server_online%", String.valueOf(Bukkit.getOnlinePlayers().size())
+                );
+                String broadcastMessage = messageManager.get("unban.broadcast", "%craftersban_player%", finalBan.getName());
+                Bukkit.broadcast(plugin.getMessageManager().parseComponent(broadcastMessage));
+                plugin.syncPunishmentRemoved(finalBan, broadcastMessage, staffMessage, "craftersban.notify", sender);
 
-        sender.sendMessage(messageManager.get("unban.executor", "%craftersban_player%", activeBan.getName()));
-        String staffMessage = messageManager.get(
-            "unban.staff-notify",
-            "%craftersban_player%", activeBan.getName(),
-            "%craftersban_staff%", sender.getName(),
-            "%craftersban_server%", activeBan.getServer(),
-            "%craftersban_server_online%", String.valueOf(Bukkit.getOnlinePlayers().size())
-        );
-        String broadcastMessage = messageManager.get("unban.broadcast", "%craftersban_player%", activeBan.getName());
-        Bukkit.broadcast(plugin.getMessageManager().parseComponent(broadcastMessage));
-        plugin.syncPunishmentRemoved(activeBan, broadcastMessage, staffMessage, "craftersban.notify", sender);
-
-        for (Player online : Bukkit.getOnlinePlayers()) {
-            if (online.hasPermission("craftersban.notify")) {
-                if (online.equals(sender)) {
-                    continue;
+                for (Player online : Bukkit.getOnlinePlayers()) {
+                    if (online.hasPermission("craftersban.notify")) {
+                        if (online.equals(sender)) {
+                            continue;
+                        }
+                        online.sendMessage(staffMessage);
+                    }
                 }
-                online.sendMessage(staffMessage);
-            }
-        }
+            });
+        });
 
         return true;
     }

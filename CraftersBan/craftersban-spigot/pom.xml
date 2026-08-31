@@ -91,6 +91,14 @@
                                     <pattern>com.google.inject</pattern>
                                     <shadedPattern>dev.xunknown.craftersban.libs.inject</shadedPattern>
                                 </relocation>
+                                <relocation>
+                                    <pattern>com.maxmind</pattern>
+                                    <shadedPattern>dev.xunknown.craftersban.libs.maxmind</shadedPattern>
+                                </relocation>
+                                <relocation>
+                                    <pattern>com.fasterxml</pattern>
+                                    <shadedPattern>dev.xunknown.craftersban.libs.fasterxml</shadedPattern>
+                                </relocation>
                             </relocations>
                         </configuration>
                     </execution>

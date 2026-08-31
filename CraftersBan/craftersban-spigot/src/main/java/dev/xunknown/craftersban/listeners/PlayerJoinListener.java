@@ -1,37 +1,34 @@
 package dev.xunknown.craftersban.listeners;
 
+import com.google.inject.Inject;
 import dev.xunknown.craftersban.CraftersBan;
-import dev.xunknown.craftersban.api.PunishmentRepository;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
 
 public class PlayerJoinListener implements Listener {
     private final CraftersBan plugin;
-    private final PunishmentRepository punishmentRepository;
 
-    public PlayerJoinListener(CraftersBan plugin, PunishmentRepository punishmentRepository) {
+    @Inject
+    public PlayerJoinListener(CraftersBan plugin) {
         this.plugin = plugin;
-        this.punishmentRepository = punishmentRepository;
     }
 
     @EventHandler
     public void onPlayerJoin(PlayerJoinEvent event) {
-        if (event.getPlayer().getAddress() == null) {
-            return;
-        }
-
-        String ip = event.getPlayer().getAddress().getAddress().getHostAddress();
-        String name = event.getPlayer().getName();
-        java.util.UUID uuid = event.getPlayer().getUniqueId();
-
-        org.bukkit.Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
-            punishmentRepository.upsertPlayerIp(uuid, name, ip);
-        });
-
         if (plugin.getBackendNetworkBridge() != null) {
             plugin.getBackendNetworkBridge().flushPendingMessages(event.getPlayer());
         }
+
+        if (plugin.getConfigManager().isUpdateCheckerEnabled() && plugin.getConfigManager().isUpdateCheckerNotifyOnJoin()) {
+            if (plugin.getUpdateChecker() != null && plugin.getUpdateChecker().isUpdateAvailable()) {
+                if (event.getPlayer().hasPermission("craftersban.admin") || event.getPlayer().isOp()) {
+                    String message = plugin.getMessageManager().get("updates.available",
+                            "%craftersban_new_version%", plugin.getUpdateChecker().getLatestVersion(),
+                            "%craftersban_update_url%", plugin.getUpdateChecker().getUpdateUrl());
+                    event.getPlayer().sendMessage(plugin.getMessageManager().parseComponent(message));
+                }
+            }
+        }
     }
 }
-

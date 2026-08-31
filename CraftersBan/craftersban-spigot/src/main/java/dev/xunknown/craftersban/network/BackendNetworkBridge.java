@@ -1,5 +1,7 @@
 package dev.xunknown.craftersban.network;
 
+import com.google.inject.Inject;
+
 import dev.xunknown.craftersban.CraftersBan;
 import dev.xunknown.craftersban.managers.LockdownManager;
 
@@ -15,16 +17,16 @@ import org.bukkit.plugin.messaging.PluginMessageListener;
 import net.kyori.adventure.text.Component;
 
 public class BackendNetworkBridge implements PluginMessageListener {
-    /** Channel name — single source of truth is NetworkPayload.CHANNEL (craftersban-core). */
+    /** Channel name â€” single source of truth is NetworkPayload.CHANNEL (craftersban-core). */
     static final String CHANNEL = NetworkPayload.CHANNEL;
     private static final UUID ZERO_UUID = UUID.fromString("00000000-0000-0000-0000-000000000000");
 
     private final CraftersBan plugin;
     private final ConcurrentLinkedQueue<byte[]> pendingMessages = new ConcurrentLinkedQueue<>();
-    /** TCP client – null when local DB is in use or not configured. */
+    /** TCP client â€“ null when local DB is in use or not configured. */
     private TcpProxyClient tcpClient;
 
-    @com.google.inject.Inject
+    @Inject
     public BackendNetworkBridge(CraftersBan plugin) {
         this.plugin = plugin;
     }
@@ -37,7 +39,7 @@ public class BackendNetworkBridge implements PluginMessageListener {
         plugin.getServer().getMessenger().registerOutgoingPluginChannel(plugin, NetworkPayload.CHANNEL);
         plugin.getServer().getMessenger().registerIncomingPluginChannel(plugin, NetworkPayload.CHANNEL, this);
 
-        // ── TCP client (optional) ──────────────────────────────────
+        // â”€â”€ TCP client (optional) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         String proxyHost = plugin.getConfigManager().getProxyTcpHost();
         int    proxyPort = plugin.getConfigManager().getProxyTcpPort();
         String secret    = plugin.getConfigManager().getProxyTcpSecret();
@@ -45,7 +47,7 @@ public class BackendNetworkBridge implements PluginMessageListener {
             tcpClient = new TcpProxyClient(plugin, proxyHost, proxyPort, secret);
             tcpClient.start();
         } else {
-            plugin.getLogger().info("[Network] proxy-tcp-host not set – using plugin messaging only.");
+            plugin.getLogger().info("[Network] proxy-tcp-host not set â€“ using plugin messaging only.");
         }
     }
 
@@ -127,14 +129,14 @@ public class BackendNetworkBridge implements PluginMessageListener {
     private void send(NetworkPayload payload) {
         byte[] bytes = NetworkCodec.toBytes(payload);
 
-        // ── Try TCP first (works even with 0 players online) ─────────────────
+        // â”€â”€ Try TCP first (works even with 0 players online) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         if (tcpClient != null && tcpClient.isConnected()) {
             if (tcpClient.enqueue(bytes)) {
-                return; // TCP delivery confirmed – skip plugin messaging
+                return; // TCP delivery confirmed â€“ skip plugin messaging
             }
         }
 
-        // ── Fallback: plugin messaging ────────────────────────────────
+        // â”€â”€ Fallback: plugin messaging â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         Player carrier = firstOnlinePlayer();
         if (carrier == null) {
             pendingMessages.add(bytes);

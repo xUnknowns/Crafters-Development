@@ -115,12 +115,13 @@ public class UUIDFetcher {
                 return null;
             } else {
                 // Error
-                System.err.println("Error fetching UUID for " + playerName + ": HTTP " + responseCode);
+                java.util.logging.Logger.getLogger("CraftersBan").warning("Error fetching UUID for " + playerName + ": HTTP " + responseCode);
                 return null;
             }
+
             
         } catch (Exception e) {
-            System.err.println("Exception fetching UUID for " + playerName + ": " + e.getMessage());
+            java.util.logging.Logger.getLogger("CraftersBan").warning("Exception fetching UUID for " + playerName + ": " + e.getMessage());
             return null;
         }
     }

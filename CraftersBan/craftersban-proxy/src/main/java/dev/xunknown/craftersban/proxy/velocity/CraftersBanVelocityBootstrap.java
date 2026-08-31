@@ -185,7 +185,6 @@ public class CraftersBanVelocityBootstrap {
             return;
         }
 
-        coordinator.markPlayerVerified(uuid);
         String ip = player.getRemoteAddress() instanceof InetSocketAddress
             ? ((InetSocketAddress) player.getRemoteAddress()).getAddress().getHostAddress()
             : null;
@@ -203,6 +202,7 @@ public class CraftersBanVelocityBootstrap {
                     ).schedule();
                 }
             }
+            coordinator.markPlayerVerified(uuid);
         }).schedule();
     }
 

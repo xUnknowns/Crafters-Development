@@ -1,4 +1,5 @@
 package dev.xunknown.craftersban.listeners;
+import com.google.inject.Inject;
 
 import dev.xunknown.craftersban.CraftersBan;
 import dev.xunknown.craftersban.api.models.PunishmentType;
@@ -13,6 +14,7 @@ public class PlayerQuitListener implements Listener {
 
     private final CraftersBan plugin;
 
+    @Inject
     public PlayerQuitListener(CraftersBan plugin) {
         this.plugin = plugin;
     }

@@ -75,6 +75,7 @@ public class CraftersBan extends JavaPlugin {
     // ── Guice-managed singletons ───────────────────────────────────────────
     private Injector injector;
     private MessageManager messageManager;
+    @SuppressWarnings("deprecation")
     private PunishmentManager punishmentManager;
     private ShadowBanManager shadowBanManager;
     private TrackManager trackManager;
@@ -83,6 +84,7 @@ public class CraftersBan extends JavaPlugin {
     private LockdownManager lockdownManager;
     private GeoIpManager geoIpManager;
     private BackendNetworkBridge backendNetworkBridge;
+    private dev.xunknown.craftersban.utils.UpdateChecker updateChecker;
 
     @Override
     public void onEnable() {
@@ -128,7 +130,9 @@ public class CraftersBan extends JavaPlugin {
         injector = Guice.createInjector(new CraftersBanModule(this));
 
         messageManager      = injector.getInstance(MessageManager.class);
-        punishmentManager   = injector.getInstance(PunishmentManager.class);
+        @SuppressWarnings("deprecation")
+        PunishmentManager pm = injector.getInstance(PunishmentManager.class);
+        punishmentManager   = pm;
         shadowBanManager    = injector.getInstance(ShadowBanManager.class);
         trackManager        = injector.getInstance(TrackManager.class);
         uuidFetcher         = injector.getInstance(UUIDFetcher.class);
@@ -156,6 +160,9 @@ public class CraftersBan extends JavaPlugin {
         registerTabCompleters(injector);
         startExpiryTask();
 
+        updateChecker = new dev.xunknown.craftersban.utils.UpdateChecker(this);
+        updateChecker.checkForUpdates();
+
         // ── 8. PlaceholderAPI ─────────────────────────────────────────────
         if (Bukkit.getPluginManager().getPlugin("PlaceholderAPI") != null) {
             injector.getInstance(dev.xunknown.craftersban.api.CraftersBanPlaceholderExpansion.class).register();
@@ -172,6 +179,9 @@ public class CraftersBan extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        if (geoIpManager != null) {
+            geoIpManager.close();
+        }
         if (backendNetworkBridge != null) {
             backendNetworkBridge.unregister();
         }
@@ -249,6 +259,7 @@ public class CraftersBan extends JavaPlugin {
         getServer().getPluginManager().registerEvents(injector.getInstance(PlayerLoginListener.class), this);
         getServer().getPluginManager().registerEvents(injector.getInstance(PlayerJoinListener.class), this);
         getServer().getPluginManager().registerEvents(injector.getInstance(PlayerQuitListener.class), this);
+        getServer().getPluginManager().registerEvents(injector.getInstance(dev.xunknown.craftersban.listeners.PlayerChatListener.class), this);
         getServer().getPluginManager().registerEvents(injector.getInstance(AsyncPlayerChatListener.class), this);
         getServer().getPluginManager().registerEvents(injector.getInstance(PlayerCommandListener.class), this);
         getServer().getPluginManager().registerEvents(injector.getInstance(dev.xunknown.craftersban.listeners.ShadowBanListener.class), this);
@@ -365,6 +376,7 @@ public class CraftersBan extends JavaPlugin {
     public ConfigManager getConfigManager()             { return configManager; }
     public PunishmentRepository getPunishmentRepository() { return punishmentRepository; }
     public MessageManager getMessageManager()           { return messageManager; }
+    @SuppressWarnings("deprecation")
     public PunishmentManager getPunishmentManager()     { return punishmentManager; }
     public ShadowBanManager getShadowBanManager()       { return shadowBanManager; }
     public TrackManager getTrackManager()               { return trackManager; }
@@ -376,6 +388,7 @@ public class CraftersBan extends JavaPlugin {
     public GeoIpManager getGeoIpManager()               { return geoIpManager; }
     public Environment getEnvironment()                 { return environment; }
     public BackendNetworkBridge getBackendNetworkBridge() { return backendNetworkBridge; }
+    public dev.xunknown.craftersban.utils.UpdateChecker getUpdateChecker() { return updateChecker; }
 
     public CraftersBanAPI getAPI() {
         var reg = getServer().getServicesManager().getRegistration(CraftersBanAPI.class);

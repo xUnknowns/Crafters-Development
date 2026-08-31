@@ -280,49 +280,266 @@ public class SqlPunishmentRepository implements PunishmentRepository {
     }
 
     @Override
-    public dev.xunknown.craftersban.api.models.PlayerData getPlayerData(String name) { return null; }
+    public dev.xunknown.craftersban.api.models.PlayerData getPlayerData(String name) {
+        String sql = "SELECT uuid, name, ip, last_seen FROM craftersban_player_ips WHERE LOWER(name) = LOWER(?) ORDER BY last_seen DESC LIMIT 1";
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, name);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    UUID uuid = UUID.fromString(rs.getString("uuid"));
+                    String playerName = rs.getString("name");
+                    String ip = rs.getString("ip");
+                    long lastSeen = rs.getLong("last_seen");
+                    return new dev.xunknown.craftersban.api.models.PlayerData(uuid, playerName, ip, lastSeen);
+                }
+            }
+        } catch (Exception e) {
+            java.util.logging.Logger.getLogger("CraftersBan").warning("[SqlRepo] getPlayerData failed for " + name + ": " + e.getMessage());
+        }
+        return null;
+    }
 
     @Override
-    public dev.xunknown.craftersban.api.models.PlayerData getPlayerDataByUuid(java.util.UUID uuid) { return null; }
+    public dev.xunknown.craftersban.api.models.PlayerData getPlayerDataByUuid(java.util.UUID uuid) {
+        String sql = "SELECT uuid, name, ip, last_seen FROM craftersban_player_ips WHERE uuid = ? ORDER BY last_seen DESC LIMIT 1";
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, uuid.toString());
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    String playerName = rs.getString("name");
+                    String ip = rs.getString("ip");
+                    long lastSeen = rs.getLong("last_seen");
+                    return new dev.xunknown.craftersban.api.models.PlayerData(uuid, playerName, ip, lastSeen);
+                }
+            }
+        } catch (Exception e) {
+            java.util.logging.Logger.getLogger("CraftersBan").warning("[SqlRepo] getPlayerDataByUuid failed for " + uuid + ": " + e.getMessage());
+        }
+        return null;
+    }
 
     @Override
-    public List<Punishment> getPlayerHistory(java.util.UUID uuid, int page, int pageSize) { return java.util.Collections.emptyList(); }
+    public List<Punishment> getPlayerHistory(java.util.UUID uuid, int page, int pageSize) {
+        List<Punishment> list = new ArrayList<>();
+        String sql = "SELECT * FROM craftersban_punishments WHERE uuid = ? ORDER BY id DESC LIMIT ? OFFSET ?";
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, uuid.toString());
+            ps.setInt(2, pageSize);
+            ps.setInt(3, page * pageSize);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) list.add(mapResultSetToPunishment(rs));
+            }
+        } catch (Exception e) {
+            java.util.logging.Logger.getLogger("CraftersBan").warning("[SqlRepo] getPlayerHistory failed: " + e.getMessage());
+        }
+        return list;
+    }
 
     @Override
-    public int countPlayerHistory(java.util.UUID uuid) { return 0; }
+    public int countPlayerHistory(java.util.UUID uuid) {
+        String sql = "SELECT COUNT(*) FROM craftersban_punishments WHERE uuid = ?";
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, uuid.toString());
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) return rs.getInt(1);
+            }
+        } catch (Exception e) {
+            java.util.logging.Logger.getLogger("CraftersBan").warning("[SqlRepo] countPlayerHistory failed: " + e.getMessage());
+        }
+        return 0;
+    }
 
     @Override
-    public int countActivePunishments(PunishmentType type) { return 0; }
+    public int countActivePunishments(PunishmentType type) {
+        String sql = "SELECT COUNT(*) FROM craftersban_punishments WHERE type = ? AND active = TRUE AND (end_time = -1 OR end_time > ?)";
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, type.name());
+            ps.setLong(2, System.currentTimeMillis());
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) return rs.getInt(1);
+            }
+        } catch (Exception e) {
+            java.util.logging.Logger.getLogger("CraftersBan").warning("[SqlRepo] countActivePunishments failed: " + e.getMessage());
+        }
+        return 0;
+    }
 
     @Override
-    public List<Punishment> getActivePunishments(PunishmentType type, int page, int pageSize) { return java.util.Collections.emptyList(); }
+    public List<Punishment> getActivePunishments(PunishmentType type, int page, int pageSize) {
+        List<Punishment> list = new ArrayList<>();
+        String sql = "SELECT * FROM craftersban_punishments WHERE type = ? AND active = TRUE AND (end_time = -1 OR end_time > ?) ORDER BY id DESC LIMIT ? OFFSET ?";
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, type.name());
+            ps.setLong(2, System.currentTimeMillis());
+            ps.setInt(3, pageSize);
+            ps.setInt(4, page * pageSize);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) list.add(mapResultSetToPunishment(rs));
+            }
+        } catch (Exception e) {
+            java.util.logging.Logger.getLogger("CraftersBan").warning("[SqlRepo] getActivePunishments failed: " + e.getMessage());
+        }
+        return list;
+    }
 
     @Override
-    public Punishment getPunishmentById(int id) { return null; }
+    public Punishment getPunishmentById(int id) {
+        String sql = "SELECT * FROM craftersban_punishments WHERE id = ? LIMIT 1";
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, id);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) return mapResultSetToPunishment(rs);
+            }
+        } catch (Exception e) {
+            java.util.logging.Logger.getLogger("CraftersBan").warning("[SqlRepo] getPunishmentById failed: " + e.getMessage());
+        }
+        return null;
+    }
 
     @Override
-    public Punishment getMostRecentActiveWarn(java.util.UUID uuid) { return null; }
+    public Punishment getMostRecentActiveWarn(java.util.UUID uuid) {
+        String sql = "SELECT * FROM craftersban_punishments WHERE uuid = ? AND type = 'WARN' AND active = TRUE ORDER BY id DESC LIMIT 1";
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, uuid.toString());
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) return mapResultSetToPunishment(rs);
+            }
+        } catch (Exception e) {
+            java.util.logging.Logger.getLogger("CraftersBan").warning("[SqlRepo] getMostRecentActiveWarn failed: " + e.getMessage());
+        }
+        return null;
+    }
 
     @Override
-    public String getLastKnownIp(java.util.UUID uuid) { return null; }
+    public String getLastKnownIp(java.util.UUID uuid) {
+        String sql = "SELECT ip FROM craftersban_player_ips WHERE uuid = ? ORDER BY last_seen DESC LIMIT 1";
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, uuid.toString());
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) return rs.getString("ip");
+            }
+        } catch (Exception e) {
+            java.util.logging.Logger.getLogger("CraftersBan").warning("[SqlRepo] getLastKnownIp failed for " + uuid + ": " + e.getMessage());
+        }
+        return null;
+    }
 
     @Override
-    public List<Punishment> getPlayerPunishments(java.util.UUID uuid, PunishmentType type, int page, int pageSize) { return java.util.Collections.emptyList(); }
+    public List<Punishment> getPlayerPunishments(java.util.UUID uuid, PunishmentType type, int page, int pageSize) {
+        List<Punishment> list = new ArrayList<>();
+        String sql = "SELECT * FROM craftersban_punishments WHERE uuid = ? AND type = ? ORDER BY id DESC LIMIT ? OFFSET ?";
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, uuid.toString());
+            ps.setString(2, type.name());
+            ps.setInt(3, pageSize);
+            ps.setInt(4, page * pageSize);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) list.add(mapResultSetToPunishment(rs));
+            }
+        } catch (Exception e) {
+            java.util.logging.Logger.getLogger("CraftersBan").warning("[SqlRepo] getPlayerPunishments failed: " + e.getMessage());
+        }
+        return list;
+    }
 
     @Override
-    public int countPlayerPunishments(java.util.UUID uuid, PunishmentType type) { return 0; }
+    public int countPlayerPunishments(java.util.UUID uuid, PunishmentType type) {
+        String sql = "SELECT COUNT(*) FROM craftersban_punishments WHERE uuid = ? AND type = ?";
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, uuid.toString());
+            ps.setString(2, type.name());
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) return rs.getInt(1);
+            }
+        } catch (Exception e) {
+            java.util.logging.Logger.getLogger("CraftersBan").warning("[SqlRepo] countPlayerPunishments failed: " + e.getMessage());
+        }
+        return 0;
+    }
 
     @Override
-    public List<Punishment> getPunishmentsByStaff(java.util.UUID staffUuid, int limit) { return java.util.Collections.emptyList(); }
+    public List<Punishment> getPunishmentsByStaff(java.util.UUID staffUuid, int limit) {
+        List<Punishment> list = new ArrayList<>();
+        String sql = "SELECT * FROM craftersban_punishments WHERE staff_uuid = ? ORDER BY id DESC LIMIT ?";
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, staffUuid.toString());
+            ps.setInt(2, limit);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) list.add(mapResultSetToPunishment(rs));
+            }
+        } catch (Exception e) {
+            java.util.logging.Logger.getLogger("CraftersBan").warning("[SqlRepo] getPunishmentsByStaff failed: " + e.getMessage());
+        }
+        return list;
+    }
 
     @Override
-    public List<Punishment> getRecentHistory(int page, int pageSize) { return java.util.Collections.emptyList(); }
+    public List<Punishment> getRecentHistory(int page, int pageSize) {
+        List<Punishment> list = new ArrayList<>();
+        String sql = "SELECT * FROM craftersban_punishments ORDER BY id DESC LIMIT ? OFFSET ?";
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, pageSize);
+            ps.setInt(2, page * pageSize);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) list.add(mapResultSetToPunishment(rs));
+            }
+        } catch (Exception e) {
+            java.util.logging.Logger.getLogger("CraftersBan").warning("[SqlRepo] getRecentHistory failed: " + e.getMessage());
+        }
+        return list;
+    }
 
     @Override
-    public int getHistoryCount(java.util.UUID uuid) { return 0; }
+    public int getHistoryCount(java.util.UUID uuid) {
+        String sql = "SELECT COUNT(*) FROM craftersban_punishments WHERE uuid = ?";
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, uuid.toString());
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) return rs.getInt(1);
+            }
+        } catch (Exception e) {
+            java.util.logging.Logger.getLogger("CraftersBan").warning("[SqlRepo] getHistoryCount failed: " + e.getMessage());
+        }
+        return 0;
+    }
 
     @Override
-    public List<dev.xunknown.craftersban.api.models.PlayerData> getPlayersFromIp(String ip) { return java.util.Collections.emptyList(); }
+    public List<dev.xunknown.craftersban.api.models.PlayerData> getPlayersFromIp(String ip) {
+        List<dev.xunknown.craftersban.api.models.PlayerData> list = new ArrayList<>();
+        String sql = "SELECT uuid, name, ip, last_seen FROM craftersban_player_ips WHERE ip = ? ORDER BY last_seen DESC";
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, ip);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    UUID uuid = UUID.fromString(rs.getString("uuid"));
+                    String name = rs.getString("name");
+                    String playerIp = rs.getString("ip");
+                    long lastSeen = rs.getLong("last_seen");
+                    list.add(new dev.xunknown.craftersban.api.models.PlayerData(uuid, name, playerIp, lastSeen));
+                }
+            }
+        } catch (Exception e) {
+            java.util.logging.Logger.getLogger("CraftersBan").warning("[SqlRepo] getPlayersFromIp failed: " + e.getMessage());
+        }
+        return list;
+    }
+
+
 
     @Override
     public void expireActivePunishments() {

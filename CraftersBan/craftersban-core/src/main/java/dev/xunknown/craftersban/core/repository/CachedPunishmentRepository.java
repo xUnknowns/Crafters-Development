@@ -103,12 +103,20 @@ public class CachedPunishmentRepository implements PunishmentRepository {
 
     @Override
     public void deactivate(int punishmentId, UUID removedBy, String removedByName) throws Exception {
+        Punishment p = sqlRepo.getPunishmentById(punishmentId);
         sqlRepo.deactivate(punishmentId, removedBy, removedByName);
         
-        // When a punishment is removed, we just clear the whole active cache to be safe,
-        // or we could listen to the PubSub to specifically invalidate targets.
-        // For absolute safety on unbans, clearing is easiest and recreates fast.
-        activePunishmentsCache.invalidateAll();
+        if (p != null) {
+            if (p.getUuid() != null) {
+                activePunishmentsCache.invalidate(getCacheKey(p.getUuid(), p.getType()));
+            }
+            if (p.getIp() != null) {
+                activePunishmentsCache.invalidate(getCacheKey(p.getIp(), p.getType()));
+            }
+        } else {
+            // Fallback just in case
+            activePunishmentsCache.invalidateAll();
+        }
     }
 
     @Override
