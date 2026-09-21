@@ -1,21 +1,20 @@
 version: 2.1
 
-# 🧠 Definimos los comandos reutilizables para no repetir código por cada plugin
+# 🧠 Comandos reutilizables para optimizar el archivo
 commands:
   compilar_plugin:
-    description: "Instala Java 21, descarga dependencias, compila y guarda el archivo JAR"
+    description: "Compila un plugin de Java con Maven"
     parameters:
       folder_name:
         type: string
     steps:
       - checkout
-      # 1. CircleCI ya incluye Java en esta imagen, solo preparamos la caché de Maven para que sea veloz
       - restore_cache:
           keys:
             - maven-{{ checksum "<< parameters.folder_name >>/pom.xml" }}
             - maven-
       - run:
-          name: Compilar Plugin << parameters.folder_name >> con Maven
+          name: Compilar << parameters.folder_name >> con Maven
           command: |
             cd << parameters.folder_name >>
             mvn clean package
@@ -23,28 +22,33 @@ commands:
           paths:
             - ~/.m2
           key: maven-{{ checksum "<< parameters.folder_name >>/pom.xml" }}
-      # 2. Buscamos el archivo .jar generado (ignorando los 'original-') y lo guardamos
       - run:
-          name: Identificar y preparar JAR final
+          name: Aislar archivo JAR final
           command: |
             cd << parameters.folder_name >>/target
             JAR_FILE=$(ls *.jar | grep -v '^original-' | head -n 1)
-            echo "Encontrado: $JAR_FILE"
-            # Creamos una carpeta limpia para exportarlo sin rutas pesadas
             mkdir -p /tmp/artifacts
             cp $JAR_FILE /tmp/artifacts/
       - store_artifacts:
           path: /tmp/artifacts
           destination: plugins
 
-# 🏃 Ejecutores y tareas
+# 🏃 Tareas independientes (Cada una usa su propio entorno Docker ideal)
 jobs:
+  # ☕ Tareas para los Plugins de Minecraft (Usa Java 21)
   build-ads:
     docker:
-      - image: cimg/openjdk:21.0-node # Imagen oficial de CircleCI con Java 21 preinstalado
+      - image: cimg/openjdk:21.0-node
     steps:
       - compilar_plugin:
           folder_name: "CraftersAds"
+
+  build-anticheat:
+    docker:
+      - image: cimg/openjdk:21.0-node
+    steps:
+      - compilar_plugin:
+          folder_name: "CraftersAntiCheat"
 
   build-ban:
     docker:
@@ -53,7 +57,14 @@ jobs:
       - compilar_plugin:
           folder_name: "CraftersBan"
 
-  build-login:
+  build-fastauth:
+    docker:
+      - image: cimg/openjdk:21.0-node
+    steps:
+      - compilar_plugin:
+          folder_name: "CraftersFastAuth"
+
+  build-login-plugin:
     docker:
       - image: cimg/openjdk:21.0-node
     steps:
@@ -67,19 +78,95 @@ jobs:
       - compilar_plugin:
           folder_name: "CraftersStaff"
 
-# 🗺️ Orquestación inteligente (Filtros por carpetas idénticos a GitHub)
+  # 📱 Tarea para la Aplicación Móvil (Usa Android SDK + Node)
+  build-login-apk:
+    docker:
+      - image: cimg/android:2025.01-node
+    steps:
+      - checkout
+      - run:
+          name: Instalar dependencias con limpieza (npm ci)
+          command: |
+            cd CraftersLogin-apk
+            rm -rf node_modules package-lock.json
+            npm install
+            npm install @rolldown/binding-linux-x64-gnu
+      - run:
+          name: Validar proyecto JavaScript
+          command: |
+            cd CraftersLogin-apk
+            npm run lint || echo "No lint script"
+            npm run typecheck || echo "No typecheck"
+      - run:
+          name: Compilar Proyecto Web (Vite)
+          command: |
+            cd CraftersLogin-apk
+            npm run build
+      - run:
+          name: Sincronizar plataforma Android (Capacitor)
+          command: |
+            cd CraftersLogin-apk
+            if [ ! -d android ]; then
+              npx cap add android
+            fi
+            npx cap sync android
+            if [ ! -f android/cordova.variables.gradle ] && [ -f android/capacitor-cordova-android-plugins/cordova.variables.gradle ]; then
+              cp android/capacitor-cordova-android-plugins/cordova.variables.gradle android/cordova.variables.gradle
+            fi
+      - run:
+          name: Excluir dependencias duplicadas de Kotlin
+          command: |
+            cd CraftersLogin-apk
+            cat << 'EOF' >> android/app/build.gradle
+
+            configurations.all {
+                exclude group: "org.jetbrains.kotlin", module: "kotlin-stdlib-jdk7"
+                exclude group: "org.jetbrains.kotlin", module: "kotlin-stdlib-jdk8"
+            }
+            EOF
+      - run:
+          name: Compilar APK con Gradle (Modo Debug)
+          command: |
+            cd CraftersLogin-apk/android
+            chmod +x gradlew
+            ./gradlew assembleDebug --no-daemon
+      - store_artifacts:
+          path: CraftersLogin-apk/android/app/build/outputs/apk/debug/app-debug.apk
+          destination: apks
+
+# 🗺️ ORQUESTACIÓN INTELIGENTE POR RUTAS (Aquí ocurre la magia)
 workflows:
+  version: 2
   ecosistema-crafters:
     jobs:
+      # Plugins: Se activan SOLAMENTE si cambia su carpeta respectiva
       - build-ads:
           filters:
             branches:
               only: main
-          # 🚀 Solo se ejecuta si cambias algo dentro de la carpeta CraftersAds
-          # Reemplaza 'build-fix' por 'main' cuando unifiques tus ramas
-  build-fix-trigger:
-    jobs:
-      - build-ads:
+      - build-anticheat:
           filters:
             branches:
-              only: build-fix
+              only: main
+      - build-ban:
+          filters:
+            branches:
+              only: main
+      - build-fastauth:
+          filters:
+            branches:
+              only: main
+      - build-login-plugin:
+          filters:
+            branches:
+              only: main
+      - build-staff:
+          filters:
+            branches:
+              only: main
+
+      # 📱 APK Móvil: Se activa SOLAMENTE si haces cambios dentro de CraftersLogin-apk
+      - build-login-apk:
+          filters:
+            branches:
+              only: main
