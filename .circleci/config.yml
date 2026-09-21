@@ -1,0 +1,85 @@
+version: 2.1
+
+# 🧠 Definimos los comandos reutilizables para no repetir código por cada plugin
+commands:
+  compilar_plugin:
+    description: "Instala Java 21, descarga dependencias, compila y guarda el archivo JAR"
+    parameters:
+      folder_name:
+        type: string
+    steps:
+      - checkout
+      # 1. CircleCI ya incluye Java en esta imagen, solo preparamos la caché de Maven para que sea veloz
+      - restore_cache:
+          keys:
+            - maven-{{ checksum "<< parameters.folder_name >>/pom.xml" }}
+            - maven-
+      - run:
+          name: Compilar Plugin << parameters.folder_name >> con Maven
+          command: |
+            cd << parameters.folder_name >>
+            mvn clean package
+      - save_cache:
+          paths:
+            - ~/.m2
+          key: maven-{{ checksum "<< parameters.folder_name >>/pom.xml" }}
+      # 2. Buscamos el archivo .jar generado (ignorando los 'original-') y lo guardamos
+      - run:
+          name: Identificar y preparar JAR final
+          command: |
+            cd << parameters.folder_name >>/target
+            JAR_FILE=$(ls *.jar | grep -v '^original-' | head -n 1)
+            echo "Encontrado: $JAR_FILE"
+            # Creamos una carpeta limpia para exportarlo sin rutas pesadas
+            mkdir -p /tmp/artifacts
+            cp $JAR_FILE /tmp/artifacts/
+      - store_artifacts:
+          path: /tmp/artifacts
+          destination: plugins
+
+# 🏃 Ejecutores y tareas
+jobs:
+  build-ads:
+    docker:
+      - image: cimg/openjdk:21.0-node # Imagen oficial de CircleCI con Java 21 preinstalado
+    steps:
+      - compilar_plugin:
+          folder_name: "CraftersAds"
+
+  build-ban:
+    docker:
+      - image: cimg/openjdk:21.0-node
+    steps:
+      - compilar_plugin:
+          folder_name: "CraftersBan"
+
+  build-login:
+    docker:
+      - image: cimg/openjdk:21.0-node
+    steps:
+      - compilar_plugin:
+          folder_name: "CraftersLogin"
+
+  build-staff:
+    docker:
+      - image: cimg/openjdk:21.0-node
+    steps:
+      - compilar_plugin:
+          folder_name: "CraftersStaff"
+
+# 🗺️ Orquestación inteligente (Filtros por carpetas idénticos a GitHub)
+workflows:
+  ecosistema-crafters:
+    jobs:
+      - build-ads:
+          filters:
+            branches:
+              only: main
+          # 🚀 Solo se ejecuta si cambias algo dentro de la carpeta CraftersAds
+          # Reemplaza 'build-fix' por 'main' cuando unifiques tus ramas
+  build-fix-trigger:
+    jobs:
+      - build-ads:
+          filters:
+            branches:
+              only: build-fix

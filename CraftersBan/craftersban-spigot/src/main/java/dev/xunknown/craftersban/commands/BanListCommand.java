@@ -32,7 +32,7 @@ public class BanListCommand implements CommandExecutor {
 
         // PASO 1 — Verificar permiso
         if (!sender.hasPermission("craftersban.banlist")) {
-            sender.sendMessage(messageManager.get("errors.no-permission"));
+            messageManager.sendComponent(sender, "errors.no-permission");
             return true;
         }
 
@@ -52,35 +52,35 @@ public class BanListCommand implements CommandExecutor {
 
             // PASO 4 — Mostrar resultados
             if (actives.isEmpty()) {
-                sender.sendMessage(messageManager.get("banlist.empty"));
+                messageManager.sendComponent(sender, "banlist.empty");
                 return true;
             }
 
             // Enviar header
-            sender.sendMessage(messageManager.get("banlist.header",
-                "%craftersban_total%", String.valueOf(total)));
+            messageManager.sendComponent(sender, "banlist.header",
+                "%craftersban_total%", String.valueOf(total));
 
             // Enviar cada entrada
             for (Punishment p : actives) {
                 String remaining = p.isPermanent() 
-                    ? messageManager.get("duration.permanent")
+                    ? messageManager.getRawString("duration.permanent")
                     : TimeFormatter.formatRemaining(p.getEnd());
                 
-                sender.sendMessage(messageManager.get("banlist.entry",
+                messageManager.sendComponent(sender, "banlist.entry",
                     "%craftersban_player%", p.getName(),
                     "%craftersban_reason%", p.getReason(),
                     "%craftersban_expires%", remaining,
                     "%craftersban_staff%", p.getStaffName(),
-                    "%craftersban_id%", String.valueOf(p.getTypeId())));
+                    "%craftersban_id%", String.valueOf(p.getTypeId()));
             }
 
             // Enviar footer
-            sender.sendMessage(messageManager.get("banlist.footer",
+            messageManager.sendComponent(sender, "banlist.footer",
                 "%craftersban_page%", String.valueOf(page),
-                "%craftersban_total_pages%", String.valueOf(totalPages)));
+                "%craftersban_total_pages%", String.valueOf(totalPages));
 
         } catch (Exception e) {
-            sender.sendMessage(messageManager.get("errors.database-error"));
+            messageManager.sendComponent(sender, "errors.database-error");
             plugin.getLogger().severe("Error al consultar banlist: " + e.getMessage());
         }
 

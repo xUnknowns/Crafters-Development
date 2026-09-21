@@ -28,25 +28,25 @@ public class CraftersBanAdminCommand implements CommandExecutor {
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (args.length == 0) {
             if (!canUseHelp(sender)) {
-                sender.sendMessage(messageManager.get("errors.no-permission"));
+                messageManager.sendComponent(sender, "errors.no-permission");
                 return true;
             }
-            sender.sendMessage(messageManager.get("craftersban.version",
-                "%craftersban_version%", plugin.getPluginMeta().getVersion()));
+            messageManager.sendComponent(sender, "craftersban.version",
+                "%craftersban_version%", plugin.getPluginMeta().getVersion());
             return true;
         }
 
         switch (args[0].toLowerCase()) {
             case "help":
                 if (!canUseHelp(sender)) {
-                    sender.sendMessage(messageManager.get("errors.no-permission"));
+                    messageManager.sendComponent(sender, "errors.no-permission");
                     return true;
                 }
                 return helpCommand.onCommand(sender, command, label, new String[0]);
 
             case "reload":
                 if (!sender.hasPermission("craftersban.admin.reload") && !sender.hasPermission("craftersban.admin")) {
-                    sender.sendMessage(messageManager.get("errors.no-permission"));
+                    messageManager.sendComponent(sender, "errors.no-permission");
                     return true;
                 }
                 plugin.reloadConfig();
@@ -55,73 +55,73 @@ public class CraftersBanAdminCommand implements CommandExecutor {
                 plugin.getMessageManager().reload();
                 plugin.getDiscordManager().reload();
                 this.messageManager = plugin.getMessageManager();
-                sender.sendMessage(messageManager.get("craftersban.reload"));
+                messageManager.sendComponent(sender, "craftersban.reload");
                 return true;
 
             case "version":
                 if (!canUseHelp(sender)) {
-                    sender.sendMessage(messageManager.get("errors.no-permission"));
+                    messageManager.sendComponent(sender, "errors.no-permission");
                     return true;
                 }
-                sender.sendMessage(messageManager.get("craftersban.version",
-                    "%craftersban_version%", plugin.getPluginMeta().getVersion()));
+                messageManager.sendComponent(sender, "craftersban.version",
+                    "%craftersban_version%", plugin.getPluginMeta().getVersion());
                 return true;
 
             case "info":
                 if (!sender.hasPermission("craftersban.admin.info") && !sender.hasPermission("craftersban.admin")) {
-                    sender.sendMessage(messageManager.get("errors.no-permission"));
+                    messageManager.sendComponent(sender, "errors.no-permission");
                     return true;
                 }
-                sender.sendMessage(messageManager.get("craftersban.info-header"));
-                sender.sendMessage(messageManager.get("craftersban.info-version",
-                    "%craftersban_version%", plugin.getPluginMeta().getVersion()));
-                sender.sendMessage(messageManager.get("craftersban.info-database",
-                    "%craftersban_db_type%", plugin.getConfigManager().getDatabaseType()));
-                sender.sendMessage(messageManager.get("craftersban.info-online",
-                    "%craftersban_online%", String.valueOf(Bukkit.getOnlinePlayers().size())));
+                messageManager.sendComponent(sender, "craftersban.info-header");
+                messageManager.sendComponent(sender, "craftersban.info-version",
+                    "%craftersban_version%", plugin.getPluginMeta().getVersion());
+                messageManager.sendComponent(sender, "craftersban.info-database",
+                    "%craftersban_db_type%", plugin.getConfigManager().getDatabaseType());
+                messageManager.sendComponent(sender, "craftersban.info-online",
+                    "%craftersban_online%", String.valueOf(Bukkit.getOnlinePlayers().size()));
                 return true;
 
             case "import":
                 if (!sender.hasPermission("craftersban.admin.import") && !sender.hasPermission("craftersban.admin")) {
-                    sender.sendMessage(messageManager.get("errors.no-permission"));
+                    messageManager.sendComponent(sender, "errors.no-permission");
                     return true;
                 }
                 if (args.length < 2) {
-                    sender.sendMessage(messageManager.get("craftersban.import-failed",
-                        "%craftersban_reason%", "Usage: /craftersban import <plugin>"));
+                    messageManager.sendComponent(sender, "craftersban.import-failed",
+                        "%craftersban_reason%", "Usage: /craftersban import <plugin>");
                     return true;
                 }
-                sender.sendMessage(messageManager.get("craftersban.import-not-found",
-                    "%craftersban_plugin%", args[1]));
+                messageManager.sendComponent(sender, "craftersban.import-not-found",
+                    "%craftersban_plugin%", args[1]);
                 return true;
 
             case "reset-database":
                 if (!sender.hasPermission("craftersban.admin.reset") && !sender.hasPermission("craftersban.admin")) {
-                    sender.sendMessage(messageManager.get("errors.no-permission"));
+                    messageManager.sendComponent(sender, "errors.no-permission");
                     return true;
                 }
                 if (!(sender instanceof ConsoleCommandSender)) {
-                    sender.sendMessage(messageManager.get("craftersban.reset-console-only"));
+                    messageManager.sendComponent(sender, "craftersban.reset-console-only");
                     return true;
                 }
                 if (args.length < 2 || !args[1].equalsIgnoreCase("CONFIRM")) {
-                    sender.sendMessage(messageManager.get("craftersban.reset-warning"));
-                    sender.sendMessage(messageManager.get("craftersban.reset-confirm"));
+                    messageManager.sendComponent(sender, "craftersban.reset-warning");
+                    messageManager.sendComponent(sender, "craftersban.reset-confirm");
                     return true;
                 }
 
                 try {
                     plugin.getPunishmentRepository().resetDatabase();
-                    sender.sendMessage(messageManager.get("craftersban.reset-done"));
+                    messageManager.sendComponent(sender, "craftersban.reset-done");
                 } catch (Exception e) {
-                    sender.sendMessage(messageManager.get("errors.database-error"));
+                    messageManager.sendComponent(sender, "errors.database-error");
                     plugin.getLogger().severe("Failed to reset database: " + e.getMessage());
                 }
                 return true;
 
             default:
                 if (!canUseHelp(sender)) {
-                    sender.sendMessage(messageManager.get("errors.no-permission"));
+                    messageManager.sendComponent(sender, "errors.no-permission");
                     return true;
                 }
                 return helpCommand.onCommand(sender, command, label, new String[0]);

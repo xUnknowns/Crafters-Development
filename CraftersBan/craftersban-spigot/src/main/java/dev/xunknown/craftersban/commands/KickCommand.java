@@ -1,4 +1,5 @@
 package dev.xunknown.craftersban.commands;
+import net.kyori.adventure.text.Component;
 import com.google.inject.Inject;
 import dev.xunknown.craftersban.api.PunishmentRepository;
 
@@ -38,24 +39,24 @@ public class KickCommand implements CommandExecutor {
         }
 
         if (args.length - argOffset < 1) {
-            sender.sendMessage(messageManager.get("errors.usage-kick"));
+            messageManager.sendComponent(sender, "errors.usage-kick");
             return true;
         }
 
         if (!sender.hasPermission("craftersban.kick")) {
-            sender.sendMessage(messageManager.get("errors.no-permission"));
+            messageManager.sendComponent(sender, "errors.no-permission");
             return true;
         }
 
         String targetName = args[argOffset];
         if (sender instanceof Player && sender.getName().equalsIgnoreCase(targetName)) {
-            sender.sendMessage(messageManager.get("errors.cannot-punish-self"));
+            messageManager.sendComponent(sender, "errors.cannot-punish-self");
             return true;
         }
 
         Player targetOnline = Bukkit.getPlayerExact(targetName);
         if (targetOnline == null || !targetOnline.isOnline()) {
-            sender.sendMessage(messageManager.get("errors.player-not-online"));
+            messageManager.sendComponent(sender, "errors.player-not-online");
             return true;
         }
 
@@ -70,7 +71,7 @@ public class KickCommand implements CommandExecutor {
             if (quickReason != null) {
                 reason = quickReason;
             } else {
-                sender.sendMessage(messageManager.get("errors.quick-reason-not-found", "%craftersban_id%", String.valueOf(quickId)));
+                messageManager.sendComponent(sender, "errors.quick-reason-not-found", "%craftersban_id%", String.valueOf(quickId));
                 return true;
             }
         }
@@ -100,7 +101,7 @@ public class KickCommand implements CommandExecutor {
             int generatedId = punishmentRepository.insert(kick);
             kick.setId(generatedId);
         } catch (Exception exception) {
-            sender.sendMessage(messageManager.get("errors.database-error"));
+            messageManager.sendComponent(sender, "errors.database-error");
             plugin.getLogger().severe("Error inserting kick: " + exception.getMessage());
             return true;
         }
@@ -114,14 +115,14 @@ public class KickCommand implements CommandExecutor {
             });
         }
 
-        sender.sendMessage(messageManager.get(
+        messageManager.sendComponent(sender, 
             "kick.executor",
             "%craftersban_player%", targetOnline.getName(),
             "%craftersban_reason%", reason,
             "%craftersban_id%", String.valueOf(kick.getTypeId())
-        ));
+        );
 
-        String staffMessage = messageManager.get(
+        Component staffMessage = messageManager.getComponent(
             "kick.staff-notify",
             "%craftersban_player%", targetOnline.getName(),
             "%craftersban_staff%", sender.getName(),
@@ -133,7 +134,7 @@ public class KickCommand implements CommandExecutor {
 
         String broadcastMessage = null;
         if (!silent) {
-            broadcastMessage = messageManager.get("kick.broadcast", "%craftersban_player%", targetOnline.getName(), "%craftersban_reason%", reason);
+            broadcastMessage = messageManager.getRawString("kick.broadcast", "%craftersban_player%", targetOnline.getName(), "%craftersban_reason%", reason);
             Bukkit.broadcast(plugin.getMessageManager().parseComponent(broadcastMessage));
         }
         plugin.syncPunishmentApplied(kick, broadcastMessage, staffMessage, "craftersban.notify");
@@ -158,5 +159,6 @@ public class KickCommand implements CommandExecutor {
         return UUID.fromString("00000000-0000-0000-0000-000000000000");
     }
 }
+
 
 

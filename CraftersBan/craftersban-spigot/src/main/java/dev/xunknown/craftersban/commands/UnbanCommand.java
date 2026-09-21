@@ -1,4 +1,5 @@
 package dev.xunknown.craftersban.commands;
+import net.kyori.adventure.text.Component;
 import com.google.inject.Inject;
 import dev.xunknown.craftersban.api.PunishmentRepository;
 
@@ -33,12 +34,12 @@ public class UnbanCommand implements CommandExecutor {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (args.length < 1) {
-            sender.sendMessage(messageManager.get("errors.usage-unban"));
+            messageManager.sendComponent(sender, "errors.usage-unban");
             return true;
         }
 
         if (!sender.hasPermission("craftersban.unban")) {
-            sender.sendMessage(messageManager.get("errors.no-permission"));
+            messageManager.sendComponent(sender, "errors.no-permission");
             return true;
         }
 
@@ -66,7 +67,7 @@ public class UnbanCommand implements CommandExecutor {
                         data = plugin.getUuidFetcher().fetch(targetArg);
                     }
                     if (data == null) {
-                        sender.sendMessage(messageManager.get("errors.player-not-found", "%craftersban_player%", targetArg));
+                        messageManager.sendComponent(sender, "errors.player-not-found", "%craftersban_player%", targetArg);
                         return;
                     }
                     targetUUID = data.getUuid();
@@ -79,14 +80,14 @@ public class UnbanCommand implements CommandExecutor {
             }
 
             if (activeBan == null) {
-                sender.sendMessage(messageManager.get("errors.not-banned", "%craftersban_player%", targetArg));
+                messageManager.sendComponent(sender, "errors.not-banned", "%craftersban_player%", targetArg);
                 return;
             }
 
             try {
                 punishmentRepository.deactivate(activeBan.getId(), getStaffUUID(sender), sender.getName());
             } catch (Exception exception) {
-                sender.sendMessage(messageManager.get("errors.database-error"));
+                messageManager.sendComponent(sender, "errors.database-error");
                 plugin.getLogger().severe("Error disabling ban: " + exception.getMessage());
                 return;
             }
@@ -94,15 +95,15 @@ public class UnbanCommand implements CommandExecutor {
             final Punishment finalBan = activeBan;
 
             Bukkit.getScheduler().runTask(plugin, () -> {
-                sender.sendMessage(messageManager.get("unban.executor", "%craftersban_player%", finalBan.getName()));
-                String staffMessage = messageManager.get(
+                messageManager.sendComponent(sender, "unban.executor", "%craftersban_player%", finalBan.getName());
+                Component staffMessage = messageManager.getComponent(
                     "unban.staff-notify",
                     "%craftersban_player%", finalBan.getName(),
                     "%craftersban_staff%", sender.getName(),
                     "%craftersban_server%", finalBan.getServer(),
                     "%craftersban_server_online%", String.valueOf(Bukkit.getOnlinePlayers().size())
                 );
-                String broadcastMessage = messageManager.get("unban.broadcast", "%craftersban_player%", finalBan.getName());
+                String broadcastMessage = messageManager.getRawString("unban.broadcast", "%craftersban_player%", finalBan.getName());
                 Bukkit.broadcast(plugin.getMessageManager().parseComponent(broadcastMessage));
                 plugin.syncPunishmentRemoved(finalBan, broadcastMessage, staffMessage, "craftersban.notify", sender);
 
@@ -127,4 +128,5 @@ public class UnbanCommand implements CommandExecutor {
         return UUID.fromString("00000000-0000-0000-0000-000000000000");
     }
 }
+
 

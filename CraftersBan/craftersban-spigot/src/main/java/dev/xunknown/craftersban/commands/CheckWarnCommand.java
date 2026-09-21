@@ -36,12 +36,12 @@ public class CheckWarnCommand implements CommandExecutor {
 
         // PASO 1 — Verificar args y permiso
         if (args.length < 1) {
-            sender.sendMessage(messageManager.get("errors.usage-checkwarn"));
+            messageManager.sendComponent(sender, "errors.usage-checkwarn");
             return true;
         }
 
         if (!sender.hasPermission("craftersban.checkwarn")) {
-            sender.sendMessage(messageManager.get("errors.no-permission"));
+            messageManager.sendComponent(sender, "errors.no-permission");
             return true;
         }
 
@@ -68,8 +68,8 @@ public class CheckWarnCommand implements CommandExecutor {
                 data = plugin.getUuidFetcher().fetch(targetName);
             }
             if (data == null) {
-                sender.sendMessage(messageManager.get("errors.player-not-found",
-                    "%craftersban_player%", targetName));
+                messageManager.sendComponent(sender, "errors.player-not-found",
+                    "%craftersban_player%", targetName);
                 return true;
             }
             targetUUID = data.getUuid();
@@ -86,34 +86,34 @@ public class CheckWarnCommand implements CommandExecutor {
 
             // PASO 5 — Mostrar resultados
             if (warns.isEmpty()) {
-                sender.sendMessage(messageManager.get("checkwarn.not-warned",
-                    "%craftersban_player%", actualTargetName));
+                messageManager.sendComponent(sender, "checkwarn.not-warned",
+                    "%craftersban_player%", actualTargetName);
                 return true;
             }
 
             // Enviar header
-            sender.sendMessage(messageManager.get("checkwarn.header",
+            messageManager.sendComponent(sender, "checkwarn.header",
                 "%craftersban_player%", actualTargetName,
-                "%craftersban_total%", String.valueOf(total)));
+                "%craftersban_total%", String.valueOf(total));
 
             // Enviar cada entrada
             for (Punishment p : warns) {
-                sender.sendMessage(messageManager.get("checkwarn.entry",
+                messageManager.sendComponent(sender, "checkwarn.entry",
                     "%craftersban_id%", String.valueOf(p.getTypeId()),
                     "%craftersban_reason%", p.getReason(),
                     "%craftersban_staff%", p.getStaffName(),
-                    "%craftersban_date%", TimeFormatter.formatDate(p.getStart())));
+                    "%craftersban_date%", TimeFormatter.formatDate(p.getStart()));
             }
 
             // Enviar footer si hay múltiples páginas
             if (totalPages > 1) {
-                sender.sendMessage(messageManager.get("checkwarn.footer",
+                messageManager.sendComponent(sender, "checkwarn.footer",
                     "%craftersban_page%", String.valueOf(page),
-                    "%craftersban_total_pages%", String.valueOf(totalPages)));
+                    "%craftersban_total_pages%", String.valueOf(totalPages));
             }
 
         } catch (Exception e) {
-            sender.sendMessage(messageManager.get("errors.database-error"));
+            messageManager.sendComponent(sender, "errors.database-error");
             plugin.getLogger().severe("Error al consultar checkwarn: " + e.getMessage());
         }
 

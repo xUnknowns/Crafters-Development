@@ -386,6 +386,27 @@ public final class ConfigManager {
     public int     getImportBatchSize()    { return modulesConfig.getInt("import.batch-size", 100); }
     public boolean isImportSkipDuplicates() { return modulesConfig.getBoolean("import.skip-duplicates", true); }
 
+    // Sanction API (RSA Verified)
+    public boolean isSanctionApiEnabled() {
+        return modulesConfig.getBoolean("sanction-api.enabled", false);
+    }
+
+    public boolean isSanctionApiSignatureRequired() {
+        return modulesConfig.getBoolean("sanction-api.require-signature", true);
+    }
+
+    public String getSanctionApiPublicKey(String sender) {
+        return modulesConfig.getString("sanction-api.authorized-signers." + sender + ".public-key", null);
+    }
+
+    public List<String> getSanctionApiAllowedSanctions(String sender) {
+        return modulesConfig.getStringList("sanction-api.authorized-signers." + sender + ".allowed-sanctions");
+    }
+
+    public int getSanctionApiMaxDurationHours(String sender) {
+        return modulesConfig.getInt("sanction-api.authorized-signers." + sender + ".max-duration-hours", -1);
+    }
+
     // =========================================================================
     //  RAW CONFIG ACCESS (for components not yet migrated)
     // =========================================================================

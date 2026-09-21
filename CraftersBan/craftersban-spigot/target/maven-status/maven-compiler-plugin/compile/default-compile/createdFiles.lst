@@ -25,6 +25,7 @@ dev\xunknown\craftersban\commands\MuteCommand.class
 dev\xunknown\craftersban\commands\KickCommand.class
 dev\xunknown\craftersban\managers\PunishmentLogger$1.class
 dev\xunknown\craftersban\utils\MessageUtils.class
+dev\xunknown\craftersban\utils\RSAUtils.class
 dev\xunknown\craftersban\managers\MessageManager.class
 dev\xunknown\craftersban\commands\AltsCommand.class
 dev\xunknown\craftersban\commands\IpMuteCommand.class
@@ -43,6 +44,7 @@ dev\xunknown\craftersban\commands\HistoryCommand.class
 dev\xunknown\craftersban\network\BackendNetworkBridge$1.class
 dev\xunknown\craftersban\api\CraftersBanAPIImpl.class
 dev\xunknown\craftersban\commands\CraftersBanTabCompleter.class
+dev\xunknown\craftersban\utils\ExternalFormParser.class
 dev\xunknown\craftersban\events\AltDetectEvent$RiskLevel.class
 dev\xunknown\craftersban\listeners\PlayerCommandListener.class
 dev\xunknown\craftersban\api\PunishmentProfile.class

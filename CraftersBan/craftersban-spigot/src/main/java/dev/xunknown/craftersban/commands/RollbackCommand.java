@@ -33,12 +33,12 @@ public class RollbackCommand implements CommandExecutor {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!sender.hasPermission("craftersban.rollback")) {
-            sender.sendMessage(plugin.getMessageManager().get("errors.no-permission"));
+            plugin.getMessageManager().sendComponent(sender, "errors.no-permission");
             return true;
         }
 
         if (args.length < 2) {
-            sender.sendMessage(plugin.getMessageManager().get("errors.usage-rollback"));
+            plugin.getMessageManager().sendComponent(sender, "errors.usage-rollback");
             return true;
         }
 
@@ -47,13 +47,13 @@ public class RollbackCommand implements CommandExecutor {
         long duration = DurationParser.parse(durationStr);
 
         if (duration == -1L || duration == -2L) {
-            sender.sendMessage(plugin.getMessageManager().get("errors.invalid-duration", "%craftersban_duration%", durationStr));
+            plugin.getMessageManager().sendComponent(sender, "errors.invalid-duration", "%craftersban_duration%", durationStr);
             return true;
         }
 
         long since = System.currentTimeMillis() - duration;
 
-        sender.sendMessage(plugin.getMessageManager().get("rollback.searching", "%craftersban_staff%", staffName));
+        plugin.getMessageManager().sendComponent(sender, "rollback.searching", "%craftersban_staff%", staffName);
 
         CompletableFuture.runAsync(() -> {
             UUID staffUuid = null;
@@ -70,7 +70,7 @@ public class RollbackCommand implements CommandExecutor {
             }
 
             if (staffUuid == null) {
-                sender.sendMessage(plugin.getMessageManager().get("errors.player-not-found", "%craftersban_player%", staffName));
+                plugin.getMessageManager().sendComponent(sender, "errors.player-not-found", "%craftersban_player%", staffName);
                 return;
             }
 
@@ -100,7 +100,7 @@ public class RollbackCommand implements CommandExecutor {
 
             final int finalCount = revertedCount;
             Bukkit.getScheduler().runTask(plugin, () -> {
-                sender.sendMessage(plugin.getMessageManager().get("rollback.complete", "%craftersban_count%", String.valueOf(finalCount), "%craftersban_staff%", staffName));
+                plugin.getMessageManager().sendComponent(sender, "rollback.complete", "%craftersban_count%", String.valueOf(finalCount), "%craftersban_staff%", staffName);
             });
         });
 

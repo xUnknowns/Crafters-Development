@@ -37,12 +37,12 @@ public class CheckBanCommand implements CommandExecutor {
 
         // PASO 1 — Verificar args y permiso
         if (args.length < 1) {
-            sender.sendMessage(messageManager.get("errors.usage-checkban"));
+            messageManager.sendComponent(sender, "errors.usage-checkban");
             return true;
         }
 
         if (!sender.hasPermission("craftersban.checkban")) {
-            sender.sendMessage(messageManager.get("errors.no-permission"));
+            messageManager.sendComponent(sender, "errors.no-permission");
             return true;
         }
 
@@ -76,8 +76,8 @@ public class CheckBanCommand implements CommandExecutor {
                     data = plugin.getUuidFetcher().fetch(targetArg);
                 }
                 if (data == null) {
-                    sender.sendMessage(messageManager.get("errors.player-not-found",
-                        "%craftersban_player%", targetArg));
+                    messageManager.sendComponent(sender, "errors.player-not-found",
+                        "%craftersban_player%", targetArg);
                     return true;
                 }
                 targetUUID = data.getUuid();
@@ -91,46 +91,46 @@ public class CheckBanCommand implements CommandExecutor {
 
         // PASO 4 — Mostrar resultado
         if (active == null || !active.isActive()) {
-            sender.sendMessage(messageManager.get("checkban.not-banned",
-                "%craftersban_player%", targetArg));
+            messageManager.sendComponent(sender, "checkban.not-banned",
+                "%craftersban_player%", targetArg);
         } else {
             // Enviar header
-            sender.sendMessage(messageManager.get("checkban.header",
-                "%craftersban_player%", active.getName()));
+            messageManager.sendComponent(sender, "checkban.header",
+                "%craftersban_player%", active.getName());
 
             // Enviar detalles
-            sender.sendMessage(messageManager.get("checkban.id",
-                "%craftersban_id%", String.valueOf(active.getTypeId())));
+            messageManager.sendComponent(sender, "checkban.id",
+                "%craftersban_id%", String.valueOf(active.getTypeId()));
             
-            sender.sendMessage(messageManager.get("checkban.reason",
-                "%craftersban_reason%", active.getReason()));
+            messageManager.sendComponent(sender, "checkban.reason",
+                "%craftersban_reason%", active.getReason());
             
-            sender.sendMessage(messageManager.get("checkban.staff",
-                "%craftersban_staff%", active.getStaffName()));
+            messageManager.sendComponent(sender, "checkban.staff",
+                "%craftersban_staff%", active.getStaffName());
             
-            sender.sendMessage(messageManager.get("checkban.date",
+            messageManager.sendComponent(sender, "checkban.date",
                 "%craftersban_date%", TimeFormatter.formatDate(active.getStart()),
-                "%craftersban_time%", TimeFormatter.formatTime(active.getStart())));
+                "%craftersban_time%", TimeFormatter.formatTime(active.getStart()));
             
             String duration = active.isPermanent() 
-                ? messageManager.get("duration.permanent")
+                ? messageManager.getRawString("duration.permanent")
                 : TimeFormatter.formatDuration(active.getDuration());
-            sender.sendMessage(messageManager.get("checkban.duration",
-                "%craftersban_duration%", duration));
+            messageManager.sendComponent(sender, "checkban.duration",
+                "%craftersban_duration%", duration);
             
             String expires = active.isPermanent()
-                ? messageManager.get("duration.permanent")
+                ? messageManager.getRawString("duration.permanent")
                 : TimeFormatter.formatDate(active.getEnd());
-            sender.sendMessage(messageManager.get("checkban.expires",
-                "%craftersban_expires%", expires));
+            messageManager.sendComponent(sender, "checkban.expires",
+                "%craftersban_expires%", expires);
             
-            sender.sendMessage(messageManager.get("checkban.server",
-                "%craftersban_server%", active.getServer()));
+            messageManager.sendComponent(sender, "checkban.server",
+                "%craftersban_server%", active.getServer());
 
             // Si el sender tiene craftersban.admin: mostrar también la IP
             if (sender.hasPermission("craftersban.admin") && active.getIp() != null) {
-                sender.sendMessage(messageManager.get("checkban.ip",
-                    "%craftersban_ip%", active.getIp()));
+                messageManager.sendComponent(sender, "checkban.ip",
+                    "%craftersban_ip%", active.getIp());
             }
         }
 

@@ -1,4 +1,5 @@
 package dev.xunknown.craftersban.commands;
+import net.kyori.adventure.text.Component;
 import com.google.inject.Inject;
 import dev.xunknown.craftersban.api.PunishmentRepository;
 
@@ -43,19 +44,19 @@ public class MuteCommand implements CommandExecutor {
         }
 
         if (args.length - argOffset < 1) {
-            sender.sendMessage(messageManager.get("errors.usage-mute"));
+            messageManager.sendComponent(sender, "errors.usage-mute");
             return true;
         }
 
         if (!sender.hasPermission("craftersban.mute")) {
-            sender.sendMessage(messageManager.get("errors.no-permission"));
+            messageManager.sendComponent(sender, "errors.no-permission");
             return true;
         }
 
         String targetName = args[argOffset];
 
         if (sender instanceof Player && sender.getName().equalsIgnoreCase(targetName)) {
-            sender.sendMessage(messageManager.get("errors.cannot-punish-self"));
+            messageManager.sendComponent(sender, "errors.cannot-punish-self");
             return true;
         }
 
@@ -72,7 +73,7 @@ public class MuteCommand implements CommandExecutor {
                 data = plugin.getUuidFetcher().fetch(targetName);
             }
             if (data == null) {
-                sender.sendMessage(messageManager.get("errors.player-not-found", "%craftersban_player%", targetName));
+                messageManager.sendComponent(sender, "errors.player-not-found", "%craftersban_player%", targetName);
                 return true;
             }
             targetUUID = data.getUuid();
@@ -85,7 +86,7 @@ public class MuteCommand implements CommandExecutor {
 
         Punishment existingMute = punishmentRepository.getActivePunishment(targetUUID, PunishmentType.MUTE);
         if (existingMute != null && existingMute.isActive()) {
-            sender.sendMessage(messageManager.get("errors.already-muted"));
+            messageManager.sendComponent(sender, "errors.already-muted");
             return true;
         }
 
@@ -101,7 +102,7 @@ public class MuteCommand implements CommandExecutor {
         }
 
         if (duration == -1L && !sender.hasPermission("craftersban.mute.permanent")) {
-            sender.sendMessage(messageManager.get("errors.no-permanent-permission"));
+            messageManager.sendComponent(sender, "errors.no-permanent-permission");
             return true;
         }
 
@@ -112,7 +113,7 @@ public class MuteCommand implements CommandExecutor {
             if (quickReason != null) {
                 reason = quickReason;
             } else {
-                sender.sendMessage(messageManager.get("errors.quick-reason-not-found", "%craftersban_id%", String.valueOf(quickId)));
+                messageManager.sendComponent(sender, "errors.quick-reason-not-found", "%craftersban_id%", String.valueOf(quickId));
                 return true;
             }
         }
@@ -142,32 +143,32 @@ public class MuteCommand implements CommandExecutor {
             int generatedId = punishmentRepository.insert(mute);
             mute.setId(generatedId);
         } catch (Exception exception) {
-            sender.sendMessage(messageManager.get("errors.database-error"));
+            messageManager.sendComponent(sender, "errors.database-error");
             plugin.getLogger().severe("Error inserting mute: " + exception.getMessage());
             return true;
         }
 
         
-        String durationText = duration == -1L ? messageManager.get("duration.permanent") : DurationParser.formatDuration(duration);
+        String durationText = duration == -1L ? messageManager.getRawString("duration.permanent") : DurationParser.formatDuration(duration);
         if (targetOnline != null && targetOnline.isOnline()) {
-            targetOnline.sendMessage(messageManager.get(
+            messageManager.sendComponent(targetOnline, 
                 "mute.player-notify",
                 "%craftersban_id%", String.valueOf(mute.getTypeId()),
                 "%craftersban_reason%", reason,
                 "%craftersban_duration%", durationText,
                 "%craftersban_staff%", sender.getName()
-            ));
+            );
         }
 
-        sender.sendMessage(messageManager.get(
+        messageManager.sendComponent(sender, 
             "mute.executor",
             "%craftersban_player%", actualTargetName,
             "%craftersban_reason%", reason,
             "%craftersban_duration%", durationText,
             "%craftersban_id%", String.valueOf(mute.getTypeId())
-        ));
+        );
 
-        String staffMessage = messageManager.get(
+        Component staffMessage = messageManager.getComponent(
             "mute.staff-notify",
             "%craftersban_player%", actualTargetName,
             "%craftersban_staff%", sender.getName(),
@@ -180,7 +181,7 @@ public class MuteCommand implements CommandExecutor {
 
         String broadcastMessage = null;
         if (!silent) {
-            broadcastMessage = messageManager.get("mute.broadcast", "%craftersban_player%", actualTargetName, "%craftersban_reason%", reason);
+            broadcastMessage = messageManager.getRawString("mute.broadcast", "%craftersban_player%", actualTargetName, "%craftersban_reason%", reason);
             Bukkit.broadcast(plugin.getMessageManager().parseComponent(broadcastMessage));
         }
         plugin.syncPunishmentApplied(mute, broadcastMessage, staffMessage, "craftersban.notify");
@@ -205,5 +206,6 @@ public class MuteCommand implements CommandExecutor {
         return UUID.fromString("00000000-0000-0000-0000-000000000000");
     }
 }
+
 
 

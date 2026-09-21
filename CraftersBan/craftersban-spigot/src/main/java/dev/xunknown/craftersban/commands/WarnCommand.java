@@ -1,4 +1,5 @@
 package dev.xunknown.craftersban.commands;
+import net.kyori.adventure.text.Component;
 import com.google.inject.Inject;
 import dev.xunknown.craftersban.api.PunishmentRepository;
 
@@ -40,18 +41,18 @@ public class WarnCommand implements CommandExecutor {
         }
 
         if (args.length - argOffset < 1) {
-            sender.sendMessage(messageManager.get("errors.usage-warn"));
+            messageManager.sendComponent(sender, "errors.usage-warn");
             return true;
         }
 
         if (!sender.hasPermission("craftersban.warn")) {
-            sender.sendMessage(messageManager.get("errors.no-permission"));
+            messageManager.sendComponent(sender, "errors.no-permission");
             return true;
         }
 
         String targetName = args[argOffset];
         if (sender instanceof Player && sender.getName().equalsIgnoreCase(targetName)) {
-            sender.sendMessage(messageManager.get("errors.cannot-punish-self"));
+            messageManager.sendComponent(sender, "errors.cannot-punish-self");
             return true;
         }
 
@@ -68,7 +69,7 @@ public class WarnCommand implements CommandExecutor {
                 data = plugin.getUuidFetcher().fetch(targetName);
             }
             if (data == null) {
-                sender.sendMessage(messageManager.get("errors.player-not-found", "%craftersban_player%", targetName));
+                messageManager.sendComponent(sender, "errors.player-not-found", "%craftersban_player%", targetName);
                 return true;
             }
             targetUUID = data.getUuid();
@@ -89,7 +90,7 @@ public class WarnCommand implements CommandExecutor {
             if (quickReason != null) {
                 reason = quickReason;
             } else {
-                sender.sendMessage(messageManager.get("errors.quick-reason-not-found", "%craftersban_id%", String.valueOf(quickId)));
+                messageManager.sendComponent(sender, "errors.quick-reason-not-found", "%craftersban_id%", String.valueOf(quickId));
                 return true;
             }
         }
@@ -123,32 +124,32 @@ public class WarnCommand implements CommandExecutor {
             int generatedId = punishmentRepository.insert(warn);
             warn.setId(generatedId);
         } catch (Exception exception) {
-            sender.sendMessage(messageManager.get("errors.database-error"));
+            messageManager.sendComponent(sender, "errors.database-error");
             plugin.getLogger().severe("Error inserting warning: " + exception.getMessage());
             return true;
         }
 
-        String durationText = messageManager.get("duration.permanent");
+        String durationText = messageManager.getRawString("duration.permanent");
 
         if (targetOnline != null && targetOnline.isOnline()) {
-            targetOnline.sendMessage(messageManager.get(
+            messageManager.sendComponent(targetOnline, 
                 "warn.player-notify",
                 "%craftersban_id%", String.valueOf(warn.getTypeId()),
                 "%craftersban_reason%", reason,
                 "%craftersban_staff%", sender.getName(),
                 "%craftersban_duration%", durationText
-            ));
+            );
         }
 
-        sender.sendMessage(messageManager.get(
+        messageManager.sendComponent(sender, 
             "warn.executor",
             "%craftersban_player%", actualTargetName,
             "%craftersban_reason%", reason,
             "%craftersban_id%", String.valueOf(warn.getTypeId()),
             "%craftersban_duration%", durationText
-        ));
+        );
 
-        String staffMessage = messageManager.get(
+        Component staffMessage = messageManager.getComponent(
             "warn.staff-notify",
             "%craftersban_player%", actualTargetName,
             "%craftersban_staff%", sender.getName(),
@@ -161,7 +162,7 @@ public class WarnCommand implements CommandExecutor {
 
         String broadcastMessage = null;
         if (!silent) {
-            broadcastMessage = messageManager.get("warn.broadcast", "%craftersban_player%", actualTargetName, "%craftersban_reason%", reason, "%craftersban_duration%", durationText);
+            broadcastMessage = messageManager.getRawString("warn.broadcast", "%craftersban_player%", actualTargetName, "%craftersban_reason%", reason, "%craftersban_duration%", durationText);
             Bukkit.broadcast(plugin.getMessageManager().parseComponent(broadcastMessage));
         }
         plugin.syncPunishmentApplied(warn, broadcastMessage, staffMessage, "craftersban.notify");
@@ -187,5 +188,6 @@ public class WarnCommand implements CommandExecutor {
     }
 
 }
+
 
 

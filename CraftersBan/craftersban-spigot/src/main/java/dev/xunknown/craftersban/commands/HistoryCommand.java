@@ -35,12 +35,12 @@ public class HistoryCommand implements CommandExecutor {
 
         // PASO 1 — Verificar args y permiso
         if (args.length < 1) {
-            sender.sendMessage(messageManager.get("errors.usage-history"));
+            messageManager.sendComponent(sender, "errors.usage-history");
             return true;
         }
 
         if (!sender.hasPermission("craftersban.history")) {
-            sender.sendMessage(messageManager.get("errors.no-permission"));
+            messageManager.sendComponent(sender, "errors.no-permission");
             return true;
         }
 
@@ -67,8 +67,8 @@ public class HistoryCommand implements CommandExecutor {
                 data = plugin.getUuidFetcher().fetch(targetName);
             }
             if (data == null) {
-                sender.sendMessage(messageManager.get("errors.player-not-found",
-                    "%craftersban_player%", targetName));
+                messageManager.sendComponent(sender, "errors.player-not-found",
+                    "%craftersban_player%", targetName);
                 return true;
             }
             targetUUID = data.getUuid();
@@ -84,28 +84,28 @@ public class HistoryCommand implements CommandExecutor {
 
             // PASO 5 — Mostrar resultados
             if (history.isEmpty()) {
-                sender.sendMessage(messageManager.get("history.empty",
-                    "%craftersban_player%", actualTargetName));
+                messageManager.sendComponent(sender, "history.empty",
+                    "%craftersban_player%", actualTargetName);
                 return true;
             }
 
             // Enviar header
-            sender.sendMessage(messageManager.get("history.header",
+            messageManager.sendComponent(sender, "history.header",
                 "%craftersban_player%", actualTargetName,
                 "%craftersban_page%", String.valueOf(page),
-                "%craftersban_total%", String.valueOf(total)));
+                "%craftersban_total%", String.valueOf(total));
 
             // Enviar cada entrada
             for (Punishment p : history) {
                 String duration = p.isPermanent() 
-                    ? messageManager.get("duration.permanent")
+                    ? messageManager.getRawString("duration.permanent")
                     : TimeFormatter.formatDuration(p.getDuration());
                 
                 String status = p.isActive() 
-                    ? messageManager.get("history.active")
-                    : messageManager.get("history.inactive");
+                    ? messageManager.getRawString("history.active")
+                    : messageManager.getRawString("history.inactive");
                 
-                sender.sendMessage(messageManager.get("history.entry",
+                messageManager.sendComponent(sender, "history.entry",
                     "%craftersban_id%", String.valueOf(p.getTypeId()),
                     "%craftersban_type%", p.getType().toString(),
                     "%craftersban_reason%", p.getReason(),
@@ -113,16 +113,16 @@ public class HistoryCommand implements CommandExecutor {
                     "%craftersban_date%", TimeFormatter.formatDate(p.getStart()),
                     "%craftersban_time%", TimeFormatter.formatTime(p.getStart()),
                     "%craftersban_staff%", p.getStaffName(),
-                    "%craftersban_status%", status));
+                    "%craftersban_status%", status);
             }
 
             // Enviar footer
-            sender.sendMessage(messageManager.get("history.footer",
+            messageManager.sendComponent(sender, "history.footer",
                 "%craftersban_page%", String.valueOf(page),
-                "%craftersban_total_pages%", String.valueOf(totalPages)));
+                "%craftersban_total_pages%", String.valueOf(totalPages));
 
         } catch (Exception e) {
-            sender.sendMessage(messageManager.get("errors.database-error"));
+            messageManager.sendComponent(sender, "errors.database-error");
             plugin.getLogger().severe("Error querying history: " + e.getMessage());
         }
 

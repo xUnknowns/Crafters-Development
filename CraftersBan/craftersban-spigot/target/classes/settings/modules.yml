@@ -102,3 +102,25 @@ chat-filter:
   # blocked-words:
   #   - "badword1"
   #   - "badword2"
+
+# =====================================================
+# EXTERNAL SANCTION API (RSA VERIFIED)
+# Allows external plugins to submit punishment forms.
+# =====================================================
+sanction-api:
+  enabled: true
+  require-signature: true
+  authorized-signers:
+    vulcan-anticheat:
+      public-key: "-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA1... (reemplace con la clave real) \n-----END PUBLIC KEY-----"
+      allowed-sanctions:
+        - ban
+        - kick
+      max-duration-hours: 720
+    grim-anticheat:
+      public-key: "-----BEGIN PUBLIC KEY-----\n... (reemplace con la clave real) ...\n-----END PUBLIC KEY-----"
+      allowed-sanctions:
+        - ban
+        - kick
+        - mute
+      max-duration-hours: 168

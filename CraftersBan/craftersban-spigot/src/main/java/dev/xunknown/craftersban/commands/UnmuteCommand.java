@@ -1,4 +1,5 @@
 package dev.xunknown.craftersban.commands;
+import net.kyori.adventure.text.Component;
 import com.google.inject.Inject;
 import dev.xunknown.craftersban.api.PunishmentRepository;
 
@@ -33,12 +34,12 @@ public class UnmuteCommand implements CommandExecutor {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (args.length < 1) {
-            sender.sendMessage(messageManager.get("errors.usage-unmute"));
+            messageManager.sendComponent(sender, "errors.usage-unmute");
             return true;
         }
 
         if (!sender.hasPermission("craftersban.unmute")) {
-            sender.sendMessage(messageManager.get("errors.no-permission"));
+            messageManager.sendComponent(sender, "errors.no-permission");
             return true;
         }
 
@@ -65,7 +66,7 @@ public class UnmuteCommand implements CommandExecutor {
                     data = plugin.getUuidFetcher().fetch(targetArg);
                 }
                 if (data == null) {
-                    sender.sendMessage(messageManager.get("errors.player-not-found", "%craftersban_player%", targetArg));
+                    messageManager.sendComponent(sender, "errors.player-not-found", "%craftersban_player%", targetArg);
                     return true;
                 }
                 targetUUID = data.getUuid();
@@ -78,14 +79,14 @@ public class UnmuteCommand implements CommandExecutor {
         }
 
         if (activeMute == null) {
-            sender.sendMessage(messageManager.get("errors.not-muted", "%craftersban_player%", targetArg));
+            messageManager.sendComponent(sender, "errors.not-muted", "%craftersban_player%", targetArg);
             return true;
         }
 
         try {
             punishmentRepository.deactivate(activeMute.getId(), getStaffUUID(sender), sender.getName());
         } catch (Exception exception) {
-            sender.sendMessage(messageManager.get("errors.database-error"));
+            messageManager.sendComponent(sender, "errors.database-error");
             plugin.getLogger().severe("Error disabling mute: " + exception.getMessage());
             return true;
         }
@@ -93,18 +94,18 @@ public class UnmuteCommand implements CommandExecutor {
 
         Player target = Bukkit.getPlayer(activeMute.getUuid());
         if (target != null && target.isOnline()) {
-            target.sendMessage(messageManager.get("unmute.player-notify"));
+            messageManager.sendComponent(target, "unmute.player-notify");
         }
 
-        sender.sendMessage(messageManager.get("unmute.executor", "%craftersban_player%", activeMute.getName()));
-        String staffMessage = messageManager.get(
+        messageManager.sendComponent(sender, "unmute.executor", "%craftersban_player%", activeMute.getName());
+        Component staffMessage = messageManager.getComponent(
             "unmute.staff-notify",
             "%craftersban_player%", activeMute.getName(),
             "%craftersban_staff%", sender.getName(),
             "%craftersban_server%", activeMute.getServer(),
             "%craftersban_server_online%", String.valueOf(Bukkit.getOnlinePlayers().size())
         );
-        String broadcastMessage = messageManager.get("unmute.broadcast", "%craftersban_player%", activeMute.getName());
+        String broadcastMessage = messageManager.getRawString("unmute.broadcast", "%craftersban_player%", activeMute.getName());
         Bukkit.broadcast(plugin.getMessageManager().parseComponent(broadcastMessage));
         plugin.syncPunishmentRemoved(activeMute, broadcastMessage, staffMessage, "craftersban.notify", sender);
 
@@ -127,4 +128,5 @@ public class UnmuteCommand implements CommandExecutor {
         return UUID.fromString("00000000-0000-0000-0000-000000000000");
     }
 }
+
 

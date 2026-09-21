@@ -35,18 +35,18 @@ public class GeoIpCommand implements CommandExecutor {
 
         // PASO 1 — Verificar args y permiso
         if (args.length < 1) {
-            sender.sendMessage(messageManager.get("errors.usage-geoip"));
+            messageManager.sendComponent(sender, "errors.usage-geoip");
             return true;
         }
 
         if (!sender.hasPermission("craftersban.geoip")) {
-            sender.sendMessage(messageManager.get("errors.no-permission"));
+            messageManager.sendComponent(sender, "errors.no-permission");
             return true;
         }
 
         // PASO 2 — Verificar que GeoIP está habilitado
         if (!geoIpManager.isEnabled()) {
-            sender.sendMessage(messageManager.get("errors.geoip-disabled"));
+            messageManager.sendComponent(sender, "errors.geoip-disabled");
             return true;
         }
 
@@ -66,14 +66,14 @@ public class GeoIpCommand implements CommandExecutor {
                 data = plugin.getUuidFetcher().fetch(targetName);
             }
             if (data == null) {
-                sender.sendMessage(messageManager.get("errors.player-not-found",
-                    "%craftersban_player%", targetName));
+                messageManager.sendComponent(sender, "errors.player-not-found",
+                    "%craftersban_player%", targetName);
                 return true;
             }
             ip = punishmentRepository.getLastKnownIp(data.getUuid());
             if (ip == null) {
-                sender.sendMessage(messageManager.get("errors.ip-not-found",
-                    "%craftersban_player%", targetName));
+                messageManager.sendComponent(sender, "errors.ip-not-found",
+                    "%craftersban_player%", targetName);
                 return true;
             }
         }
@@ -88,43 +88,43 @@ public class GeoIpCommand implements CommandExecutor {
             // Volver al hilo principal para enviar el mensaje
             Bukkit.getScheduler().runTask(plugin, () -> {
                 if (geo == null) {
-                    sender.sendMessage(messageManager.get("geoip.not-found",
-                        "%craftersban_ip%", finalIp));
+                    messageManager.sendComponent(sender, "geoip.not-found",
+                        "%craftersban_ip%", finalIp);
                 } else {
                     // Enviar header
-                    sender.sendMessage(messageManager.get("geoip.header",
+                    messageManager.sendComponent(sender, "geoip.header",
                         "%craftersban_player%", finalTargetName,
-                        "%craftersban_ip%", finalIp));
+                        "%craftersban_ip%", finalIp);
                     
                     // Enviar información geográfica
-                    sender.sendMessage(messageManager.get("geoip.country",
+                    messageManager.sendComponent(sender, "geoip.country",
                         "%craftersban_country%", geo.getCountryName(),
-                        "%craftersban_country_code%", geo.getCountryCode()));
+                        "%craftersban_country_code%", geo.getCountryCode());
                     
                     if (geo.getCity() != null && !geo.getCity().isEmpty()) {
-                        sender.sendMessage(messageManager.get("geoip.city",
-                            "%craftersban_city%", geo.getCity()));
+                        messageManager.sendComponent(sender, "geoip.city",
+                            "%craftersban_city%", geo.getCity());
                     }
                     
                     // Información adicional si está disponible
                     if (geo.getTimezone() != null && !geo.getTimezone().isEmpty()) {
-                        sender.sendMessage(messageManager.get("geoip.timezone",
-                            "%craftersban_timezone%", geo.getTimezone()));
+                        messageManager.sendComponent(sender, "geoip.timezone",
+                            "%craftersban_timezone%", geo.getTimezone());
                     }
                     
                     if (geo.getAsn() != null && !geo.getAsn().isEmpty()) {
-                        sender.sendMessage(messageManager.get("geoip.asn",
-                            "%craftersban_asn%", geo.getAsn()));
+                        messageManager.sendComponent(sender, "geoip.asn",
+                            "%craftersban_asn%", geo.getAsn());
                     }
                     
                     if (geo.getOrganization() != null && !geo.getOrganization().isEmpty()) {
-                        sender.sendMessage(messageManager.get("geoip.organization",
-                            "%craftersban_organization%", geo.getOrganization()));
+                        messageManager.sendComponent(sender, "geoip.organization",
+                            "%craftersban_organization%", geo.getOrganization());
                     }
                     
                     // Enviar footer
-                    sender.sendMessage(messageManager.get("geoip.footer",
-                        "%craftersban_player%", finalTargetName));
+                    messageManager.sendComponent(sender, "geoip.footer",
+                        "%craftersban_player%", finalTargetName);
                 }
             });
         });

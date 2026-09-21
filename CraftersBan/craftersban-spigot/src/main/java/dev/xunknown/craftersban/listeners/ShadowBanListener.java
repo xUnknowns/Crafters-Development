@@ -44,7 +44,7 @@ public class ShadowBanListener implements Listener {
 
         // Echo back so the player thinks their message went through
         String plainText = PlainTextComponentSerializer.plainText().serialize(event.message());
-        player.sendMessage(plugin.getMessageManager().parseComponent(plugin.getMessageManager().get("shadowban.chat-format", "%craftersban_player%", player.getName(), "%craftersban_message%", plainText)));
+        player.sendMessage(plugin.getMessageManager().parseComponent(plugin.getMessageManager().getRawString("shadowban.chat-format", "%craftersban_player%", player.getName(), "%craftersban_message%", plainText)));
 
         // Log to console for staff review
         plugin.getLogger().info("[ShadowBan] " + player.getName() + " said: " + plainText);

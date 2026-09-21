@@ -21,63 +21,63 @@ public class HelpCommand implements CommandExecutor {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!sender.hasPermission("craftersban.help") && !sender.hasPermission("craftersban.admin")) {
-            sender.sendMessage(messageManager.parseComponent(messageManager.get("errors.no-permission")));
+            messageManager.sendComponent(sender, "errors.no-permission");
             return true;
         }
 
-        sender.sendMessage(messageManager.parseComponent(messageManager.get("help.header")));
-        sender.sendMessage(messageManager.parseComponent(messageManager.get("help.description")));
+        messageManager.sendComponent(sender, "help.header");
+        messageManager.sendComponent(sender, "help.description");
 
-        sender.sendMessage(messageManager.parseComponent(messageManager.get("help.sections.punishment")));
-        sender.sendMessage(messageManager.get("help.commands.ban"));
-        sender.sendMessage(messageManager.get("help.commands.ipban"));
-        sender.sendMessage(messageManager.get("help.commands.mute"));
-        sender.sendMessage(messageManager.get("help.commands.ipmute"));
-        sender.sendMessage(messageManager.get("help.commands.kick"));
-        sender.sendMessage(messageManager.get("help.commands.warn"));
+        messageManager.sendComponent(sender, "help.sections.punishment");
+        messageManager.sendComponent(sender, "help.commands.ban");
+        messageManager.sendComponent(sender, "help.commands.ipban");
+        messageManager.sendComponent(sender, "help.commands.mute");
+        messageManager.sendComponent(sender, "help.commands.ipmute");
+        messageManager.sendComponent(sender, "help.commands.kick");
+        messageManager.sendComponent(sender, "help.commands.warn");
         sender.sendMessage("");
 
-        sender.sendMessage(messageManager.parseComponent(messageManager.get("help.sections.unpunishment")));
-        sender.sendMessage(messageManager.get("help.commands.unban"));
-        sender.sendMessage(messageManager.get("help.commands.unmute"));
-        sender.sendMessage(messageManager.get("help.commands.unwarn"));
+        messageManager.sendComponent(sender, "help.sections.unpunishment");
+        messageManager.sendComponent(sender, "help.commands.unban");
+        messageManager.sendComponent(sender, "help.commands.unmute");
+        messageManager.sendComponent(sender, "help.commands.unwarn");
         sender.sendMessage("");
 
-        sender.sendMessage(messageManager.parseComponent(messageManager.get("help.sections.info")));
-        sender.sendMessage(messageManager.get("help.commands.checkban"));
-        sender.sendMessage(messageManager.get("help.commands.checkmute"));
-        sender.sendMessage(messageManager.get("help.commands.checkwarn"));
-        sender.sendMessage(messageManager.get("help.commands.history"));
-        sender.sendMessage(messageManager.get("help.commands.alts"));
-        sender.sendMessage(messageManager.get("help.commands.geoip"));
+        messageManager.sendComponent(sender, "help.sections.info");
+        messageManager.sendComponent(sender, "help.commands.checkban");
+        messageManager.sendComponent(sender, "help.commands.checkmute");
+        messageManager.sendComponent(sender, "help.commands.checkwarn");
+        messageManager.sendComponent(sender, "help.commands.history");
+        messageManager.sendComponent(sender, "help.commands.alts");
+        messageManager.sendComponent(sender, "help.commands.geoip");
         sender.sendMessage("");
 
-        sender.sendMessage(messageManager.parseComponent(messageManager.get("help.sections.list")));
-        sender.sendMessage(messageManager.get("help.commands.banlist"));
-        sender.sendMessage(messageManager.get("help.commands.mutelist"));
-        sender.sendMessage(messageManager.get("help.commands.warnlist"));
+        messageManager.sendComponent(sender, "help.sections.list");
+        messageManager.sendComponent(sender, "help.commands.banlist");
+        messageManager.sendComponent(sender, "help.commands.mutelist");
+        messageManager.sendComponent(sender, "help.commands.warnlist");
         sender.sendMessage("");
 
-        sender.sendMessage(messageManager.parseComponent(messageManager.get("help.sections.admin")));
-        sender.sendMessage(messageManager.get("help.commands.craftersban-help"));
-        sender.sendMessage(messageManager.get("help.commands.lockdown"));
-        sender.sendMessage(messageManager.get("help.commands.reload"));
-        sender.sendMessage(messageManager.get("help.commands.import"));
-        sender.sendMessage(messageManager.get("help.commands.reset-database"));
+        messageManager.sendComponent(sender, "help.sections.admin");
+        messageManager.sendComponent(sender, "help.commands.craftersban-help");
+        messageManager.sendComponent(sender, "help.commands.lockdown");
+        messageManager.sendComponent(sender, "help.commands.reload");
+        messageManager.sendComponent(sender, "help.commands.import");
+        messageManager.sendComponent(sender, "help.commands.reset-database");
         sender.sendMessage("");
 
-        sender.sendMessage(messageManager.parseComponent(messageManager.get("help.sections.time")));
-        sender.sendMessage(messageManager.get("help.time.formats"));
-        sender.sendMessage(messageManager.get("help.time.units"));
+        messageManager.sendComponent(sender, "help.sections.time");
+        messageManager.sendComponent(sender, "help.time.formats");
+        messageManager.sendComponent(sender, "help.time.units");
         sender.sendMessage("");
 
-        sender.sendMessage(messageManager.parseComponent(messageManager.get("help.sections.permissions")));
-        sender.sendMessage(messageManager.get("help.permissions.admin"));
-        sender.sendMessage(messageManager.get("help.permissions.ban"));
-        sender.sendMessage(messageManager.get("help.permissions.mute"));
-        sender.sendMessage(messageManager.get("help.permissions.kick"));
-        sender.sendMessage(messageManager.get("help.permissions.notify"));
-        sender.sendMessage(messageManager.get("help.permissions.help"));
+        messageManager.sendComponent(sender, "help.sections.permissions");
+        messageManager.sendComponent(sender, "help.permissions.admin");
+        messageManager.sendComponent(sender, "help.permissions.ban");
+        messageManager.sendComponent(sender, "help.permissions.mute");
+        messageManager.sendComponent(sender, "help.permissions.kick");
+        messageManager.sendComponent(sender, "help.permissions.notify");
+        messageManager.sendComponent(sender, "help.permissions.help");
         return true;
     }
 }

@@ -25,12 +25,12 @@ public class LastUuidCommand implements CommandExecutor {
         }
 
         if (args.length < 1) {
-            sender.sendMessage(messageManager.get("errors.usage-lastuuid"));
+            messageManager.sendComponent(sender, "errors.usage-lastuuid");
             return true;
         }
 
         String targetName = args[0];
-        sender.sendMessage(messageManager.get("lastuuid.info", "%craftersban_player%", targetName));
+        messageManager.sendComponent(sender, "lastuuid.info", "%craftersban_player%", targetName);
         return true;
     }
 }

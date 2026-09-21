@@ -37,12 +37,12 @@ public class CheckMuteCommand implements CommandExecutor {
 
         // PASO 1 — Verificar args y permiso
         if (args.length < 1) {
-            sender.sendMessage(messageManager.get("errors.usage-checkmute"));
+            messageManager.sendComponent(sender, "errors.usage-checkmute");
             return true;
         }
 
         if (!sender.hasPermission("craftersban.checkmute")) {
-            sender.sendMessage(messageManager.get("errors.no-permission"));
+            messageManager.sendComponent(sender, "errors.no-permission");
             return true;
         }
 
@@ -76,8 +76,8 @@ public class CheckMuteCommand implements CommandExecutor {
                     data = plugin.getUuidFetcher().fetch(targetArg);
                 }
                 if (data == null) {
-                    sender.sendMessage(messageManager.get("errors.player-not-found",
-                        "%craftersban_player%", targetArg));
+                    messageManager.sendComponent(sender, "errors.player-not-found",
+                        "%craftersban_player%", targetArg);
                     return true;
                 }
                 targetUUID = data.getUuid();
@@ -91,41 +91,41 @@ public class CheckMuteCommand implements CommandExecutor {
 
         // PASO 4 — Mostrar resultado
         if (active == null || !active.isActive()) {
-            sender.sendMessage(messageManager.get("checkmute.not-muted",
-                "%craftersban_player%", targetArg));
+            messageManager.sendComponent(sender, "checkmute.not-muted",
+                "%craftersban_player%", targetArg);
         } else {
             // Enviar header
-            sender.sendMessage(messageManager.get("checkmute.header",
-                "%craftersban_player%", active.getName()));
+            messageManager.sendComponent(sender, "checkmute.header",
+                "%craftersban_player%", active.getName());
 
             // Enviar detalles
-            sender.sendMessage(messageManager.get("checkmute.id",
-                "%craftersban_id%", String.valueOf(active.getTypeId())));
+            messageManager.sendComponent(sender, "checkmute.id",
+                "%craftersban_id%", String.valueOf(active.getTypeId()));
             
-            sender.sendMessage(messageManager.get("checkmute.reason",
-                "%craftersban_reason%", active.getReason()));
+            messageManager.sendComponent(sender, "checkmute.reason",
+                "%craftersban_reason%", active.getReason());
             
-            sender.sendMessage(messageManager.get("checkmute.staff",
-                "%craftersban_staff%", active.getStaffName()));
+            messageManager.sendComponent(sender, "checkmute.staff",
+                "%craftersban_staff%", active.getStaffName());
             
-            sender.sendMessage(messageManager.get("checkmute.date",
+            messageManager.sendComponent(sender, "checkmute.date",
                 "%craftersban_date%", TimeFormatter.formatDate(active.getStart()),
-                "%craftersban_time%", TimeFormatter.formatTime(active.getStart())));
+                "%craftersban_time%", TimeFormatter.formatTime(active.getStart()));
             
             String duration = active.isPermanent() 
-                ? messageManager.get("duration.permanent")
+                ? messageManager.getRawString("duration.permanent")
                 : TimeFormatter.formatDuration(active.getDuration());
-            sender.sendMessage(messageManager.get("checkmute.duration",
-                "%craftersban_duration%", duration));
+            messageManager.sendComponent(sender, "checkmute.duration",
+                "%craftersban_duration%", duration);
             
             String expires = active.isPermanent()
-                ? messageManager.get("duration.permanent")
+                ? messageManager.getRawString("duration.permanent")
                 : TimeFormatter.formatDate(active.getEnd());
-            sender.sendMessage(messageManager.get("checkmute.expires",
-                "%craftersban_expires%", expires));
+            messageManager.sendComponent(sender, "checkmute.expires",
+                "%craftersban_expires%", expires);
             
-            sender.sendMessage(messageManager.get("checkmute.server",
-                "%craftersban_server%", active.getServer()));
+            messageManager.sendComponent(sender, "checkmute.server",
+                "%craftersban_server%", active.getServer());
         }
 
         return true;

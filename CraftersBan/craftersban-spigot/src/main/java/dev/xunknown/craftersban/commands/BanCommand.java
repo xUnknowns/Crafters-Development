@@ -59,12 +59,12 @@ public class BanCommand implements CommandExecutor {
         }
 
         if (args.length - argOffset < 1) {
-            sender.sendMessage(messageManager.get("errors.usage-ban"));
+            messageManager.sendComponent(sender, "errors.usage-ban");
             return true;
         }
 
         if (!sender.hasPermission("craftersban.ban")) {
-            sender.sendMessage(messageManager.get("errors.no-permission"));
+            messageManager.sendComponent(sender, "errors.no-permission");
             return true;
         }
 
@@ -89,7 +89,7 @@ public class BanCommand implements CommandExecutor {
         }
 
         if (parsedDuration == -1L && !sender.hasPermission("craftersban.ban.permanent")) {
-            sender.sendMessage(messageManager.get("errors.no-permanent-permission"));
+            messageManager.sendComponent(sender, "errors.no-permanent-permission");
             return true;
         }
 
@@ -104,7 +104,7 @@ public class BanCommand implements CommandExecutor {
             if (quick != null) {
                 rawReason = quick;
             } else {
-                sender.sendMessage(messageManager.get("errors.quick-reason-not-found", "%craftersban_id%", String.valueOf(quickId)));
+                messageManager.sendComponent(sender, "errors.quick-reason-not-found", "%craftersban_id%", String.valueOf(quickId));
                 return true;
             }
         }
@@ -141,7 +141,7 @@ public class BanCommand implements CommandExecutor {
             if (resolved == null) {
                 // Jump back to main thread for sendMessage (safe)
                 Bukkit.getScheduler().runTask(plugin, () ->
-                    sender.sendMessage(messageManager.get("errors.player-not-found", "%craftersban_player%", targetName)));
+                    messageManager.sendComponent(sender, "errors.player-not-found", "%craftersban_player%", targetName));
                 return;
             }
 
@@ -151,7 +151,7 @@ public class BanCommand implements CommandExecutor {
             // 5b. Protection check (sync config read, still on async thread — safe)
             if (plugin.isProtected(resolvedName, sender)) {
                 Bukkit.getScheduler().runTask(plugin, () ->
-                    sender.sendMessage(messageManager.get("errors.protected-player", "%craftersban_player%", resolvedName)));
+                    messageManager.sendComponent(sender, "errors.protected-player", "%craftersban_player%", resolvedName));
                 return;
             }
 
@@ -160,7 +160,7 @@ public class BanCommand implements CommandExecutor {
             if (existing != null && existing.isActive()) {
                 final String name = resolvedName;
                 Bukkit.getScheduler().runTask(plugin, () ->
-                    sender.sendMessage(messageManager.get("errors.already-banned", "%craftersban_player%", name)));
+                    messageManager.sendComponent(sender, "errors.already-banned", "%craftersban_player%", name));
                 return;
             }
 
@@ -180,7 +180,7 @@ public class BanCommand implements CommandExecutor {
             if (api == null) {
                 plugin.getLogger().severe("[BanCommand] API not available — ServicesManager registration missing!");
                 Bukkit.getScheduler().runTask(plugin, () ->
-                    sender.sendMessage(messageManager.get("errors.database-error")));
+                    messageManager.sendComponent(sender, "errors.database-error"));
                 return;
             }
 
@@ -188,7 +188,7 @@ public class BanCommand implements CommandExecutor {
             api.dispatchPunishment(request).thenAccept(result -> {
                 if (!result.isSuccessful()) {
                     Bukkit.getScheduler().runTask(plugin, () ->
-                        sender.sendMessage(messageManager.get("errors.database-error")));
+                        messageManager.sendComponent(sender, "errors.database-error"));
                     return;
                 }
 
@@ -196,22 +196,22 @@ public class BanCommand implements CommandExecutor {
                 if (ban == null) return;
 
                 String durationText = ban.isPermanent()
-                    ? messageManager.get("duration.permanent")
+                    ? messageManager.getRawString("duration.permanent")
                     : DurationParser.formatDuration(ban.getDuration());
 
                 // All UI feedback must run on the main thread
                 Bukkit.getScheduler().runTask(plugin, () -> {
                     // Confirm to executor
-                    sender.sendMessage(messageManager.get(
+                    messageManager.sendComponent(sender, 
                         "ban.executor",
                         "%craftersban_player%", ban.getName(),
                         "%craftersban_reason%", ban.getReason(),
                         "%craftersban_duration%", durationText,
                         "%craftersban_id%", String.valueOf(ban.getTypeId())
-                    ));
+                    );
 
                     // Staff notification
-                    String staffMsg = messageManager.get(
+                    Component staffMsg = messageManager.getComponent(
                         "ban.staff-notify",
                         "%craftersban_player%", ban.getName(),
                         "%craftersban_staff%", staffName,
@@ -249,7 +249,7 @@ public class BanCommand implements CommandExecutor {
             plugin.getLogger().severe("[BanCommand] Unhandled async exception: " + ex.getMessage());
             ex.printStackTrace();
             Bukkit.getScheduler().runTask(plugin, () ->
-                sender.sendMessage(messageManager.get("errors.database-error")));
+                messageManager.sendComponent(sender, "errors.database-error"));
             return null;
         });
 

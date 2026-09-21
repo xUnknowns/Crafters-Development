@@ -21,14 +21,14 @@ public class PlayerCommandListener implements Listener {
     public void onPlayerCommand(PlayerCommandPreprocessEvent event) {
         if (lockdownManager.isGlobalLockdown() && !event.getPlayer().hasPermission("craftersban.bypass")) {
             event.setCancelled(true);
-            event.getPlayer().sendMessage(plugin.getMessageManager().get("lockdown.commands-disabled"));
+            event.getPlayer().sendMessage(plugin.getMessageManager().getRawString("lockdown.commands-disabled"));
             return;
         }
 
         String serverName = plugin.getConfigManager().getServerName();
         if (lockdownManager.isServerLocked(serverName) && !event.getPlayer().hasPermission("craftersban.bypass")) {
             event.setCancelled(true);
-            event.getPlayer().sendMessage(plugin.getMessageManager().get("lockdown.commands-disabled"));
+            event.getPlayer().sendMessage(plugin.getMessageManager().getRawString("lockdown.commands-disabled"));
             return;
         }
 
@@ -40,7 +40,7 @@ public class PlayerCommandListener implements Listener {
             java.util.List<String> blockedCommands = plugin.getConfigManager().getMutedBlockedCommands();
             if (blockedCommands.contains(cmd)) {
                 event.setCancelled(true);
-                event.getPlayer().sendMessage(plugin.getMessageManager().get("mute.blocked-message",
+                event.getPlayer().sendMessage(plugin.getMessageManager().getRawString("mute.blocked-message",
                     "%craftersban_reason%", mute.getReason() != null ? mute.getReason() : "N/A",
                     "%craftersban_duration%", dev.xunknown.craftersban.utils.TimeFormatter.formatRemaining(mute.getEnd()))
                 );

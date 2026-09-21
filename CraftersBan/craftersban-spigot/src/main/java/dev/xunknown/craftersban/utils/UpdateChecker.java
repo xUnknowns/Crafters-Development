@@ -45,16 +45,13 @@ public class UpdateChecker {
                             String versionNumber = latestRelease.get("version_number").getAsString();
                             String currentVersion = plugin.getDescription().getVersion();
 
-                            // Simple version comparison (e.g. 2.9 != 3.0)
-                            if (!currentVersion.equalsIgnoreCase(versionNumber)) {
+                            if (isNewerVersion(currentVersion, versionNumber)) {
                                 this.latestVersion = versionNumber;
                                 this.updateAvailable = true;
                                 
-                                String consoleMessage = plugin.getMessageManager().get("updates.available", 
+                                Bukkit.getConsoleSender().sendMessage(plugin.getMessageManager().getComponent("updates.available", 
                                         "%craftersban_new_version%", latestVersion, 
-                                        "%craftersban_update_url%", updateUrl);
-                                
-                                Bukkit.getConsoleSender().sendMessage(plugin.getMessageManager().parseComponent(consoleMessage));
+                                        "%craftersban_update_url%", updateUrl));
                             } else {
                                 plugin.getLogger().info("CraftersBan is up to date (v" + currentVersion + ").");
                             }
@@ -71,6 +68,28 @@ public class UpdateChecker {
 
     public boolean isUpdateAvailable() {
         return updateAvailable;
+    }
+
+    private boolean isNewerVersion(String current, String remote) {
+        try {
+            String[] currentParts = current.split("\\.");
+            String[] remoteParts = remote.split("\\.");
+            int length = Math.max(currentParts.length, remoteParts.length);
+            for (int i = 0; i < length; i++) {
+                int currentPart = i < currentParts.length ? Integer.parseInt(currentParts[i]) : 0;
+                int remotePart = i < remoteParts.length ? Integer.parseInt(remoteParts[i]) : 0;
+                if (currentPart < remotePart) {
+                    return true;
+                }
+                if (currentPart > remotePart) {
+                    return false;
+                }
+            }
+        } catch (NumberFormatException e) {
+            // Fallback to simple check if non-numeric parts exist
+            return !current.equalsIgnoreCase(remote);
+        }
+        return false;
     }
 
     public String getLatestVersion() {

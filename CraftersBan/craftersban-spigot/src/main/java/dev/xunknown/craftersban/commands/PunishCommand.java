@@ -30,12 +30,12 @@ public class PunishCommand implements CommandExecutor {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!sender.hasPermission("craftersban.punish")) {
-            sender.sendMessage(messageManager.get("errors.no-permission"));
+            messageManager.sendComponent(sender, "errors.no-permission");
             return true;
         }
 
         if (args.length < 2) {
-            sender.sendMessage(messageManager.get("errors.usage-punish"));
+            messageManager.sendComponent(sender, "errors.usage-punish");
             return true;
         }
 
@@ -45,7 +45,7 @@ public class PunishCommand implements CommandExecutor {
         // Load templates.yml (data folder first, then JAR fallback)
         YamlConfiguration cfg = loadTemplates();
         if (cfg == null) {
-            sender.sendMessage(messageManager.get("errors.database-error"));
+            messageManager.sendComponent(sender, "errors.database-error");
             return true;
         }
 
@@ -71,20 +71,20 @@ public class PunishCommand implements CommandExecutor {
                 int step  = entries.indexOf(entry) + 1;
 
                 Bukkit.dispatchCommand(sender, cmdStr);
-                sender.sendMessage(messageManager.get("punish.applied",
+                messageManager.sendComponent(sender, "punish.applied",
                     "%craftersban_step%",     String.valueOf(step),
                     "%craftersban_total%",    String.valueOf(total),
                     "%craftersban_template%", templateName,
-                    "%craftersban_player%",   targetName));
+                    "%craftersban_player%",   targetName);
                 return true;
             }
         }
 
         // Template not found
         List<String> available = collectAllTemplateNames(cfg);
-        sender.sendMessage(messageManager.get("punish.template-not-found",
+        messageManager.sendComponent(sender, "punish.template-not-found",
             "%craftersban_template%", templateName,
-            "%craftersban_available%", String.join(", ", available)));
+            "%craftersban_available%", String.join(", ", available));
         return true;
     }
 

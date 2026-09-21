@@ -1,4 +1,5 @@
 package dev.xunknown.craftersban.commands;
+import net.kyori.adventure.text.Component;
 import com.google.inject.Inject;
 
 import dev.xunknown.craftersban.CraftersBan;
@@ -30,7 +31,7 @@ public class LockdownCommand implements CommandExecutor {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!sender.hasPermission("craftersban.lockdown")) {
-            sender.sendMessage(messageManager.get("errors.no-permission"));
+            messageManager.sendComponent(sender, "errors.no-permission");
             return true;
         }
 
@@ -57,8 +58,8 @@ public class LockdownCommand implements CommandExecutor {
 
         if (enabling == currentlyLocked) {
             sender.sendMessage(enabling
-                ? messageManager.get("lockdown.already-enabled")
-                : messageManager.get("lockdown.already-disabled"));
+                ? messageManager.getRawString("lockdown.already-enabled")
+                : messageManager.getRawString("lockdown.already-disabled"));
             return true;
         }
 
@@ -71,8 +72,8 @@ public class LockdownCommand implements CommandExecutor {
             lockdownManager.setLockdownReason(serverName, reason);
             lockdownManager.setLockdownStaff(serverName, staffName);
 
-            String broadcastMessage = messageManager.get("lockdown.enabled", "%craftersban_reason%", reason, "%craftersban_staff%", staffName);
-            String staffMessage = messageManager.get(
+            String broadcastMessage = messageManager.getRawString("lockdown.enabled", "%craftersban_reason%", reason, "%craftersban_staff%", staffName);
+            Component staffMessage = messageManager.getComponent(
                 "lockdown.staff-notify",
                 "%craftersban_reason%", reason,
                 "%craftersban_staff%", staffName,
@@ -111,8 +112,8 @@ public class LockdownCommand implements CommandExecutor {
         } else {
             lockdownManager.unlockServer(serverName);
 
-            String broadcastMessage = messageManager.get("lockdown.disabled", "%craftersban_staff%", staffName);
-            String staffMessage = messageManager.get(
+            String broadcastMessage = messageManager.getRawString("lockdown.disabled", "%craftersban_staff%", staffName);
+            Component staffMessage = messageManager.getComponent(
                 "lockdown.staff-notify-disabled",
                 "%craftersban_staff%", staffName,
                 "%craftersban_server%", serverName,
@@ -125,4 +126,5 @@ public class LockdownCommand implements CommandExecutor {
         return true;
     }
 }
+
 

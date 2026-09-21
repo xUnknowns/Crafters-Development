@@ -89,7 +89,7 @@ public final class CraftersBanAPIImpl implements CraftersBanAPI {
     public CompletableFuture<PunishmentResult> dispatchPunishment(PunishmentRequest request) {
         CompletableFuture<PunishmentResult> future = new CompletableFuture<>();
 
-        long now = System.currentTimeMillis();
+        long now = request.getStartDate(); // Retroactive support via request
 
         // Build the concrete PunishmentImpl (mutable, from core module)
         PunishmentImpl punishment = new PunishmentImpl();
@@ -197,5 +197,23 @@ public final class CraftersBanAPIImpl implements CraftersBanAPI {
     @Override
     public boolean isLocalDatabase() {
         return plugin.getConfigManager().isLocalDatabase();
+    }
+
+    // =========================================================================
+    //  External Integrations
+    // =========================================================================
+
+    @Override
+    public CompletableFuture<PunishmentResult> processExternalForm(String formPayload) {
+        return dev.xunknown.craftersban.utils.ExternalFormParser.parseForm(formPayload, plugin.getConfigManager())
+            .thenCompose(this::dispatchPunishment)
+            .exceptionally(ex -> {
+                String msg = ex.getCause() != null ? ex.getCause().getMessage() : ex.getMessage();
+                plugin.getLogger().warning("[API] External form rejected: " + msg);
+                return PunishmentResult.failure(
+                    PunishmentResult.FailureReason.DATABASE_ERROR,
+                    msg
+                );
+            });
     }
 }

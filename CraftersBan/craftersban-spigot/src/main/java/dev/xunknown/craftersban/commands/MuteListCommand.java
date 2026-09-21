@@ -32,7 +32,7 @@ public class MuteListCommand implements CommandExecutor {
 
         // PASO 1 — Verificar permiso
         if (!sender.hasPermission("craftersban.mutelist")) {
-            sender.sendMessage(messageManager.get("errors.no-permission"));
+            messageManager.sendComponent(sender, "errors.no-permission");
             return true;
         }
 
@@ -52,35 +52,35 @@ public class MuteListCommand implements CommandExecutor {
 
             // PASO 4 — Mostrar resultados
             if (actives.isEmpty()) {
-                sender.sendMessage(messageManager.get("mutelist.empty"));
+                messageManager.sendComponent(sender, "mutelist.empty");
                 return true;
             }
 
             // Enviar header
-            sender.sendMessage(messageManager.get("mutelist.header",
-                "%craftersban_total%", String.valueOf(total)));
+            messageManager.sendComponent(sender, "mutelist.header",
+                "%craftersban_total%", String.valueOf(total));
 
             // Enviar cada entrada
             for (Punishment p : actives) {
                 String remaining = p.isPermanent() 
-                    ? messageManager.get("duration.permanent")
+                    ? messageManager.getRawString("duration.permanent")
                     : TimeFormatter.formatRemaining(p.getEnd());
                 
-                sender.sendMessage(messageManager.get("mutelist.entry",
+                messageManager.sendComponent(sender, "mutelist.entry",
                     "%craftersban_player%", p.getName(),
                     "%craftersban_reason%", p.getReason(),
                     "%craftersban_expires%", remaining,
                     "%craftersban_staff%", p.getStaffName(),
-                    "%craftersban_id%", String.valueOf(p.getTypeId())));
+                    "%craftersban_id%", String.valueOf(p.getTypeId()));
             }
 
             // Enviar footer
-            sender.sendMessage(messageManager.get("mutelist.footer",
+            messageManager.sendComponent(sender, "mutelist.footer",
                 "%craftersban_page%", String.valueOf(page),
-                "%craftersban_total_pages%", String.valueOf(totalPages)));
+                "%craftersban_total_pages%", String.valueOf(totalPages));
 
         } catch (Exception e) {
-            sender.sendMessage(messageManager.get("errors.database-error"));
+            messageManager.sendComponent(sender, "errors.database-error");
             plugin.getLogger().severe("Error al consultar mutelist: " + e.getMessage());
         }
 

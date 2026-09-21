@@ -41,7 +41,7 @@ public class LogCommand implements CommandExecutor {
         }
 
         if (args.length < 1) {
-            sender.sendMessage(plugin.getMessageManager().get("errors.usage-history"));
+            plugin.getMessageManager().sendComponent(sender, "errors.usage-history");
             return true;
         }
 
@@ -52,7 +52,7 @@ public class LogCommand implements CommandExecutor {
             try {
                 requestedPage = Integer.parseInt(args[1]);
             } catch (NumberFormatException e) {
-                sender.sendMessage(plugin.getMessageManager().get("errors.invalid-page"));
+                plugin.getMessageManager().sendComponent(sender, "errors.invalid-page");
                 return true;
             }
         }
@@ -86,15 +86,15 @@ public class LogCommand implements CommandExecutor {
 
             Bukkit.getScheduler().runTask(plugin, () -> {
                 if (history.isEmpty() && page == 1) {
-                    sender.sendMessage(plugin.getMessageManager().get("history.no-records", "%craftersban_player%", targetName));
+                    plugin.getMessageManager().sendComponent(sender, "history.no-records", "%craftersban_player%", targetName);
                     return;
                 } else if (history.isEmpty()) {
-                    sender.sendMessage(plugin.getMessageManager().get("history.no-records-page", "%craftersban_page%", String.valueOf(page)));
+                    plugin.getMessageManager().sendComponent(sender, "history.no-records-page", "%craftersban_page%", String.valueOf(page));
                     return;
                 }
 
-                sender.sendMessage(plugin.getMessageManager().parseComponent(plugin.getMessageManager().get("history.line")));
-                sender.sendMessage(plugin.getMessageManager().parseComponent(plugin.getMessageManager().get("history.log-header", "%craftersban_player%", targetName, "%craftersban_total%", String.valueOf(total))));
+                sender.sendMessage(plugin.getMessageManager().parseComponent(plugin.getMessageManager().getRawString("history.line")));
+                sender.sendMessage(plugin.getMessageManager().parseComponent(plugin.getMessageManager().getRawString("history.log-header", "%craftersban_player%", targetName, "%craftersban_total%", String.valueOf(total))));
                 
                 for (Punishment p : history) {
                     String duration = p.isPermanent() ? "Permanent" : TimeFormatter.formatDuration(p.getDuration());
@@ -133,7 +133,7 @@ public class LogCommand implements CommandExecutor {
                 }
 
                 sender.sendMessage(footer);
-                sender.sendMessage(plugin.getMessageManager().parseComponent(plugin.getMessageManager().get("history.line")));
+                sender.sendMessage(plugin.getMessageManager().parseComponent(plugin.getMessageManager().getRawString("history.line")));
             });
         });
 

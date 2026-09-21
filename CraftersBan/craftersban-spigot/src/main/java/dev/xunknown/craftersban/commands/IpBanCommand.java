@@ -44,12 +44,12 @@ public class IpBanCommand implements CommandExecutor {
         }
 
         if (args.length - argOffset < 1) {
-            sender.sendMessage(messageManager.get("errors.usage-ipban"));
+            messageManager.sendComponent(sender, "errors.usage-ipban");
             return true;
         }
 
         if (!sender.hasPermission("craftersban.ban.ip")) {
-            sender.sendMessage(messageManager.get("errors.no-permission"));
+            messageManager.sendComponent(sender, "errors.no-permission");
             return true;
         }
 
@@ -86,7 +86,7 @@ public class IpBanCommand implements CommandExecutor {
                     data = plugin.getUuidFetcher().fetch(targetArg);
                 }
                 if (data == null) {
-                    sender.sendMessage(messageManager.get("errors.player-not-found", "%craftersban_player%", targetArg));
+                    messageManager.sendComponent(sender, "errors.player-not-found", "%craftersban_player%", targetArg);
                     return true;
                 }
                 targetUUID = data.getUuid();
@@ -100,7 +100,7 @@ public class IpBanCommand implements CommandExecutor {
                 targetIp = punishmentRepository.getLastKnownIp(targetUUID);
             }
             if (targetIp == null) {
-                sender.sendMessage(messageManager.get("errors.ip-not-found", "%craftersban_player%", resolvedName));
+                messageManager.sendComponent(sender, "errors.ip-not-found", "%craftersban_player%", resolvedName);
                 return true;
             }
 
@@ -113,7 +113,7 @@ public class IpBanCommand implements CommandExecutor {
 
         Punishment existingIpBan = punishmentRepository.getActivePunishmentByIp(targetIp, PunishmentType.IP_BAN);
         if (existingIpBan != null && existingIpBan.isActive()) {
-            sender.sendMessage(messageManager.get("errors.already-banned"));
+            messageManager.sendComponent(sender, "errors.already-banned");
             return true;
         }
 
@@ -129,7 +129,7 @@ public class IpBanCommand implements CommandExecutor {
         }
 
         if (duration == -1L && !sender.hasPermission("craftersban.ban.permanent")) {
-            sender.sendMessage(messageManager.get("errors.no-permanent-permission"));
+            messageManager.sendComponent(sender, "errors.no-permanent-permission");
             return true;
         }
 
@@ -140,7 +140,7 @@ public class IpBanCommand implements CommandExecutor {
             if (quickReason != null) {
                 reason = quickReason;
             } else {
-                sender.sendMessage(messageManager.get("errors.quick-reason-not-found", "%craftersban_id%", String.valueOf(quickId)));
+                messageManager.sendComponent(sender, "errors.quick-reason-not-found", "%craftersban_id%", String.valueOf(quickId));
                 return true;
             }
         }
@@ -171,7 +171,7 @@ public class IpBanCommand implements CommandExecutor {
             int generatedId = punishmentRepository.insert(ban);
             ban.setId(generatedId);
         } catch (Exception exception) {
-            sender.sendMessage(messageManager.get("errors.database-error"));
+            messageManager.sendComponent(sender, "errors.database-error");
             plugin.getLogger().severe("Error inserting IP ban: " + exception.getMessage());
             return true;
         }
@@ -196,9 +196,9 @@ public class IpBanCommand implements CommandExecutor {
             }
         }
 
-        String durationText = duration == -1L ? messageManager.get("duration.permanent") : DurationParser.formatDuration(duration);
+        String durationText = duration == -1L ? messageManager.getRawString("duration.permanent") : DurationParser.formatDuration(duration);
         String targetDisplay = isIpLiteral ? targetIp : targetName;
-        sender.sendMessage(messageManager.get(
+        messageManager.sendComponent(sender, 
             "ipban.executor",
             "%craftersban_player%", targetDisplay,
             "%craftersban_target%", targetDisplay,
@@ -206,9 +206,9 @@ public class IpBanCommand implements CommandExecutor {
             "%craftersban_duration%", durationText,
             "%craftersban_reason%", reason,
             "%craftersban_id%", String.valueOf(ban.getTypeId())
-        ));
+        );
 
-        String staffMessage = messageManager.get(
+        Component staffMessage = messageManager.getComponent(
             "ipban.staff-notify",
             "%craftersban_player%", targetDisplay,
             "%craftersban_target%", targetDisplay,
@@ -223,7 +223,7 @@ public class IpBanCommand implements CommandExecutor {
 
         String broadcastMessage = null;
         if (!silent) {
-            broadcastMessage = messageManager.get("ipban.broadcast", "%craftersban_player%", targetDisplay, "%craftersban_target%", targetDisplay, "%craftersban_ip%", targetIp);
+            broadcastMessage = messageManager.getRawString("ipban.broadcast", "%craftersban_player%", targetDisplay, "%craftersban_target%", targetDisplay, "%craftersban_ip%", targetIp);
             Bukkit.broadcast(plugin.getMessageManager().parseComponent(broadcastMessage));
         }
         plugin.syncPunishmentApplied(ban, broadcastMessage, staffMessage, "craftersban.notify");

@@ -23,12 +23,12 @@ public class ShadowBanCommand implements CommandExecutor {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!sender.hasPermission("craftersban.shadowban")) {
-            sender.sendMessage(plugin.getMessageManager().get("errors.no-permission"));
+            plugin.getMessageManager().sendComponent(sender, "errors.no-permission");
             return true;
         }
 
         if (args.length < 1) {
-            sender.sendMessage(plugin.getMessageManager().get("errors.usage-shadowban"));
+            plugin.getMessageManager().sendComponent(sender, "errors.usage-shadowban");
             return true;
         }
 
@@ -36,7 +36,7 @@ public class ShadowBanCommand implements CommandExecutor {
         Player target = Bukkit.getPlayer(targetName);
         
         if (target == null) {
-            sender.sendMessage(plugin.getMessageManager().get("errors.player-not-found", "%craftersban_player%", targetName));
+            plugin.getMessageManager().sendComponent(sender, "errors.player-not-found", "%craftersban_player%", targetName);
             return true;
         }
 
@@ -45,11 +45,11 @@ public class ShadowBanCommand implements CommandExecutor {
 
         if (isShadowBanned) {
             plugin.getShadowBanManager().removeShadowBan(uuid);
-            sender.sendMessage(plugin.getMessageManager().get("shadowban.removed", "%craftersban_player%", target.getName()));
+            plugin.getMessageManager().sendComponent(sender, "shadowban.removed", "%craftersban_player%", target.getName());
             // We do not broadcast removal or alert the user
         } else {
             plugin.getShadowBanManager().addShadowBan(uuid);
-            sender.sendMessage(plugin.getMessageManager().get("shadowban.applied", "%craftersban_player%", target.getName()));
+            plugin.getMessageManager().sendComponent(sender, "shadowban.applied", "%craftersban_player%", target.getName());
             // We do not broadcast this to prevent the player from finding out
         }
 

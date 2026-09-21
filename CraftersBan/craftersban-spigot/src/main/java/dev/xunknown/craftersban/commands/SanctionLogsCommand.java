@@ -39,7 +39,7 @@ public class SanctionLogsCommand implements CommandExecutor {
         }
 
         if (args.length < 1) {
-            sender.sendMessage(plugin.getMessageManager().get("errors.usage-sanctionlogs"));
+            plugin.getMessageManager().sendComponent(sender, "errors.usage-sanctionlogs");
             return true;
         }
 

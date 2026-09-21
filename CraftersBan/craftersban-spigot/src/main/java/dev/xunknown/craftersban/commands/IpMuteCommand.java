@@ -1,4 +1,5 @@
 package dev.xunknown.craftersban.commands;
+import net.kyori.adventure.text.Component;
 import com.google.inject.Inject;
 import dev.xunknown.craftersban.api.PunishmentRepository;
 
@@ -43,12 +44,12 @@ public class IpMuteCommand implements CommandExecutor {
         }
 
         if (args.length - argOffset < 1) {
-            sender.sendMessage(messageManager.get("errors.usage-ipmute"));
+            messageManager.sendComponent(sender, "errors.usage-ipmute");
             return true;
         }
 
         if (!sender.hasPermission("craftersban.mute.ip")) {
-            sender.sendMessage(messageManager.get("errors.no-permission"));
+            messageManager.sendComponent(sender, "errors.no-permission");
             return true;
         }
 
@@ -85,7 +86,7 @@ public class IpMuteCommand implements CommandExecutor {
                     data = plugin.getUuidFetcher().fetch(targetArg);
                 }
                 if (data == null) {
-                    sender.sendMessage(messageManager.get("errors.player-not-found", "%craftersban_player%", targetArg));
+                    messageManager.sendComponent(sender, "errors.player-not-found", "%craftersban_player%", targetArg);
                     return true;
                 }
                 targetUUID = data.getUuid();
@@ -99,7 +100,7 @@ public class IpMuteCommand implements CommandExecutor {
                 targetIp = punishmentRepository.getLastKnownIp(targetUUID);
             }
             if (targetIp == null) {
-                sender.sendMessage(messageManager.get("errors.ip-not-found", "%craftersban_player%", resolvedName));
+                messageManager.sendComponent(sender, "errors.ip-not-found", "%craftersban_player%", resolvedName);
                 return true;
             }
 
@@ -112,7 +113,7 @@ public class IpMuteCommand implements CommandExecutor {
 
         Punishment existingIpMute = punishmentRepository.getActivePunishmentByIp(targetIp, PunishmentType.IP_MUTE);
         if (existingIpMute != null && existingIpMute.isActive()) {
-            sender.sendMessage(messageManager.get("errors.already-muted"));
+            messageManager.sendComponent(sender, "errors.already-muted");
             return true;
         }
 
@@ -128,7 +129,7 @@ public class IpMuteCommand implements CommandExecutor {
         }
 
         if (duration == -1L && !sender.hasPermission("craftersban.mute.permanent")) {
-            sender.sendMessage(messageManager.get("errors.no-permanent-permission"));
+            messageManager.sendComponent(sender, "errors.no-permanent-permission");
             return true;
         }
 
@@ -139,7 +140,7 @@ public class IpMuteCommand implements CommandExecutor {
             if (quickReason != null) {
                 reason = quickReason;
             } else {
-                sender.sendMessage(messageManager.get("errors.quick-reason-not-found", "%craftersban_id%", String.valueOf(quickId)));
+                messageManager.sendComponent(sender, "errors.quick-reason-not-found", "%craftersban_id%", String.valueOf(quickId));
                 return true;
             }
         }
@@ -170,7 +171,7 @@ public class IpMuteCommand implements CommandExecutor {
             int generatedId = punishmentRepository.insert(mute);
             mute.setId(generatedId);
         } catch (Exception exception) {
-            sender.sendMessage(messageManager.get("errors.database-error"));
+            messageManager.sendComponent(sender, "errors.database-error");
             plugin.getLogger().severe("Error inserting IP mute: " + exception.getMessage());
             return true;
         }
@@ -179,7 +180,7 @@ public class IpMuteCommand implements CommandExecutor {
                     }
 
         String durationText = duration == -1L 
-            ? (messageManager.get("duration.permanent") != null ? messageManager.get("duration.permanent") : "Permanent") 
+            ? (messageManager.getRawString("duration.permanent") != null ? messageManager.getRawString("duration.permanent") : "Permanent") 
             : DurationParser.formatDuration(duration);
         for (Player online : Bukkit.getOnlinePlayers()) {
             if (online.getAddress() == null) {
@@ -187,17 +188,17 @@ public class IpMuteCommand implements CommandExecutor {
             }
             String onlineIp = online.getAddress().getAddress().getHostAddress();
             if (onlineIp.equals(targetIp)) {
-                online.sendMessage(messageManager.get(
+                messageManager.sendComponent(online, 
                     "ipmute.player-notify",
                     "%craftersban_reason%", reason,
                     "%craftersban_duration%", durationText,
                     "%craftersban_staff%", sender.getName()
-                ));
+                );
             }
         }
 
         String targetDisplay = isIpLiteral ? targetIp : targetName;
-        sender.sendMessage(messageManager.get(
+        messageManager.sendComponent(sender, 
             "ipmute.executor",
             "%craftersban_player%", targetDisplay,
             "%craftersban_target%", targetDisplay,
@@ -205,9 +206,9 @@ public class IpMuteCommand implements CommandExecutor {
             "%craftersban_reason%", reason,
             "%craftersban_duration%", durationText,
             "%craftersban_id%", String.valueOf(mute.getTypeId())
-        ));
+        );
 
-        String staffMessage = messageManager.get(
+        Component staffMessage = messageManager.getComponent(
             "ipmute.staff-notify",
             "%craftersban_player%", targetDisplay,
             "%craftersban_target%", targetDisplay,
@@ -222,7 +223,7 @@ public class IpMuteCommand implements CommandExecutor {
 
         String broadcastMessage = null;
         if (!silent) {
-            broadcastMessage = messageManager.get("ipmute.broadcast", "%craftersban_player%", targetDisplay, "%craftersban_target%", targetDisplay, "%craftersban_ip%", targetIp);
+            broadcastMessage = messageManager.getRawString("ipmute.broadcast", "%craftersban_player%", targetDisplay, "%craftersban_target%", targetDisplay, "%craftersban_ip%", targetIp);
             Bukkit.broadcast(plugin.getMessageManager().parseComponent(broadcastMessage));
         }
         plugin.syncPunishmentApplied(mute, broadcastMessage, staffMessage, "craftersban.notify");
@@ -247,5 +248,6 @@ public class IpMuteCommand implements CommandExecutor {
         return UUID.fromString("00000000-0000-0000-0000-000000000000");
     }
 }
+
 
 

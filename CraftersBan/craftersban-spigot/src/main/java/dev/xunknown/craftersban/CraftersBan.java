@@ -1,4 +1,5 @@
 package dev.xunknown.craftersban;
+import net.kyori.adventure.text.Component;
 
 import dev.xunknown.craftersban.commands.AltsCommand;
 import dev.xunknown.craftersban.commands.BanCommand;
@@ -328,7 +329,7 @@ public class CraftersBan extends JavaPlugin {
         }
 
         if (protectedStatus) {
-            sender.sendMessage(messageManager.get("errors.protected-player"));
+            messageManager.sendComponent(sender, "errors.protected-player");
             return true;
         }
         return false;
@@ -343,14 +344,14 @@ public class CraftersBan extends JavaPlugin {
     }
 
     public void syncPunishmentApplied(Punishment punishment, String broadcastMessage,
-            String staffMessage, String notifyPermission) {
+            Component staffMessage, String notifyPermission) {
         if (backendNetworkBridge != null) {
             backendNetworkBridge.sendPunishmentApplied(punishment, broadcastMessage);
         }
     }
 
     public void syncPunishmentRemoved(Punishment punishment, String broadcastMessage,
-            String staffMessage, String notifyPermission, CommandSender sender) {
+            Component staffMessage, String notifyPermission, CommandSender sender) {
         if (backendNetworkBridge != null) {
             backendNetworkBridge.sendPunishmentRemoved(
                 punishment, broadcastMessage,
@@ -361,7 +362,7 @@ public class CraftersBan extends JavaPlugin {
     }
 
     public void syncLockdownToggle(boolean enabled, String reason, CommandSender sender,
-            String broadcastMessage, String staffMessage, String notifyPermission) {
+            String broadcastMessage, Component staffMessage, String notifyPermission) {
         if (backendNetworkBridge != null) {
             backendNetworkBridge.sendLockdownToggle(
                 enabled, reason,
@@ -395,3 +396,4 @@ public class CraftersBan extends JavaPlugin {
         return reg != null ? reg.getProvider() : null;
     }
 }
+

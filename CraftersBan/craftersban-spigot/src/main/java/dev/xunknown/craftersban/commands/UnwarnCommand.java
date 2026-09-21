@@ -1,4 +1,5 @@
 package dev.xunknown.craftersban.commands;
+import net.kyori.adventure.text.Component;
 import com.google.inject.Inject;
 import dev.xunknown.craftersban.api.PunishmentRepository;
 
@@ -30,12 +31,12 @@ public class UnwarnCommand implements CommandExecutor {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (args.length < 1) {
-            sender.sendMessage(messageManager.get("errors.usage-unwarn"));
+            messageManager.sendComponent(sender, "errors.usage-unwarn");
             return true;
         }
 
         if (!sender.hasPermission("craftersban.unwarn")) {
-            sender.sendMessage(messageManager.get("errors.no-permission"));
+            messageManager.sendComponent(sender, "errors.no-permission");
             return true;
         }
 
@@ -53,7 +54,7 @@ public class UnwarnCommand implements CommandExecutor {
                 data = plugin.getUuidFetcher().fetch(targetName);
             }
             if (data == null) {
-                sender.sendMessage(messageManager.get("errors.player-not-found", "%craftersban_player%", targetName));
+                messageManager.sendComponent(sender, "errors.player-not-found", "%craftersban_player%", targetName);
                 return true;
             }
             targetUUID = data.getUuid();
@@ -65,25 +66,25 @@ public class UnwarnCommand implements CommandExecutor {
             int warnId = Integer.parseInt(args[1]);
             warn = punishmentRepository.getPunishmentById(warnId);
             if (warn == null) {
-                sender.sendMessage(messageManager.get("errors.warn-not-found", "%craftersban_id%", String.valueOf(warnId)));
+                messageManager.sendComponent(sender, "errors.warn-not-found", "%craftersban_id%", String.valueOf(warnId));
                 return true;
             }
             if (!warn.getUuid().equals(targetUUID)) {
-                sender.sendMessage(messageManager.get(
+                messageManager.sendComponent(sender, 
                     "errors.warn-not-belongs",
                     "%craftersban_id%", String.valueOf(warnId),
                     "%craftersban_player%", actualTargetName
-                ));
+                );
                 return true;
             }
             if (!warn.isActive()) {
-                sender.sendMessage(messageManager.get("errors.warn-already-removed"));
+                messageManager.sendComponent(sender, "errors.warn-already-removed");
                 return true;
             }
         } else {
             warn = punishmentRepository.getMostRecentActiveWarn(targetUUID);
             if (warn == null) {
-                sender.sendMessage(messageManager.get("errors.not-warned", "%craftersban_player%", actualTargetName));
+                messageManager.sendComponent(sender, "errors.not-warned", "%craftersban_player%", actualTargetName);
                 return true;
             }
         }
@@ -91,17 +92,17 @@ public class UnwarnCommand implements CommandExecutor {
         try {
             punishmentRepository.deactivate(warn.getId(), getStaffUUID(sender), sender.getName());
         } catch (Exception exception) {
-            sender.sendMessage(messageManager.get("errors.database-error"));
+            messageManager.sendComponent(sender, "errors.database-error");
             plugin.getLogger().severe("Error disabling warning: " + exception.getMessage());
             return true;
         }
 
-        sender.sendMessage(messageManager.get(
+        messageManager.sendComponent(sender, 
             "unwarn.executor",
             "%craftersban_player%", actualTargetName,
             "%craftersban_id%", String.valueOf(warn.getTypeId())
-        ));
-        String staffMessage = messageManager.get(
+        );
+        Component staffMessage = messageManager.getComponent(
             "unwarn.staff-notify",
             "%craftersban_player%", actualTargetName,
             "%craftersban_id%", String.valueOf(warn.getTypeId()),
@@ -130,4 +131,5 @@ public class UnwarnCommand implements CommandExecutor {
         return UUID.fromString("00000000-0000-0000-0000-000000000000");
     }
 }
+
 

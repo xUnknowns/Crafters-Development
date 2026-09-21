@@ -35,12 +35,12 @@ public class AltsCommand implements CommandExecutor {
 
         // PASO 1 — Verificar args y permiso
         if (args.length < 1) {
-            sender.sendMessage(messageManager.get("errors.usage-alts"));
+            messageManager.sendComponent(sender, "errors.usage-alts");
             return true;
         }
 
         if (!sender.hasPermission("craftersban.alts")) {
-            sender.sendMessage(messageManager.get("errors.no-permission"));
+            messageManager.sendComponent(sender, "errors.no-permission");
             return true;
         }
 
@@ -61,8 +61,8 @@ public class AltsCommand implements CommandExecutor {
                 data = plugin.getUuidFetcher().fetch(targetName);
             }
             if (data == null) {
-                sender.sendMessage(messageManager.get("errors.player-not-found",
-                    "%craftersban_player%", targetName));
+                messageManager.sendComponent(sender, "errors.player-not-found",
+                    "%craftersban_player%", targetName);
                 return true;
             }
             targetUUID = data.getUuid();
@@ -73,8 +73,8 @@ public class AltsCommand implements CommandExecutor {
         try {
             List<String> knownIps = punishmentRepository.getKnownIps(targetUUID);
             if (knownIps.isEmpty()) {
-                sender.sendMessage(messageManager.get("alts.no-ips",
-                    "%craftersban_player%", actualTargetName));
+                messageManager.sendComponent(sender, "alts.no-ips",
+                    "%craftersban_player%", actualTargetName);
                 return true;
             }
 
@@ -95,43 +95,43 @@ public class AltsCommand implements CommandExecutor {
 
             // PASO 5 — Mostrar resultados
             if (altsByIp.isEmpty()) {
-                sender.sendMessage(messageManager.get("alts.no-alts",
-                    "%craftersban_player%", actualTargetName));
+                messageManager.sendComponent(sender, "alts.no-alts",
+                    "%craftersban_player%", actualTargetName);
                 return true;
             }
 
             // Enviar header
-            sender.sendMessage(messageManager.get("alts.header",
+            messageManager.sendComponent(sender, "alts.header",
                 "%craftersban_player%", actualTargetName,
-                "%craftersban_total%", String.valueOf(totalAlts)));
+                "%craftersban_total%", String.valueOf(totalAlts));
 
             // Mostrar resultados por IP
             for (Map.Entry<String, List<PlayerData>> entry : altsByIp.entrySet()) {
                 String ip = entry.getKey();
                 List<PlayerData> alts = entry.getValue();
                 
-                sender.sendMessage(messageManager.get("alts.ip-header",
-                    "%craftersban_ip%", ip));
+                messageManager.sendComponent(sender, "alts.ip-header",
+                    "%craftersban_ip%", ip);
                 
                 for (PlayerData alt : alts) {
                     // Verificar si el alt tiene baneo activo
                     boolean isBanned = (punishmentRepository.getActivePunishment(alt.getUuid(), dev.xunknown.craftersban.api.models.PunishmentType.BAN) != null);
-                    String banTag = isBanned ? messageManager.get("alts.banned-tag") : "";
+                    String banTag = isBanned ? messageManager.getRawString("alts.banned-tag") : "";
                     
-                    sender.sendMessage(messageManager.get("alts.entry",
+                    messageManager.sendComponent(sender, "alts.entry",
                         "%craftersban_name%", alt.getName(),
                         "%craftersban_uuid%", alt.getUuid().toString(),
-                        "%craftersban_ban_tag%", banTag));
+                        "%craftersban_ban_tag%", banTag);
                 }
             }
 
             // Enviar footer
-            sender.sendMessage(messageManager.get("alts.footer",
+            messageManager.sendComponent(sender, "alts.footer",
                 "%craftersban_total_ips%", String.valueOf(altsByIp.size()),
-                "%craftersban_total_alts%", String.valueOf(totalAlts)));
+                "%craftersban_total_alts%", String.valueOf(totalAlts));
 
         } catch (Exception e) {
-            sender.sendMessage(messageManager.get("errors.database-error"));
+            messageManager.sendComponent(sender, "errors.database-error");
             plugin.getLogger().severe("Error querying alts: " + e.getMessage());
         }
 

@@ -32,6 +32,7 @@ public final class PunishmentRequest {
     private final String         reason;
     private final boolean        silent;
     private final String         server;       // null = resolved from config
+    private final long           startDate;    // timestamp of when punishment starts
 
     private PunishmentRequest(Builder b) {
         this.targetUuid    = Objects.requireNonNull(b.targetUuid,    "target UUID must not be null");
@@ -43,6 +44,7 @@ public final class PunishmentRequest {
         this.reason        = b.reason != null ? b.reason : "No reason provided";
         this.silent        = b.silent;
         this.server        = b.server;
+        this.startDate     = b.startDate;
     }
 
     // ── Getters ───────────────────────────────────────────────────────────────
@@ -80,11 +82,13 @@ public final class PunishmentRequest {
     /** Whether the punishment should be hidden from non-staff players. */
     public boolean isSilent()               { return silent; }
 
-    /**
-     * The server name to record in the punishment. If {@code null}, the
+    /** The server name to record in the punishment. If {@code null}, the
      * implementation will use the value from {@code config.yml#server-name}.
      */
     public String getServer()               { return server; }
+
+    /** The retroactive start date of the punishment (defaults to current time). */
+    public long getStartDate()              { return startDate; }
 
     // ── Factory ───────────────────────────────────────────────────────────────
 
@@ -106,6 +110,7 @@ public final class PunishmentRequest {
         private String         reason;
         private boolean        silent    = false;
         private String         server;
+        private long           startDate = System.currentTimeMillis();
 
         private Builder() {}
 
@@ -178,6 +183,15 @@ public final class PunishmentRequest {
          */
         public Builder server(String server) {
             this.server = server;
+            return this;
+        }
+
+        /**
+         * Override the start date of the punishment (retroactive bans).
+         * @param millis UNIX timestamp in milliseconds
+         */
+        public Builder startDate(long millis) {
+            this.startDate = millis;
             return this;
         }
 

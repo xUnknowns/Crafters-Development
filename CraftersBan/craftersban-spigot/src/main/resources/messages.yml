@@ -427,14 +427,10 @@ errors:
   invalid-duration: "<red>Invalid duration format:</red> <yellow>%craftersban_duration%</yellow> <dark_gray>|</dark_gray> <gray>Use: 30s, 10m, 12h, 7d, 2w, perm</gray>"
   database-error: "<red>Database error. Check console.</red>"
   console-only: "<red>This command can only be run from console.</red>"
-
-updates:
-  available: "<yellow>A new version of CraftersBan is available!</yellow> <gray>(v%craftersban_new_version%)</gray> <click:open_url:'%craftersban_update_url%'><green>[Download here]</green></click>"
   quick-reason-not-found: "<red>Quick reason</red> <yellow>#%craftersban_id%</yellow> <red>not found in config.yml.</red>"
   ip-not-found: "<red>No IP address found for</red> <yellow>%craftersban_player%</yellow><red>.</red>"
   geoip-disabled: "<red>GeoIP lookup is not enabled on this server.</red>"
   invalid-page: "<red>Page must be a valid number.</red>"
-  
   usage-ban: "<red>Usage:</red> <white>/ban [-s] <player> [duration] [reason]</white>"
   usage-ipban: "<red>Usage:</red> <white>/ipban [-s] <player|IP> [duration] [reason]</white>"
   usage-mute: "<red>Usage:</red> <white>/mute [-s] <player> [duration] [reason]</white>"
@@ -461,3 +457,6 @@ updates:
   usage-rollback: "<red>Usage:</red> <white>/rollback <staff> <duration></white>"
   usage-shadowban: "<red>Usage:</red> <white>/shadowban <player></white>"
   usage-sanctionlogs: "<red>Usage:</red> <white>/sanctionlogs <player></white>"
+
+updates:
+  available: "<yellow>A new version of CraftersBan is available!</yellow> <gray>(v%craftersban_new_version%)</gray> <click:open_url:'%craftersban_update_url%'><green>[Download here]</green></click>"

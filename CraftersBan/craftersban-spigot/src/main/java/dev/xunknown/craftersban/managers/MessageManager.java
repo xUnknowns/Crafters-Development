@@ -76,7 +76,11 @@ public class MessageManager {
         return parseMiniMessageComponent(raw);
     }
 
-    public String get(String key, String... replacements) {
+    /**
+     * Returns the raw string with all placeholders replaced, but NOT parsed into a Component.
+     * Useful for sending messages over Redis that will be parsed by other servers.
+     */
+    public String getRawString(String key, String... replacements) {
         String message = messagesConfig.getString(key);
         if (message == null) {
             plugin.getLogger().warning("Missing message key: " + key + " - using fallback.");
@@ -91,11 +95,40 @@ public class MessageManager {
         message = message.replace("%craftersban_network%", plugin.getConfigManager().getNetworkName());
 
         if (shouldApplyPrefix(key)) {
-            message = applyPrefix(message);
+            String prefix = messagesConfig.getString("prefix", "");
+            message = prefix + "<dark_gray> \u00bb </dark_gray>" + message;
         }
 
-        Component parsed = parseComponent(message);
-        return LegacyComponentSerializer.legacySection().serialize(parsed);
+        return message;
+    }
+
+    /**
+     * Returns the message as a fully-parsed Adventure {@link Component}.
+     * This is the canonical method — all other send paths should use this.
+     * It never goes through legacy serialization, so gradients and hex colors
+     * work correctly in every context.
+     */
+    public Component getComponent(String key, String... replacements) {
+        return parseComponent(getRawString(key, replacements));
+    }
+
+    /**
+     * Sends a message directly as a Component — use this instead of
+     * {@code sender.sendMessage(get(...))} to preserve colors and gradients.
+     */
+    public void sendComponent(CommandSender sender, String key, String... replacements) {
+        sender.sendMessage(getComponent(key, replacements));
+    }
+
+    /**
+     * Returns the message as a legacy-serialized string (for APIs that require strings).
+     * Internally uses {@link #getComponent(String, String...)} — no double-serialization.
+     *
+     * @deprecated Prefer {@link #sendComponent(CommandSender, String, String...)} or
+     *             {@link #getComponent(String, String...)} for proper color support.
+     */
+    public String get(String key, String... replacements) {
+        return LegacyComponentSerializer.legacySection().serialize(getComponent(key, replacements));
     }
 
     public String getMessage(String key, String... replacements) {
@@ -165,39 +198,89 @@ public class MessageManager {
     private String getFallback(String key) {
         switch (key) {
             case "errors.no-permission":
-                return "&cYou don't have permission to do that.";
+                return "<red>You don't have permission to do that.</red>";
             case "errors.player-not-found":
-                return "&cPlayer not found: &e%craftersban_player%";
+                return "<red>Player not found:</red> <yellow>%craftersban_player%</yellow>";
             case "errors.already-banned":
-                return "&c%craftersban_player% is already banned.";
+                return "<color:#ff5555>%craftersban_player%</color> <red>is already banned.</red>";
             case "errors.already-muted":
-                return "&c%craftersban_player% is already muted.";
+                return "<color:#ffaa00>%craftersban_player%</color> <red>is already muted.</red>";
             case "errors.not-banned":
-                return "&c%craftersban_player% is not banned.";
+                return "<color:#ff5555>%craftersban_player%</color> <red>is not banned.</red>";
             case "errors.not-muted":
-                return "&c%craftersban_player% is not muted.";
+                return "<color:#ffaa00>%craftersban_player%</color> <red>is not muted.</red>";
             case "errors.not-warned":
-                return "&c%craftersban_player% has no active warnings.";
+                return "<color:#ffff55>%craftersban_player%</color> <red>has no active warnings.</red>";
             case "errors.invalid-duration":
-                return "&cInvalid duration format: &e%craftersban_duration%";
+                return "<red>Invalid duration format:</red> <yellow>%craftersban_duration%</yellow>";
             case "errors.database-error":
-                return "&cDatabase error. Check console.";
+                return "<red>Database error. Check console.</red>";
             case "errors.console-only":
-                return "&cThis command can only be run from console.";
+                return "<red>This command can only be run from console.</red>";
             case "errors.protected-player":
-                return "&cYou cannot punish that player, they are protected.";
+                return "<red>You cannot punish that player, they are protected.</red>";
             case "errors.exempt-player":
-                return "&cThat player is exempt from punishments.";
+                return "<red>That player is exempt from punishments.</red>";
+            case "errors.cannot-punish-self":
+                return "<red>You cannot punish yourself.</red>";
+            case "errors.usage-ban":
+                return "<red>Usage:</red> <white>/ban [-s] <player> [duration] [reason]</white>";
+            case "errors.usage-ipban":
+                return "<red>Usage:</red> <white>/ipban [-s] <player|IP> [duration] [reason]</white>";
+            case "errors.usage-mute":
+                return "<red>Usage:</red> <white>/mute [-s] <player> [duration] [reason]</white>";
+            case "errors.usage-ipmute":
+                return "<red>Usage:</red> <white>/ipmute [-s] <player|IP> [duration] [reason]</white>";
+            case "errors.usage-kick":
+                return "<red>Usage:</red> <white>/kick [-s] <player> [reason]</white>";
+            case "errors.usage-warn":
+                return "<red>Usage:</red> <white>/warn [-s] <player> [reason]</white>";
+            case "errors.usage-tempwarn":
+                return "<red>Usage:</red> <white>/tempwarn [-s] <player> <duration> [reason]</white>";
+            case "errors.usage-unban":
+                return "<red>Usage:</red> <white>/unban <player|IP></white>";
+            case "errors.usage-unmute":
+                return "<red>Usage:</red> <white>/unmute <player|IP></white>";
+            case "errors.usage-unwarn":
+                return "<red>Usage:</red> <white>/unwarn <player> [ID]</white>";
+            case "errors.usage-history":
+                return "<red>Usage:</red> <white>/history <player> [page]</white>";
+            case "errors.usage-banlist":
+                return "<red>Usage:</red> <white>/banlist [page]</white>";
+            case "errors.usage-mutelist":
+                return "<red>Usage:</red> <white>/mutelist [page]</white>";
+            case "errors.usage-checkban":
+                return "<red>Usage:</red> <white>/checkban <player|IP></white>";
+            case "errors.usage-checkmute":
+                return "<red>Usage:</red> <white>/checkmute <player></white>";
+            case "errors.usage-checkwarn":
+                return "<red>Usage:</red> <white>/checkwarn <player></white>";
+            case "errors.usage-alts":
+                return "<red>Usage:</red> <white>/alts <player></white>";
+            case "errors.usage-geoip":
+                return "<red>Usage:</red> <white>/geoip <player></white>";
+            case "errors.usage-shadowban":
+                return "<red>Usage:</red> <white>/shadowban <player></white>";
+            case "errors.usage-lockdown":
+                return "<red>Usage:</red> <white>/lockdown [reason] [server:<name>|*]</white>";
+            case "errors.usage-rollback":
+                return "<red>Usage:</red> <white>/rollback <staff> <duration></white>";
+            case "errors.invalid-page":
+                return "<red>Page must be a valid number.</red>";
+            case "errors.ip-not-found":
+                return "<red>No IP address found for</red> <yellow>%craftersban_player%</yellow><red>.</red>";
+            case "errors.geoip-disabled":
+                return "<red>GeoIP lookup is not enabled on this server.</red>";
             case "geoip.timezone":
-                return "&7 Timezone  &fÂ» &e%craftersban_timezone%";
+                return "<gray> Timezone  » <yellow>%craftersban_timezone%</yellow></gray>";
             case "geoip.footer":
-                return "&8&m----------------------------------------";
+                return "<dark_gray>----------------------------------------</dark_gray>";
             case "lockdown.staff-notify-disabled":
-                return "&8[&cStaff&8] &e%craftersban_staff% &adeactivated lockdown on &e%craftersban_server%";
+                return "<dark_gray>[<red>Staff</red>]</dark_gray> <yellow>%craftersban_staff%</yellow> <green>deactivated lockdown on</green> <yellow>%craftersban_server%</yellow>";
             case "updates.available":
                 return "<yellow>A new version of CraftersBan is available!</yellow> <gray>(v%craftersban_new_version%)</gray> <click:open_url:'%craftersban_update_url%'><green>[Download here]</green></click>";
             default:
-                return "&cAn error occurred. Check console for details.";
+                return "<red>An error occurred. Check console for details.</red>";
         }
     }
 
@@ -269,22 +352,5 @@ public class MessageManager {
         return true;
     }
 
-    private String applyPrefix(String message) {
-        String prefix = messagesConfig.getString("prefix", "");
-        if (prefix.isEmpty()) {
-            return message;
-        }
 
-        String[] lines = message.split("\n", -1);
-        StringBuilder builder = new StringBuilder();
-        for (int i = 0; i < lines.length; i++) {
-            if (!lines[i].isEmpty()) {
-                builder.append(prefix).append("&f> &r").append(lines[i]);
-            }
-            if (i + 1 < lines.length) {
-                builder.append('\n');
-            }
-        }
-        return builder.toString();
-    }
 }
