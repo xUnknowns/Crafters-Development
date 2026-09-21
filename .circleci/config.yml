@@ -78,7 +78,7 @@ jobs:
       - compilar_plugin:
           folder_name: "CraftersStaff"
 
-  # 📱 Tarea para la Aplicación Móvil (Usa Android SDK + Node)
+  # 📱 Tarea para la Aplicación Móvil (Usa Android SDK + Node 22)
   build-login-apk:
     docker:
       - image: cimg/android:2025.01-node
@@ -117,13 +117,11 @@ jobs:
           name: Excluir dependencias duplicadas de Kotlin
           command: |
             cd CraftersLogin-apk
-            cat << 'EOF' >> android/app/build.gradle
-
-            configurations.all {
-                exclude group: "org.jetbrains.kotlin", module: "kotlin-stdlib-jdk7"
-                exclude group: "org.jetbrains.kotlin", module: "kotlin-stdlib-jdk8"
-            }
-            EOF
+            echo "" >> android/app/build.gradle
+            echo "configurations.all {" >> android/app/build.gradle
+            echo '    exclude group: "org.jetbrains.kotlin", module: "kotlin-stdlib-jdk7"' >> android/app/build.gradle
+            echo '    exclude group: "org.jetbrains.kotlin", module: "kotlin-stdlib-jdk8"' >> android/app/build.gradle
+            echo "}" >> android/app/build.gradle
       - run:
           name: Compilar APK con Gradle (Modo Debug)
           command: |
@@ -134,7 +132,7 @@ jobs:
           path: CraftersLogin-apk/android/app/build/outputs/apk/debug/app-debug.apk
           destination: apks
 
-# 🗺️ ORQUESTACIÓN INTELIGENTE POR RUTAS (Aquí ocurre la magia)
+# 🗺️ ORQUESTACIÓN INTELIGENTE POR RUTAS (Cada carpeta es independiente)
 workflows:
   version: 2
   ecosistema-crafters:
