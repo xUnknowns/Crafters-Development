@@ -1,4 +1,4 @@
-﻿package com.craftersstaff.plugin.listeners;
+package com.craftersstaff.plugin.listeners;
 
 import com.craftersstaff.plugin.CraftersStaffPlugin;
 import com.craftersstaff.plugin.utils.ColorUtils;

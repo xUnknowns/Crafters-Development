@@ -1,4 +1,4 @@
-﻿package com.craftersstaff.plugin.utils;
+package com.craftersstaff.plugin.utils;
 
 import org.bukkit.Bukkit;
 import org.bukkit.Material;

@@ -1,4 +1,4 @@
-﻿package com.craftersstaff.plugin.commands;
+package com.craftersstaff.plugin.commands;
 
 import com.craftersstaff.plugin.managers.ConfigManager;
 import org.bukkit.Bukkit;

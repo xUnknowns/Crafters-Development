@@ -1,4 +1,4 @@
-﻿package com.craftersstaff.plugin.utils;
+package com.craftersstaff.plugin.utils;
 
 import com.craftersstaff.plugin.CraftersStaffPlugin;
 import com.craftersstaff.plugin.managers.DatabaseManager;
