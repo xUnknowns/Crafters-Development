@@ -87,7 +87,7 @@ ban:
     <gray> EXPIRES IN  <white>»</white> <color:#ff5555><bold>PERMANENT</bold></color></gray>
     <gray> PUNISHMENT ID  <white>»</white> <gray>#%craftersban_id%</gray></gray>
     <dark_gray><strikethrough>                                        </strikethrough></dark_gray>
-    <gray> APPEAL AT  <white>»</white> <click:open_url:"%craftersban_appeal_url%"><hover:show_text:"<green>Click to appeal your ban!</green>"><color:#55ff55><underlined>%craftersban_appeal_url%</underlined></color></hover></click></gray>
+    <gray> APPEAL AT  <white>»</white> <color:#55ff55><underlined>%craftersban_appeal_url%</underlined></color></gray>
     <dark_gray><strikethrough>                                        </strikethrough></dark_gray>
 
   temp-kick-screen: |
@@ -103,7 +103,7 @@ ban:
     <gray> REMAINING TIME  <white>»</white> <color:#ffaa00>%craftersban_duration%</color></gray>
     <gray> PUNISHMENT ID  <white>»</white> <gray>#%craftersban_id%</gray></gray>
     <dark_gray><strikethrough>                                        </strikethrough></dark_gray>
-    <gray> APPEAL AT  <white>»</white> <click:open_url:"%craftersban_appeal_url%"><hover:show_text:"<green>Click to appeal your ban!</green>"><color:#55ff55><underlined>%craftersban_appeal_url%</underlined></color></hover></click></gray>
+    <gray> APPEAL AT  <white>»</white> <color:#55ff55><underlined>%craftersban_appeal_url%</underlined></color></gray>
     <dark_gray><strikethrough>                                        </strikethrough></dark_gray>
 
   expired: "<green>Your ban has expired. Welcome back!</green>"
@@ -129,7 +129,7 @@ ipban:
     <gray> EXPIRES IN  <white>»</white> <color:#ff5555><bold>PERMANENT</bold></color></gray>
     <gray> PUNISHMENT ID  <white>»</white> <gray>#%craftersban_id%</gray></gray>
     <dark_gray><strikethrough>                                        </strikethrough></dark_gray>
-    <gray> APPEAL AT  <white>»</white> <click:open_url:"%craftersban_appeal_url%"><hover:show_text:"<green>Click to appeal your ban!</green>"><color:#55ff55><underlined>%craftersban_appeal_url%</underlined></color></hover></click></gray>
+    <gray> APPEAL AT  <white>»</white> <color:#55ff55><underlined>%craftersban_appeal_url%</underlined></color></gray>
     <dark_gray><strikethrough>                                        </strikethrough></dark_gray>
 
   temp-kick-screen: |
@@ -146,7 +146,7 @@ ipban:
     <gray> REMAINING TIME  <white>»</white> <color:#ffaa00>%craftersban_duration%</color></gray>
     <gray> PUNISHMENT ID  <white>»</white> <gray>#%craftersban_id%</gray></gray>
     <dark_gray><strikethrough>                                        </strikethrough></dark_gray>
-    <gray> APPEAL AT  <white>»</white> <click:open_url:"%craftersban_appeal_url%"><hover:show_text:"<green>Click to appeal your ban!</green>"><color:#55ff55><underlined>%craftersban_appeal_url%</underlined></color></hover></click></gray>
+    <gray> APPEAL AT  <white>»</white> <color:#55ff55><underlined>%craftersban_appeal_url%</underlined></color></gray>
     <dark_gray><strikethrough>                                        </strikethrough></dark_gray>
 
 # ###################################################
