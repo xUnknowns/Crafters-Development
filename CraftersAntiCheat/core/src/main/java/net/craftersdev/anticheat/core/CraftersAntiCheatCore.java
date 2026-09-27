@@ -13,7 +13,7 @@ import net.craftersdev.anticheat.core.check.movement.SpeedCheck;
 import net.craftersdev.anticheat.core.data.PlayerDataManager;
 import net.craftersdev.anticheat.core.lag.LagCompensation;
 import net.craftersdev.anticheat.core.trust.TrustScoreManager;
-
+import net.craftersdev.anticheat.core.check.AbstractCheck;
 import java.util.Collection;
 import java.util.Optional;
 import java.util.UUID;

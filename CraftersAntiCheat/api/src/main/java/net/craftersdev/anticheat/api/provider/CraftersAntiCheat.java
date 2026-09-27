@@ -3,7 +3,6 @@ package net.craftersdev.anticheat.api.provider;
 import net.craftersdev.anticheat.api.check.CheckCategory;
 import net.craftersdev.anticheat.api.check.ICheck;
 import net.craftersdev.anticheat.api.data.IPlayerData;
-import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
