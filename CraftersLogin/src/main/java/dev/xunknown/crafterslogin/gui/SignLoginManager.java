@@ -46,9 +46,20 @@ public class SignLoginManager {
         this.plugin = plugin;
         this.database = plugin.getDatabase();
         this.messages = plugin.getMessageManager();
-        this.protocolManager = ProtocolLibrary.getProtocolManager();
-        
-        registerPacketListener();
+
+        ProtocolManager pm = null;
+        if (plugin.getServer().getPluginManager().isPluginEnabled("ProtocolLib")) {
+            try {
+                pm = ProtocolLibrary.getProtocolManager();
+                registerPacketListener(pm);
+                plugin.getLogger().info("[SignLogin] ProtocolLib detected — Sign GUI enabled.");
+            } catch (Exception e) {
+                plugin.getLogger().warning("[SignLogin] Failed to hook ProtocolLib: " + e.getMessage() + ". Sign GUI disabled.");
+            }
+        } else {
+            plugin.getLogger().info("[SignLogin] ProtocolLib not found — Sign GUI disabled. Install ProtocolLib to enable it.");
+        }
+        this.protocolManager = pm;
     }
 
     // =========================================================================
@@ -56,6 +67,10 @@ public class SignLoginManager {
     // =========================================================================
 
     public void openLoginSign(Player player) {
+        if (protocolManager == null) {
+            plugin.getLogger().warning("[SignLogin] Cannot open Sign GUI: ProtocolLib not installed.");
+            return;
+        }
         UUID uuid = player.getUniqueId();
         activeSignModes.put(uuid, false);
         
@@ -70,6 +85,10 @@ public class SignLoginManager {
     }
 
     public void openRegisterSign(Player player) {
+        if (protocolManager == null) {
+            plugin.getLogger().warning("[SignLogin] Cannot open Sign GUI: ProtocolLib not installed.");
+            return;
+        }
         UUID uuid = player.getUniqueId();
         activeSignModes.put(uuid, true);
         firstPinCache.remove(uuid);
@@ -140,8 +159,8 @@ public class SignLoginManager {
         }, 3L);
     }
 
-    private void registerPacketListener() {
-        protocolManager.addPacketListener(new PacketAdapter(plugin, ListenerPriority.NORMAL, PacketType.Play.Client.UPDATE_SIGN) {
+    private void registerPacketListener(ProtocolManager pm) {
+        pm.addPacketListener(new PacketAdapter(plugin, ListenerPriority.NORMAL, PacketType.Play.Client.UPDATE_SIGN) {
             @Override
             public void onPacketReceiving(PacketEvent event) {
                 Player player = event.getPlayer();

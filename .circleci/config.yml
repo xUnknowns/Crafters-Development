@@ -27,7 +27,8 @@ commands:
           command: |
             mkdir -p /tmp/artifacts
             cd << parameters.folder_name >>
-            JAR_FILE=$(find . -type f -name "*.jar" -path "*/target/*" | grep -v 'original-' | grep -v 'javadoc' | grep -v 'sources' | head -n 1)
+            # Seleccionamos el JAR de mayor tamaño, que siempre será el unificado/shaded final y no una API
+            JAR_FILE=$(find . -type f -name "*.jar" -path "*/target/*" ! -name "original-*" ! -name "*-javadoc.jar" ! -name "*-sources.jar" -exec ls -l {} + | sort -k5,5nr | head -n 1 | awk '{print $NF}')
             if [ -n "$JAR_FILE" ]; then cp "$JAR_FILE" /tmp/artifacts/; fi
       - store_artifacts:
           path: /tmp/artifacts

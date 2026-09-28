@@ -5,7 +5,7 @@ api-version: "1.13"
 author: xUnknown
 website: https://craftersdevelopment.pages.dev
 description: Minecraft authentication plugin for Paper/Spigot servers
-softdepend: [PlaceholderAPI, FastLogin, CraftersStaff]
+softdepend: [PlaceholderAPI, FastLogin, CraftersStaff, ProtocolLib]
 
 commands:
   register:
