@@ -7,18 +7,15 @@
 ### One team. One ecosystem. Zero unnecessary paywalls.
 
 [![Discord](https://img.shields.io/badge/Discord-Join%20Us-5865F2?style=flat&logo=discord&logoColor=white)](https://discord.gg/5srYxV4Z4t)
-
 [![Website](https://img.shields.io/badge/Website-craftersdevelopment.pages.dev-2ea44f?style=flat)](https://craftersdevelopment.pages.dev)
-
 [![Java](https://img.shields.io/badge/Java-17%2B-orange?style=flat&logo=openjdk&logoColor=white)](#compatibility-matrix)
-
 [![Minecraft](https://img.shields.io/badge/Minecraft-1.13--1.21.x-brightgreen?style=flat)](#compatibility-matrix)
-
-[![Cost](https://img.shields.io/badge/Cost-Free%20to%20Use-success?style=flat)](#license--copyright)
-
+[![License](https://img.shields.io/badge/License-Apache%202.0-blue?style=flat)](#license--copyright)
 [![Status](https://img.shields.io/badge/Status-Actively%20Maintained-blue?style=flat)](#our-commitment)
 
 **Professional, production-grade Minecraft server infrastructure** staff management, punishment systems, authentication, and (soon) anticheat built by **xUnknowns** for servers that demand reliability without paywalls.
+
+All Crafters Development plugins are distributed under the **Apache License 2.0**.
 
 [Explore the Plugins](#our-plugin-suite) · [Join Our Discord](https://discord.gg/5srYxV4Z4t) · [Support Development](https://www.paypal.com/donate/?hosted_button_id=LWM2RD6DEJZHL)
 
@@ -28,37 +25,37 @@
 
 ## 📋 Table of Contents
 
-- **[About Us](#about-us)
+- [About Us](#about-us)
 
-- **[Ecosystem at a Glance](#ecosystem-at-a-glance)
+- [Ecosystem at a Glance](#ecosystem-at-a-glance)
 
-- **[Our Plugin Suite](#our-plugin-suite)
+- [Our Plugin Suite](#our-plugin-suite)
 
-- **[🛡️ CraftersStaff](#craftersstaff)
+- [🛡️ CraftersStaff](#craftersstaff)
 
-- **[⚖️ CraftersBan](#craftersban)
+- [⚖️ CraftersBan](#craftersban)
 
-- **[🔐 CraftersLogin](#crafterslogin)
+- [🔐 CraftersLogin](#crafterslogin)
 
-- **[🔍 CraftersAnticheat](#craftersanticheat-coming-soon)
+- [🔍 CraftersAnticheat](#craftersanticheat-coming-soon)
 
-- **[Why Crafters Development](#why-crafters-development)
+- [Why Crafters Development](#why-crafters-development)
 
-- **[Core Values](#core-values)
+- [Core Values](#core-values)
 
-- **[Technology & Architecture](#technology--architecture)
+- [Technology & Architecture](#technology--architecture)
 
-- **[Compatibility Matrix](#compatibility-matrix)
+- [Compatibility Matrix](#compatibility-matrix)
 
-- **[Our Commitment](#our-commitment)
+- [Our Commitment](#our-commitment)
 
-- **[About the Developer](#about-the-developer)
+- [About the Developer](#about-the-developer)
 
-- **[Trusted By](#trusted-by)
+- [Trusted By](#trusted-by)
 
-- **[Community & Support](#community--support)
+- [Community & Support](#community--support)
 
-- **[License & Copyright](#license--copyright)
+- [License & Copyright](#license--copyright)
 
 ---
 
@@ -70,25 +67,25 @@
 
 Our philosophy rests on three core principles:
 
-- **🔒 **Security First** every line of code is written with server safety in mind
+- 🔒 **Security First** every line of code is written with server safety in mind
 
-- **⚡ **Performance Driven** zero lag tolerance, optimized for high-player environments
+- ⚡ **Performance Driven** zero lag tolerance, optimized for high-player environments
 
-- **🎯 **User Experience** intuitive interfaces that just work
+- 🎯 **User Experience** intuitive interfaces that just work
 
 Each plugin in the ecosystem works independently or as part of a larger network. Whether you're running a small survival server or a large multi-server Velocity/BungeeCord network, our plugins adapt to your infrastructure through YAML configuration never code changes.
 
-- **✅ Free to download on SpigotMC, Modrinth, and Bukkit/CurseForge
+- ✅ Free to download on SpigotMC, Modrinth, and Bukkit/CurseForge
 
-- **✅ Full compatibility with Spigot, Paper, Purpur, and forks
+- ✅ Full compatibility with Spigot, Paper, Purpur, and forks
 
-- **✅ Network support via Velocity, BungeeCord, and Waterfall
+- ✅ Network support via Velocity, BungeeCord, and Waterfall
 
-- **✅ MySQL or embedded H2/SQLite database your choice
+- ✅ MySQL or embedded H2/SQLite database your choice
 
-- **✅ Non-destructive config merging updates never wipe your settings
+- ✅ Non-destructive config merging updates never wipe your settings
 
-- **✅ Actively maintained with regular updates and Discord support
+- ✅ Actively maintained with regular updates and Discord support
 
 ---
 
@@ -96,8 +93,9 @@ Each plugin in the ecosystem works independently or as part of a larger network.
 
 | 4 | $0 | 100% | ∞ |
 | --- | --- | --- | --- |
-| Core Plugins | Cost to Use | Admin Control | Servers Supported |
-| CraftersStaff, CraftersBan, and CraftersLogin are live and actively updated. CraftersAnticheat is currently in development. All plugins support Minecraft **1.13 → 1.21.x**, with no license limits, activation keys, or server-slot restrictions. |  |  |  |
+| **Core Plugins** | **Cost to Use** | **Admin Control** | **Servers Supported** |
+
+CraftersStaff, CraftersBan, and CraftersLogin are live and actively updated. CraftersAnticheat is currently in development. All plugins support Minecraft **1.13 → 1.21.x**, with no license limits, activation keys, or server-slot restrictions.
 
 ---
 
@@ -208,81 +206,53 @@ The all-in-one moderation suite for Paper, Spigot, BungeeCord, and Velocity netw
 ### Configuration Highlights
 
 ```yaml
-
-# config.yml    core blocks
-
+# config.yml   core blocks
 database:
-
-   type: SQLITE    # SQLITE | MYSQL
-
-
+  type: SQLITE   # SQLITE | MYSQL
 
 network:
-
-   bungee-mode: false
-
-   velocity-mode: false
-
-   sync-staffchat: true
-
-
+  bungee-mode: false
+  velocity-mode: false
+  sync-staffchat: true
 
 features:
-
-   freeze:
-
+  freeze:
+    enabled: true
+    repetitive-alerts:
       enabled: true
-
-      repetitive-alerts:
-
-         enabled: true
-
-         interval: 10
-
-         max-count: 0
-
-   alerts:
-
-      tps:
-
-         enabled: true
-
-         threshold: 15.0
-
-      mining:
-
-         enabled: true
-
-         watched-blocks: [DIAMOND_ORE, DEEPSLATE_DIAMOND_ORE, ANCIENT_DEBRIS]
-
-         threshold: 10
-
-   discord-webhook:
-
-      enabled: false
-
-      url: ""
+      interval: 10
+      max-count: 0
+  alerts:
+    tps:
+      enabled: true
+      threshold: 15.0
+    mining:
+      enabled: true
+      watched-blocks: [DIAMOND_ORE, DEEPSLATE_DIAMOND_ORE, ANCIENT_DEBRIS]
+      threshold: 10
+  discord-webhook:
+    enabled: false
+    url: ""
 ```
 
 ### GUI Preview
 
-<p align="center"> <img src="https://craftersdevelopment.pages.dev/Img/StaffMode.png" alt="Staff Mode Menu" width="30%" /> <img src="https://craftersdevelopment.pages.dev/Img/Reports_Menu.png" alt="Reports Manager GUI" width="30%" /> <img src="https://craftersdevelopment.pages.dev/Img/Notes_Menu.png" alt="Notes History GUI" width="30%" /> </p>
+<p align="center">
+<img src="https://craftersdevelopment.pages.dev/Img/StaffMode.png" alt="Staff Mode Menu" width="30%" />
+  <img src="https://craftersdevelopment.pages.dev/Img/Reports_Menu.png" alt="Reports Manager GUI" width="30%" />
+  <img src="https://craftersdevelopment.pages.dev/Img/Notes_Menu.png" alt="Notes History GUI" width="30%" />
+</p>
 
 ### Developer API
 
 A documented API and four cancellable events (`StaffModeChangeEvent`, `StaffVanishEvent`, `PlayerFreezeEvent`, `PlayerUnfreezeEvent`) let other plugins hook into the moderation lifecycle:
 
 ```java
-
 import com.craftersstaff.api.CraftersStaffAPI;
 
-
-
 boolean inStaffMode = CraftersStaffAPI.isStaffMode(player.getUniqueId());
-
-boolean vanished      = CraftersStaffAPI.isVanished(player.getUniqueId());
-
-boolean frozen         = CraftersStaffAPI.isFrozen(player.getUniqueId());
+boolean vanished    = CraftersStaffAPI.isVanished(player.getUniqueId());
+boolean frozen      = CraftersStaffAPI.isFrozen(player.getUniqueId());
 ```
 
 📖 [Full Wiki](https://craftersdevelopment.pages.dev/wiki-craftersstaff.html) · [Modrinth](https://modrinth.com/plugin/craftersstaff) · [SpigotMC](https://www.spigotmc.org/resources/craftersstaff-8-5-9.132281/) · [Bukkit](https://dev.bukkit.org/projects/craftersstaff)
@@ -372,68 +342,41 @@ A complete, production-ready punishment management system for servers that enfor
 ### Configuration Highlights
 
 ```yaml
-
-# config.yml*
-
+# config.yml
 storage:
-
-   type: "mysql"    # Recommended for proxy networks*
-
-
+  type: "mysql"   # Recommended for proxy networks
 
 punishments:
-
-   broadcast: true
-
-   require-reason: true
-
-   silent-prefix: "-s"
-
-   ip-punishments-enabled: true
-
-
+  broadcast: true
+  require-reason: true
+  silent-prefix: "-s"
+  ip-punishments-enabled: true
 
 appeals:
-
-   enabled: true
-
-   url: "https://discord.gg/5srYxV4Z4t"
+  enabled: true
+  url: "https://discord.gg/5srYxV4Z4t"
 ```
 
 ```yaml
-
-# punishments.yml    predefined templates
-
+# punishments.yml   predefined templates
 templates:
-
-   cheating:
-
-      duration: "30d"
-
-      message: "Unfair Advantage / Cheating"
-
-   spam:
-
-      duration: "2h"
-
-      message: "Chat Spam or Flood"
+  cheating:
+    duration: "30d"
+    message: "Unfair Advantage / Cheating"
+  spam:
+    duration: "2h"
+    message: "Chat Spam or Flood"
 ```
 
 ### Developer API
 
 ```java
-
 RegisteredServiceProvider<CraftersBanAPI> provider =
-
-      Bukkit.getServicesManager().getRegistration(CraftersBanAPI.class);
-
-
+    Bukkit.getServicesManager().getRegistration(CraftersBanAPI.class);
 
 CraftersBanAPI api = provider.getProvider();
-
 api.isActivePunishment(playerUUID, PunishmentType.BAN)
-
-     .thenAccept(isBanned -> { */* ... */* });
+   .thenAccept(isBanned -> { /* ... */ });
 ```
 
 Listen for `PlayerPunishEvent` to react whenever staff issue a sanction.
@@ -452,23 +395,23 @@ A high-performance, autonomous authentication plugin for premium, offline, and h
 
 ### Key Features
 
-- **🛡️ **BCrypt Hashing** (cost 12) plaintext passwords are never stored or transmitted.
+- 🛡️ **BCrypt Hashing** (cost 12) plaintext passwords are never stored or transmitted.
 
-- **🚀 **Redis Sessions** shared session state across proxy servers; no re-login when switching sub-servers.
+- 🚀 **Redis Sessions** shared session state across proxy servers; no re-login when switching sub-servers.
 
-- **🕵️ **Auto Proxy Detection** detects BungeeCord/Velocity automatically, zero config needed.
+- 🕵️ **Auto Proxy Detection** detects BungeeCord/Velocity automatically, zero config needed.
 
-- **⛏️ **Bedrock Support** silent GeyserMC detection; Bedrock players skip the login screen entirely.
+- ⛏️ **Bedrock Support** silent GeyserMC detection; Bedrock players skip the login screen entirely.
 
-- **📱 **Sign GUI Login** a native sign-editor login screen (via ProtocolLib) that defeats chat-logger hacked clients.
+- 📱 **Sign GUI Login** a native sign-editor login screen (via ProtocolLib) that defeats chat-logger hacked clients.
 
-- **🔑 **Google 2FA** optional TOTP two-factor authentication for staff accounts.
+- 🔑 **Google 2FA** optional TOTP two-factor authentication for staff accounts.
 
-- **🔒 **Have I Been Pwned Integration** blocks passwords found in known data breaches, checked via secure k-Anonymity (only a 5-character hash prefix ever leaves the server).
+- 🔒 **Have I Been Pwned Integration** blocks passwords found in known data breaches, checked via secure k-Anonymity (only a 5-character hash prefix ever leaves the server).
 
-- **📧 **Email Password Recovery** self-hosted SMTP, one-time recovery codes.
+- 📧 **Email Password Recovery** self-hosted SMTP, one-time recovery codes.
 
-- **🚫 **Brute-Force Protection** staff warning at 3 fails, temporary IP-ban at 5, optional permanent ban at 10.
+- 🚫 **Brute-Force Protection** staff warning at 3 fails, temporary IP-ban at 5, optional permanent ban at 10.
 
 ### Requirements
 
@@ -533,56 +476,31 @@ A high-performance, autonomous authentication plugin for premium, offline, and h
 ### Configuration Highlights
 
 ```yaml
-
 database:
-
-   type: "H2"    # H2 | SQLITE | MYSQL | MARIADB*
-
-
+  type: "H2"   # H2 | SQLITE | MYSQL | MARIADB
 
 authentication:
-
-   type: "CHAT"    # CHAT | SIGN*
-
-
+  type: "CHAT"   # CHAT | SIGN
 
 security:
-
-   anti-alts:
-
-      enabled: true
-
-      max-accounts-per-ip: 3
-
-   password-complexity:
-
-      enabled: true
-
-      min-length: 8
-
-      require-number: true
-
-   hibp:
-
-      enabled: true
-
-   brute-force:
-
-      enabled: true
-
-      minutes-ban-after-5-fails: 5
-
-      perm-ban-after-10-fails: true
-
-
+  anti-alts:
+    enabled: true
+    max-accounts-per-ip: 3
+  password-complexity:
+    enabled: true
+    min-length: 8
+    require-number: true
+  hibp:
+    enabled: true
+  brute-force:
+    enabled: true
+    minutes-ban-after-5-fails: 5
+    perm-ban-after-10-fails: true
 
 network-sessions:
-
-   enabled: true
-
-   storage: "MEMORY"    # MEMORY | REDIS*
-
-   fallback-timeout-minutes: 60
+  enabled: true
+  storage: "MEMORY"   # MEMORY | REDIS
+  fallback-timeout-minutes: 60
 ```
 
 ### ⚡ CraftersFastAuth (Companion Plugin)
@@ -594,11 +512,8 @@ Premium (Mojang) auto-login requires the free companion plugin **CraftersFastAut
 ### Developer API
 
 ```java
-
 CraftersLoginAPI api = CraftersLogin.getAPI();
-
-boolean registered      = api.isRegistered(player.getUniqueId());
-
+boolean registered    = api.isRegistered(player.getUniqueId());
 boolean authenticated = api.isAuthenticated(player.getUniqueId());
 ```
 
@@ -612,15 +527,15 @@ boolean authenticated = api.isAuthenticated(player.getUniqueId());
 
 The upcoming anticheat component of the ecosystem, designed from the ground up to minimize false positives while keeping server overhead low two goals rarely achieved together in existing solutions.
 
-- **Lightweight detection architecture with minimal TPS impact
+- Lightweight detection architecture with minimal TPS impact
 
-- **Native CraftersStaff integration alerts route directly into the staff-mode UI
+- Native CraftersStaff integration alerts route directly into the staff-mode UI
 
-- **Configurable sensitivity per check type
+- Configurable sensitivity per check type
 
-- **Violation logging with Discord webhook support
+- Violation logging with Discord webhook support
 
-- **Built to scale from small survival servers to large PvP networks
+- Built to scale from small survival servers to large PvP networks
 
 [Follow development updates on Discord →](https://discord.gg/5srYxV4Z4t)
 
@@ -638,7 +553,8 @@ Most Minecraft plugin marketplaces charge for features that should be standard p
 | API access | ✅ Free | ❌ Sometimes gated |
 | Safe config updates | ✅ Always | ❌ Often breaks |
 | Server count limit | ✅ Unlimited | ❌ Licensed per server |
-| The only thing we ask in return is that you consider [supporting development](https://www.paypal.com/donate/?hosted_button_id=LWM2RD6DEJZHL) if our work saves you time or money never a requirement, always appreciated. |  |  |
+
+The only thing we ask in return is that you consider [supporting development](https://www.paypal.com/donate/?hosted_button_id=LWM2RD6DEJZHL) if our work saves you time or money never a requirement, always appreciated.
 
 ---
 
@@ -646,17 +562,17 @@ Most Minecraft plugin marketplaces charge for features that should be standard p
 
 These six principles guide every decision we make, from API design to plugin naming conventions.
 
-1. Free by Default** essential server tools should never require a purchase to unlock. No split editions, no premium upgrades, no feature gating.
+1. **Free by Default** essential server tools should never require a purchase to unlock. No split editions, no premium upgrades, no feature gating.
 
-1. Lean Architecture** fewer dependencies mean fewer failure points. Soft dependencies stay optional; your server boots and runs regardless.
+1. **Lean Architecture** fewer dependencies mean fewer failure points. Soft dependencies stay optional; your server boots and runs regardless.
 
-1. Production-Grade Quality** consistent commands, granular permissions, actionable error messages, and predictable YAML structure.
+1. **Production-Grade Quality** consistent commands, granular permissions, actionable error messages, and predictable YAML structure.
 
-1. Admin-First Control** every behavior is configurable. You define the rules; the plugin enforces them.
+1. **Admin-First Control** every behavior is configurable. You define the rules; the plugin enforces them.
 
-1. Long-Term Maintainability** our non-destructive config-merge system adds new keys automatically while preserving every value you've customized.
+1. **Long-Term Maintainability** our non-destructive config-merge system adds new keys automatically while preserving every value you've customized.
 
-1. Community-Driven** bug reports, feature requests, and translation contributions from real server admins directly shape our roadmap.
+1. **Community-Driven** bug reports, feature requests, and translation contributions from real server admins directly shape our roadmap.
 
 ---
 
@@ -676,21 +592,21 @@ These six principles guide every decision we make, from API design to plugin nam
 
 Built from the ground up for proxy networks:
 
-- **Cross-server communication via plugin messaging channels
+- Cross-server communication via plugin messaging channels
 
-- **Centralized configuration and data storage
+- Centralized configuration and data storage
 
-- **Consistent player experience across every sub-server
+- Consistent player experience across every sub-server
 
 ### Customization
 
-- **Complete message localization (`messages.yml`, fully MiniMessage/hex/legacy-color capable)
+- Complete message localization (`messages.yml`, fully MiniMessage/hex/legacy-color capable)
 
-- **Permission-based feature access
+- Permission-based feature access
 
-- **Per-server configuration for network deployments
+- Per-server configuration for network deployments
 
-- **GUI customization with configurable items, slots, and titles
+- GUI customization with configurable items, slots, and titles
 
 ---
 
@@ -704,7 +620,8 @@ Built from the ground up for proxy networks:
 | BungeeCord / Waterfall | ✅ | ✅ | ✅ |
 | Database | SQLite / MySQL | H2 / MySQL | H2 / SQLite / MySQL / MariaDB |
 | Java | 17+ | 11+ | 17+ (21 recommended) |
-| All plugins install on as many servers as you need no license limits or activation keys. |  |  |  |
+
+All plugins install on as many servers as you need no license limits or activation keys.
 
 ---
 
@@ -730,15 +647,15 @@ With years of experience in Minecraft server administration and Java development
 
 Crafters Development plugins run in production on:
 
-- **Small community servers
+- Small community servers
 
-- **Large networks with thousands of daily players
+- Large networks with thousands of daily players
 
-- **Mini-game networks
+- Mini-game networks
 
-- **RPG and survival servers
+- RPG and survival servers
 
-- **Proxy-based, multi-server ecosystems
+- Proxy-based, multi-server ecosystems
 
 ---
 
@@ -754,73 +671,67 @@ Crafters Development plugins run in production on:
 | 📖 CraftersLogin Wiki | [Documentation](https://craftersdevelopment.pages.dev/wiki-crafterslogin.html) |
 | 📄 Terms of Service | [View](https://craftersdevelopment.pages.dev/terms.html) |
 | 🔒 Privacy Policy | [View](https://craftersdevelopment.pages.dev/privacy.html) |
-| **Getting Help** |  |
 
-- **Check the configuration references above and on each plugin's wiki page
+**Getting Help**
 
-- **Review your server console/logs for error messages
+- Check the configuration references above and on each plugin's wiki page
 
-- **Confirm you're running a matching plugin version for your server software
+- Review your server console/logs for error messages
 
-- **Verify database connectivity, especially for MySQL setups
+- Confirm you're running a matching plugin version for your server software
+
+- Verify database connectivity, especially for MySQL setups
 
 ---
 
 ## License & Copyright
 
-**Copyright 2026 Crafters Development (Crafters Corporation / xUnknowns)**
+**© 2026 Crafters Development (xUnknowns). Licensed under the Apache License 2.0.**
 
-Crafters Development plugins are distributed under the **Apache License, Version 2.0**. A copy of the license is provided in the `LICENSE` file in the repository and applies to the covered project code and files.
+Crafters Development plugins are free and open-source software distributed under the **Apache License, Version 2.0**. You may use, reproduce, modify, and redistribute the covered source code and compiled software, provided that you comply with the terms of the license.
 
-You may use, reproduce, modify, and redistribute the covered software, in source or compiled form, provided that you comply with the Apache License 2.0. When redistributing the software or derivative works, you must include a copy of the license, retain applicable copyright, patent, trademark, and attribution notices, and mark modified files appropriately. If a `NOTICE` file is provided, its applicable notices must also be preserved as required by the license.
+A complete copy of the license is available in the [`LICENSE`](LICENSE) file in this repository. When redistributing the software or derivative works, you must include a copy of the Apache License 2.0, retain applicable copyright, patent, trademark, and attribution notices, and clearly mark modified files.
 
 ### Terms of Use
 
-- **✅ Install and run the plugins on your own servers
+- ✅ Install and run the plugins on any number of servers
 
-- **✅ Use, modify, and redistribute the covered code under the conditions of Apache License 2.0
+- ✅ Use, copy, modify, and redistribute the covered software
 
-- **✅ Share official download links, screenshots, and descriptions
+- ✅ Publish modified versions and derivative works under the Apache License 2.0
 
-- **✅ Publish modified versions or derivative works, provided you comply with Apache License 2.0
+- ✅ Share screenshots, descriptions, and official download links
 
-- **❌ Remove required copyright, license, patent, or attribution notices
+- ❌ Remove required copyright, license, patent, trademark, or attribution notices
 
-- **❌ Imply that Crafters Development endorses your derivative work without permission
+- ❌ Imply that Crafters Development endorses a derivative work without permission
 
 ### Third-Party Libraries
 
-Crafters Development plugins may include or use the following third-party open-source components. Their own license terms continue to apply:
+Crafters Development plugins are built on top of the following open-source components:
 
 | Library | License |
 | --- | --- |
 | H2 Database Engine | MPL 2.0 / EPL 1.0 |
 | HikariCP | Apache License 2.0 |
 | MySQL Connector/J | GPL 2.0 with FOSS Exception |
-| ProtocolLib, PlaceholderAPI, Adventure/MiniMessage, Redis client | Third-party open-source projects — consult each project's license |
+| ProtocolLib, PlaceholderAPI, Adventure/MiniMessage, Redis client | Third-party, open-source see each project for its own license terms |
 
 ### Disclaimer
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, AND NONINFRINGEMENT. See the Apache License 2.0 for the complete warranty disclaimer and limitation of liability.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, AND NONINFRINGEMENT.
 
 ---
 
 <p align="center">
+<img src="https://craftersdevelopment.pages.dev/Crafterslogo_1.png" alt="Crafters Development" width="80" />  
 
-<img src="https://craftersdevelopment.pages.dev/Crafterslogo_1.png" alt="Crafters Development" width="80" />
+  <strong>Crafted with precision. Built for performance. Designed for you.</strong>  
 
+  <sub>Crafters Development   Professional, free Minecraft server infrastructure, by xUnknowns</sub>  
+  
 
-<strong>Crafted with precision. Built for performance. Designed for you.</strong>
-
-
-<sub>Crafters Development Professional, free Minecraft server infrastructure, by xUnknowns</sub>
-
-
-
-<a href="https://craftersdevelopment.pages.dev">Website</a> ·
-
-<a href="https://discord.gg/5srYxV4Z4t">Discord</a> ·
-
-<a href="https://www.paypal.com/donate/?hosted_button_id=LWM2RD6DEJZHL">Support Us</a>
-
+  <a href="https://craftersdevelopment.pages.dev">Website</a> ·
+  <a href="https://discord.gg/5srYxV4Z4t">Discord</a> ·
+  <a href="https://www.paypal.com/donate/?hosted_button_id=LWM2RD6DEJZHL">Support Us</a>
 </p>
