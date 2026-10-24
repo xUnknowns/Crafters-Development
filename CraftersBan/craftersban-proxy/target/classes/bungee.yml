@@ -1,4 +1,0 @@
-name: CraftersBan
-version: "2.1"
-author: xUnknown
-main: dev.xunknown.craftersban.proxy.bungee.CraftersBanBungeeBootstrap
