@@ -181,6 +181,9 @@ public class CachedPunishmentRepository implements PunishmentRepository {
     public int countPlayerPunishments(java.util.UUID uuid, PunishmentType type) { return sqlRepo.countPlayerPunishments(uuid, type); }
 
     @Override
+    public int getNextTypeId(PunishmentType type, boolean permanent) { return sqlRepo.getNextTypeId(type, permanent); }
+
+    @Override
     public List<Punishment> getPunishmentsByStaff(java.util.UUID staffUuid, int limit) { return sqlRepo.getPunishmentsByStaff(staffUuid, limit); }
 
     @Override

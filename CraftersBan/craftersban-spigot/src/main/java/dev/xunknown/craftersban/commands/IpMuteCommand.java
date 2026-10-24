@@ -164,7 +164,7 @@ public class IpMuteCommand implements CommandExecutor {
         mute.setSilent(silent);
 
         // Calculate type-specific sequential ID before insert
-        int nextTypeId = punishmentRepository.countPlayerPunishments(targetUUID, PunishmentType.IP_MUTE) + 1;
+        int nextTypeId = punishmentRepository.getNextTypeId(PunishmentType.IP_MUTE, duration == -1L);
         mute.setTypeId(nextTypeId);
 
         try {

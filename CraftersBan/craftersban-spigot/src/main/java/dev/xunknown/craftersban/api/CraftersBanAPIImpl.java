@@ -126,6 +126,9 @@ public final class CraftersBanAPIImpl implements CraftersBanAPI {
             // Insert to DB asynchronously
             Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
                 try {
+                    int nextTypeId = db.getNextTypeId(punishment.getType(), punishment.isPermanent());
+                    punishment.setTypeId(nextTypeId);
+
                     int id = db.insert(punishment);
                     punishment.setId(id);
 

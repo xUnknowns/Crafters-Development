@@ -114,10 +114,7 @@ public class WarnCommand implements CommandExecutor {
         warn.setActive(true);
         warn.setSilent(silent);
         // Calculate type-specific sequential ID before insert
-        // WARNING: This is subject to a race condition if multiple warnings are issued
-        // to the same player concurrently across the network. A robust solution would 
-        // require atomic increments at the database level or synchronized blocks.
-        int nextTypeId = punishmentRepository.countPlayerPunishments(targetUUID, PunishmentType.WARN) + 1;
+        int nextTypeId = punishmentRepository.getNextTypeId(PunishmentType.WARN, false);
         warn.setTypeId(nextTypeId);
 
         try {

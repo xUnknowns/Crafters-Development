@@ -164,7 +164,7 @@ public class IpBanCommand implements CommandExecutor {
         ban.setSilent(silent);
 
         // Calculate type-specific sequential ID before insert
-        int nextTypeId = punishmentRepository.countPlayerPunishments(targetUUID, PunishmentType.IP_BAN) + 1;
+        int nextTypeId = punishmentRepository.getNextTypeId(PunishmentType.IP_BAN, duration == -1L);
         ban.setTypeId(nextTypeId);
 
         try {

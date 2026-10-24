@@ -126,6 +126,16 @@ public interface PunishmentRepository {
     int countPlayerPunishments(UUID uuid, PunishmentType type);
 
     /**
+     * Gets the next global sequential ID for a specific punishment type and duration scope.
+     * Separates permanent and temporary bans/mutes into independent sequence counters.
+     *
+     * @param type The punishment type
+     * @param permanent True if the punishment has no expiry (-1L), false otherwise
+     * @return The next 1-based sequential ID
+     */
+    int getNextTypeId(PunishmentType type, boolean permanent);
+
+    /**
      * Deactivates all punishments for a UUID applied by a specific staff member
      * (used in rollback operations).
      */

@@ -469,6 +469,34 @@ public class SqlPunishmentRepository implements PunishmentRepository {
     }
 
     @Override
+    public int getNextTypeId(PunishmentType type, boolean permanent) {
+        // Distinguish permanent vs temporary when calculating the next sequential ID
+        String sql;
+        if (type == PunishmentType.BAN || type == PunishmentType.IP_BAN || type == PunishmentType.MUTE || type == PunishmentType.IP_MUTE) {
+            if (permanent) {
+                sql = "SELECT COALESCE(MAX(type_id), 0) + 1 FROM craftersban_punishments WHERE type = ? AND duration = -1";
+            } else {
+                sql = "SELECT COALESCE(MAX(type_id), 0) + 1 FROM craftersban_punishments WHERE type = ? AND duration > 0";
+            }
+        } else {
+            sql = "SELECT COALESCE(MAX(type_id), 0) + 1 FROM craftersban_punishments WHERE type = ?";
+        }
+
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, type.name());
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    return rs.getInt(1);
+                }
+            }
+        } catch (Exception e) {
+            java.util.logging.Logger.getLogger("CraftersBan").warning("[SqlRepo] getNextTypeId failed: " + e.getMessage());
+        }
+        return 1;
+    }
+
+    @Override
     public List<Punishment> getPunishmentsByStaff(java.util.UUID staffUuid, int limit) {
         List<Punishment> list = new ArrayList<>();
         String sql = "SELECT * FROM craftersban_punishments WHERE staff_uuid = ? ORDER BY id DESC LIMIT ?";
