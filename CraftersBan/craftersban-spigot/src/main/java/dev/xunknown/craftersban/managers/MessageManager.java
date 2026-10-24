@@ -94,6 +94,19 @@ public class MessageManager {
         message = message.replace("%craftersban_server%", plugin.getConfigManager().getServerName());
         message = message.replace("%craftersban_network%", plugin.getConfigManager().getNetworkName());
 
+        if (message.contains("%craftersban_total_sanctions%")) {
+            message = message.replace("%craftersban_total_sanctions%", String.valueOf(plugin.getPunishmentRepository().countTotalPunishments()));
+        }
+        if (message.contains("%craftersban_total_permanent_bans%")) {
+            message = message.replace("%craftersban_total_permanent_bans%", String.valueOf(plugin.getPunishmentRepository().countTotalPermanentBans()));
+        }
+        if (message.contains("%craftersban_total_temporary_bans%")) {
+            message = message.replace("%craftersban_total_temporary_bans%", String.valueOf(plugin.getPunishmentRepository().countTotalTemporaryBans()));
+        }
+        if (message.contains("%craftersban_total_ip_bans%")) {
+            message = message.replace("%craftersban_total_ip_bans%", String.valueOf(plugin.getPunishmentRepository().countTotalIpBans()));
+        }
+
         if (shouldApplyPrefix(key)) {
             String prefix = messagesConfig.getString("prefix", "");
             message = prefix + "<dark_gray> \u00bb </dark_gray>" + message;
@@ -314,7 +327,11 @@ public class MessageManager {
                     : plugin.getConfigManager().getServerName()
             )
             .replace("%craftersban_network%", plugin.getConfigManager().getNetworkName())
-            .replace("%craftersban_ip%", punishment.getIp() != null ? punishment.getIp() : "N/A");
+            .replace("%craftersban_ip%", punishment.getIp() != null ? punishment.getIp() : "N/A")
+            .replace("%craftersban_total_sanctions%", String.valueOf(plugin.getPunishmentRepository().countTotalPunishments()))
+            .replace("%craftersban_total_permanent_bans%", String.valueOf(plugin.getPunishmentRepository().countTotalPermanentBans()))
+            .replace("%craftersban_total_temporary_bans%", String.valueOf(plugin.getPunishmentRepository().countTotalTemporaryBans()))
+            .replace("%craftersban_total_ip_bans%", String.valueOf(plugin.getPunishmentRepository().countTotalIpBans()));
     }
 
     private boolean shouldApplyPrefix(String key) {

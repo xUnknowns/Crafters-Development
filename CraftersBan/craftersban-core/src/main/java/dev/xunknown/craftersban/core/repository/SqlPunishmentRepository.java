@@ -497,6 +497,58 @@ public class SqlPunishmentRepository implements PunishmentRepository {
     }
 
     @Override
+    public int countTotalPunishments() {
+        String sql = "SELECT COUNT(*) FROM craftersban_punishments";
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            if (rs.next()) return rs.getInt(1);
+        } catch (Exception e) {
+            java.util.logging.Logger.getLogger("CraftersBan").warning("[SqlRepo] countTotalPunishments failed: " + e.getMessage());
+        }
+        return 0;
+    }
+
+    @Override
+    public int countTotalPermanentBans() {
+        String sql = "SELECT COUNT(*) FROM craftersban_punishments WHERE type = 'BAN' AND duration = -1";
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            if (rs.next()) return rs.getInt(1);
+        } catch (Exception e) {
+            java.util.logging.Logger.getLogger("CraftersBan").warning("[SqlRepo] countTotalPermanentBans failed: " + e.getMessage());
+        }
+        return 0;
+    }
+
+    @Override
+    public int countTotalTemporaryBans() {
+        String sql = "SELECT COUNT(*) FROM craftersban_punishments WHERE type = 'BAN' AND duration > 0";
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            if (rs.next()) return rs.getInt(1);
+        } catch (Exception e) {
+            java.util.logging.Logger.getLogger("CraftersBan").warning("[SqlRepo] countTotalTemporaryBans failed: " + e.getMessage());
+        }
+        return 0;
+    }
+
+    @Override
+    public int countTotalIpBans() {
+        String sql = "SELECT COUNT(*) FROM craftersban_punishments WHERE type = 'IP_BAN'";
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            if (rs.next()) return rs.getInt(1);
+        } catch (Exception e) {
+            java.util.logging.Logger.getLogger("CraftersBan").warning("[SqlRepo] countTotalIpBans failed: " + e.getMessage());
+        }
+        return 0;
+    }
+
+    @Override
     public List<Punishment> getPunishmentsByStaff(java.util.UUID staffUuid, int limit) {
         List<Punishment> list = new ArrayList<>();
         String sql = "SELECT * FROM craftersban_punishments WHERE staff_uuid = ? ORDER BY id DESC LIMIT ?";

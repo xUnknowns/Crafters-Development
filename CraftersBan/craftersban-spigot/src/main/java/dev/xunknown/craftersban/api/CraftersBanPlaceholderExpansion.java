@@ -46,6 +46,23 @@ public class CraftersBanPlaceholderExpansion extends PlaceholderExpansion {
 
     @Override
     public @Nullable String onRequest(OfflinePlayer player, @NotNull String params) {
+        // ─── Global Server Statistics (work without a player) ────────────────
+        if (params.equalsIgnoreCase("total_punishments") || params.equalsIgnoreCase("total_sanctions")) {
+            return String.valueOf(db.countTotalPunishments());
+        }
+
+        if (params.equalsIgnoreCase("total_perm_bans") || params.equalsIgnoreCase("total_permanent_bans")) {
+            return String.valueOf(db.countTotalPermanentBans());
+        }
+
+        if (params.equalsIgnoreCase("total_temp_bans") || params.equalsIgnoreCase("total_temporary_bans")) {
+            return String.valueOf(db.countTotalTemporaryBans());
+        }
+
+        if (params.equalsIgnoreCase("total_ip_bans") || params.equalsIgnoreCase("total_ipbans")) {
+            return String.valueOf(db.countTotalIpBans());
+        }
+
         if (player == null) return "";
 
         UUID uuid = player.getUniqueId();
@@ -180,6 +197,24 @@ public class CraftersBanPlaceholderExpansion extends PlaceholderExpansion {
         }
 
         // ─── Statistics placeholders ──────────────────────────────────────
+        if (params.equals("player_total_sanctions") || params.equals("player_total_punishments")) {
+            return String.valueOf(db.getHistoryCount(uuid));
+        }
+
+        if (params.equals("player_perm_bans") || params.equals("player_permanent_bans")) {
+            return String.valueOf(db.getPlayerPunishments(uuid, PunishmentType.BAN, 0, Integer.MAX_VALUE)
+                .stream().filter(Punishment::isPermanent).count());
+        }
+
+        if (params.equals("player_temp_bans") || params.equals("player_temporary_bans")) {
+            return String.valueOf(db.getPlayerPunishments(uuid, PunishmentType.BAN, 0, Integer.MAX_VALUE)
+                .stream().filter(p -> !p.isPermanent()).count());
+        }
+
+        if (params.equals("player_ip_bans")) {
+            return String.valueOf(db.countPlayerPunishments(uuid, PunishmentType.IP_BAN));
+        }
+
         if (params.equals("total_bans")) {
             return String.valueOf(db.countPlayerPunishments(uuid, PunishmentType.BAN)
                 + db.countPlayerPunishments(uuid, PunishmentType.IP_BAN));

@@ -94,7 +94,7 @@ public class KickCommand implements CommandExecutor {
         kick.setSilent(silent);
 
         // Calculate type-specific sequential ID before insert
-        int nextTypeId = punishmentRepository.countPlayerPunishments(targetOnline.getUniqueId(), PunishmentType.KICK) + 1;
+        int nextTypeId = punishmentRepository.getNextTypeId(PunishmentType.KICK, false);
         kick.setTypeId(nextTypeId);
 
         try {

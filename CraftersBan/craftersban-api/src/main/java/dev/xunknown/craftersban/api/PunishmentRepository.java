@@ -136,6 +136,26 @@ public interface PunishmentRepository {
     int getNextTypeId(PunishmentType type, boolean permanent);
 
     /**
+     * Counts the total number of all punishments in the system globally.
+     */
+    int countTotalPunishments();
+
+    /**
+     * Counts the total number of permanent bans in the system globally.
+     */
+    int countTotalPermanentBans();
+
+    /**
+     * Counts the total number of temporary bans in the system globally.
+     */
+    int countTotalTemporaryBans();
+
+    /**
+     * Counts the total number of IP bans in the system globally.
+     */
+    int countTotalIpBans();
+
+    /**
      * Deactivates all punishments for a UUID applied by a specific staff member
      * (used in rollback operations).
      */
