@@ -30,7 +30,9 @@ public class StaffMenuBuilder {
         String title = ColorUtils.translate(menuConfig.getString("menu-title", "&6&lOnline Players"));
         int size = menuConfig.getInt("size", 54);
         
-        Inventory inv = Bukkit.createInventory(null, size, title);
+        StaffMenuHolder holder = StaffMenuHolder.menu(StaffMenuHolder.Kind.PLAYER_LIST);
+        Inventory inv = Bukkit.createInventory(holder, size, title);
+        holder.attach(inv);
 
         // The frame comes from items.yml; whatever it paints is skipped by the head layout, so a
         // custom border never hides a player.
@@ -250,10 +252,12 @@ public class StaffMenuBuilder {
     
     public Inventory createStaffDetailMenu(Player target) {
         FileConfiguration menuConfig = plugin.getConfigManager().getConfig("menus/staff_detail");
-        String title = ColorUtils.translate(menuConfig.getString("menu-title", "&6&lDetails of %player%").replace("%player_name%", target.getName()));
+        String title = ColorUtils.translate(menuConfig.getString("menu-title", "&6&lDetails of %player_name%").replace("%player_name%", target.getName()));
         int size = menuConfig.getInt("size", 27);
         
-        Inventory inv = Bukkit.createInventory(null, size, title);
+        StaffMenuHolder holder = StaffMenuHolder.menu(StaffMenuHolder.Kind.STAFF_DETAIL).target(target);
+        Inventory inv = Bukkit.createInventory(holder, size, title);
+        holder.attach(inv);
         
         // Fill items from config (filler)
         paintFiller(inv, menuConfig, size, "BLUE_STAINED_GLASS_PANE");
@@ -372,7 +376,9 @@ public class StaffMenuBuilder {
         FileConfiguration config = plugin.getConfigManager().getConfig("menus/staff_list");
         String title = ColorUtils.translate(config.getString("menu-title", "&6&lStaff Online"));
         int size = config.getInt("size", 54);
-        Inventory inv = Bukkit.createInventory(null, size, title);
+        StaffMenuHolder holder = StaffMenuHolder.menu(StaffMenuHolder.Kind.STAFF_LIST);
+        Inventory inv = Bukkit.createInventory(holder, size, title);
+        holder.attach(inv);
 
         Set<Integer> reserved = new HashSet<>();
         reserved.addAll(paintFiller(inv, config, size, "GRAY_STAINED_GLASS_PANE"));

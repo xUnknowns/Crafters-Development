@@ -67,6 +67,7 @@ public class CraftersStaffPlugin extends JavaPlugin {
     private StaffGate staffGate;
     private RecordsClient records;
     private final StaffLocalState localState = new StaffLocalState();
+    private PlayerActionsMenuManager playerActionsMenuManager;
 
     public Injector getInjector() {
         return injector;
@@ -379,6 +380,10 @@ public class CraftersStaffPlugin extends JavaPlugin {
         getServer().getPluginManager().registerEvents(new StaffGuardListener(this), this);
         getServer().getPluginManager().registerEvents(new ChatListener(this), this);
         getServer().getPluginManager().registerEvents(new MiningListener(this), this);
+        // One manager for the whole plugin: it is a listener, so creating it per interaction used
+        // to register the same handler again and again.
+        playerActionsMenuManager = new PlayerActionsMenuManager(this);
+        getServer().getPluginManager().registerEvents(playerActionsMenuManager, this);
         getServer().getPluginManager().registerEvents(new PlayerActionsListener(this), this);
         
         // Inyectar y registrar MultiverseListener (NookureStaff DI)
@@ -543,6 +548,10 @@ public class CraftersStaffPlugin extends JavaPlugin {
 
     public ReportManager getReportManager() {
         return injector.getInstance(ReportManager.class);
+    }
+
+    public PlayerActionsMenuManager getPlayerActionsMenuManager() {
+        return playerActionsMenuManager;
     }
 
     public UpdateChecker getUpdateChecker() {

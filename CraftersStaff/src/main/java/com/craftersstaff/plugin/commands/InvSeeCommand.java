@@ -18,7 +18,8 @@ public class InvSeeCommand implements CommandExecutor {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!(sender instanceof Player)) {
-            sender.sendMessage(configManager.getMessage("general.must-be-player"));
+            sender.sendMessage(configManager.getMessage("general.menu-player-only",
+                    "&cThat command opens a menu, so only a player can run it."));
             return true;
         }
 

@@ -5,6 +5,7 @@ import com.craftersstaff.plugin.gate.RecordsException;
 import com.craftersstaff.plugin.objects.Report;
 import com.craftersstaff.plugin.utils.ColorUtils;
 import com.craftersstaff.plugin.utils.ConsoleUtil;
+import com.craftersstaff.plugin.utils.StaffMenuHolder;
 import com.craftersstaff.plugin.utils.VersionUtils;
 import org.bukkit.Bukkit;
 import org.bukkit.command.Command;
@@ -33,14 +34,13 @@ public class ReportCommand implements CommandExecutor, TabCompleter, Listener {
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
-        if (!(sender instanceof Player)) {
-            sender.sendMessage(plugin.getConfigManager().getMessage("general.must-be-player"));
-            return true;
-        }
-
-        Player player = (Player) sender;
-
+        // Both entry points without arguments open the manager menu, so only a player can use them.
         if (args.length == 0) {
+            if (!(sender instanceof Player player)) {
+                sender.sendMessage(plugin.getConfigManager().getMessage("general.menu-player-only",
+                        "&cThat command opens a menu, so only a player can run it."));
+                return true;
+            }
             if (player.hasPermission("craftersstaff.report.admin")) {
                 plugin.getReportManager().openReportsMenu(player);
             } else {
@@ -50,6 +50,11 @@ public class ReportCommand implements CommandExecutor, TabCompleter, Listener {
         }
 
         if (args[0].equalsIgnoreCase("list")) {
+            if (!(sender instanceof Player player)) {
+                sender.sendMessage(plugin.getConfigManager().getMessage("general.menu-player-only",
+                        "&cThat command opens a menu, so only a player can run it."));
+                return true;
+            }
             if (!player.hasPermission("craftersstaff.report.admin")) {
                 player.sendMessage(plugin.getConfigManager().getMessage("general.no-permission"));
                 return true;
@@ -59,7 +64,13 @@ public class ReportCommand implements CommandExecutor, TabCompleter, Listener {
         }
 
         if (args.length < 3) {
-            sendUsage(player);
+            sendUsage(sender);
+            return true;
+        }
+
+        // A report is signed by the player who files it, so it cannot come from the console.
+        if (!(sender instanceof Player player)) {
+            sender.sendMessage(plugin.getConfigManager().getMessage("general.must-be-player"));
             return true;
         }
 
@@ -109,12 +120,12 @@ public class ReportCommand implements CommandExecutor, TabCompleter, Listener {
         return true;
     }
 
-    private void sendUsage(Player player) {
-        player.sendMessage(ColorUtils.translate("&cUsage: /report <player> <category> <explanation>"));
+    private void sendUsage(CommandSender sender) {
+        sender.sendMessage(ColorUtils.translate("&cUsage: /report <player> <category> <explanation>"));
         List<String> categories = plugin.getConfig().getStringList("features.reports.categories");
-        player.sendMessage(ColorUtils.translate("&7Categories: &f" + String.join(", ", categories)));
-        if (player.hasPermission("craftersstaff.report.admin")) {
-            player.sendMessage(ColorUtils.translate("&e/report list &7- View reports menu"));
+        sender.sendMessage(ColorUtils.translate("&7Categories: &f" + String.join(", ", categories)));
+        if (sender.hasPermission("craftersstaff.report.admin")) {
+            sender.sendMessage(ColorUtils.translate("&e/report list &7- View reports menu"));
         }
     }
 
@@ -136,10 +147,8 @@ public class ReportCommand implements CommandExecutor, TabCompleter, Listener {
 
     @EventHandler
     public void onMenuClick(InventoryClickEvent event) {
-        org.bukkit.configuration.file.FileConfiguration cfg = plugin.getConfigManager().getConfig("menus/reports");
-        String base = cfg.getString("menu-title", "&8Reports Manager - Page %page%");
-        String prefix = base.split("%craftersstaff_page%")[0].replace("&", "§");
-        if (!event.getView().getTitle().startsWith(ColorUtils.translate(prefix))) return;
+        StaffMenuHolder menu = StaffMenuHolder.of(event.getInventory());
+        if (menu == null || menu.kind() != StaffMenuHolder.Kind.REPORTS) return;
 
         event.setCancelled(true);
 
@@ -161,11 +170,10 @@ public class ReportCommand implements CommandExecutor, TabCompleter, Listener {
             player.closeInventory();
             return;
         } else if (event.getSlot() == nextSlot && item.getType() == nextMat) {
-            int page = getPageFromTitle(event.getView().getTitle());
-            plugin.getReportManager().openReportsMenu(player, page + 1);
+            plugin.getReportManager().openReportsMenu(player, menu.page() + 1);
             return;
         } else if (event.getSlot() == prevSlot && item.getType() == prevMat) {
-            int page = Math.max(0, getPageFromTitle(event.getView().getTitle()) - 1);
+            int page = Math.max(0, menu.page() - 1);
             plugin.getReportManager().openReportsMenu(player, page);
             return;
         }
@@ -191,7 +199,7 @@ public class ReportCommand implements CommandExecutor, TabCompleter, Listener {
         // The row lives in the core now, so the click turns into a read before it decides.
         final UUID selectedId = reportId;
         final ClickType click = event.getClick();
-        final int page = getPageFromTitle(event.getView().getTitle());
+        final int page = menu.page();
 
         plugin.getReportManager().getReport(selectedId).whenComplete((found, failure) ->
                 Bukkit.getScheduler().runTask(plugin, () -> {
@@ -306,16 +314,6 @@ public class ReportCommand implements CommandExecutor, TabCompleter, Listener {
         Throwable causeForLog = cause == null ? failure : cause;
         ConsoleUtil.warn(plugin, "A report operation failed: " + causeForLog.getMessage());
         player.sendMessage(ColorUtils.translate("&cThe reports database is not available right now."));
-    }
-    
-    private int getPageFromTitle(String title) {
-        String digits = title.replaceAll("[^0-9]", "");
-        try {
-            int oneBased = Integer.parseInt(digits);
-            return Math.max(0, oneBased - 1);
-        } catch (Exception e) {
-            return 0;
-        }
     }
 }
 

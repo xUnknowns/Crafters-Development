@@ -6,6 +6,7 @@ import com.craftersstaff.plugin.gate.RecordsException;
 import com.craftersstaff.plugin.gate.RecordsWire;
 import com.craftersstaff.plugin.objects.Report;
 import com.craftersstaff.plugin.utils.ColorUtils;
+import com.craftersstaff.plugin.utils.StaffMenuHolder;
 import com.craftersstaff.plugin.utils.VersionUtils;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
@@ -178,7 +179,9 @@ public class ReportManager {
                 .replace("%craftersstaff_page%", String.valueOf(page + 1)));
         int size = menuConfig.getInt("size", 54);
 
-        Inventory inv = Bukkit.createInventory(null, size, title);
+        StaffMenuHolder holder = StaffMenuHolder.menu(StaffMenuHolder.Kind.REPORTS).page(page);
+        Inventory inv = Bukkit.createInventory(holder, size, title);
+        holder.attach(inv);
 
         if (menuConfig.contains("items.filler")) {
             String materialName = menuConfig.getString("items.filler.material", "BLACK_STAINED_GLASS_PANE");

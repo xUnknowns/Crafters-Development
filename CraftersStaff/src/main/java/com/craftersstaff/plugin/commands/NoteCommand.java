@@ -7,6 +7,7 @@ import com.craftersstaff.plugin.managers.NoteManager;
 import com.craftersstaff.plugin.objects.Note;
 import com.craftersstaff.plugin.utils.ColorUtils;
 import com.craftersstaff.plugin.utils.ConsoleUtil;
+import com.craftersstaff.plugin.utils.StaffMenuHolder;
 import org.bukkit.Bukkit;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
@@ -43,24 +44,42 @@ public class NoteCommand implements CommandExecutor, Listener, TabCompleter {
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
-        if (!(sender instanceof Player)) {
-            sender.sendMessage(plugin.getConfigManager().getMessage("general.must-be-player"));
-            return true;
-        }
-
-        Player player = (Player) sender;
-
-        if (!player.hasPermission("craftersstaff.note")) {
-            player.sendMessage(plugin.getConfigManager().getMessage("general.no-permission"));
+        if (!sender.hasPermission("craftersstaff.note")) {
+            sender.sendMessage(plugin.getConfigManager().getMessage("general.no-permission"));
             return true;
         }
 
         if (args.length == 0) {
-            sendHelp(player);
+            sendHelp(sender);
             return true;
         }
 
         String sub = args[0].toLowerCase();
+
+        // /note info only prints text, so the console can read it too.
+        if (sub.equals("info")) {
+            showCompletedNotes(sender, args);
+            return true;
+        }
+
+        if (!(sender instanceof Player)) {
+            // An unknown subcommand gets the help a player would see, not a refusal.
+            boolean known = sub.equals("list") || sub.equals("add") || sub.equals("accept")
+                    || sub.equals("deny") || sub.equals("remove");
+            if (!known) {
+                sendHelp(sender);
+                return true;
+            }
+            // The rest either open a menu or act on the sender's own session.
+            sender.sendMessage(plugin.getConfigManager().getMessage(
+                    sub.equals("list") ? "general.menu-player-only" : "general.must-be-player",
+                    sub.equals("list")
+                            ? "&cThat command opens a menu, so only a player can run it."
+                            : "&cOnly a player can run this command."));
+            return true;
+        }
+
+        Player player = (Player) sender;
 
         switch (sub) {
             case "list":
@@ -192,78 +211,6 @@ public class NoteCommand implements CommandExecutor, Listener, TabCompleter {
                 break;
             }
 
-            case "info": {
-                if (!player.hasPermission("craftersstaff.note.list")) {
-                    player.sendMessage(plugin.getConfigManager().getMessage("general.no-permission"));
-                    return true;
-                }
-                if (args.length < 2) {
-                    player.sendMessage(ColorUtils.translate("&cUsage: /note info <player> [page]"));
-                    return true;
-                }
-                final String targetInfo = args[1];
-                int requested = 1;
-                if (args.length >= 3) {
-                    try {
-                        requested = Integer.parseInt(args[2]);
-                    } catch (NumberFormatException ignored) {
-                        requested = 1;
-                    }
-                }
-                final int pageIndex = Math.max(0, requested - 1);
-
-                plugin.getNoteManager().history(targetInfo, pageIndex).whenComplete((data, failure) ->
-                        Bukkit.getScheduler().runTask(plugin, () -> {
-                            if (failure != null) {
-                                noteFailure(player, failure);
-                                return;
-                            }
-                            if (!player.isOnline()) {
-                                return;
-                            }
-                            if (data.isEmpty()) {
-                                player.sendMessage(ColorUtils.translate("&cNo completed notes found for " + targetInfo + "."));
-                                return;
-                            }
-                            int page = data.page();
-                            int totalPages = Math.max(1, data.totalPages());
-
-                            player.sendMessage(ColorUtils.translate("&8§m----------------------------------------"));
-                            player.sendMessage(ColorUtils.translate("&6Staff &7» &fUser Notes &7for &e" + targetInfo + " &7(Page " + (page + 1) + "/" + totalPages + ")"));
-
-                            SimpleDateFormat sdf = new SimpleDateFormat("dd/MM/yyyy HH:mm");
-
-                            for (Note n : data.items()) {
-                                long completedAt = n.getCompletedAt() > 0 ? n.getCompletedAt() : n.getTimestamp();
-                                String dateStr = sdf.format(new Date(completedAt));
-
-                                player.sendMessage(ColorUtils.translate("&7» &fUser Note &e#" + n.getNumericId() + " &7for &e" + targetInfo));
-                                player.sendMessage(ColorUtils.translate("&7» &fCompleted: &e" + dateStr));
-                                player.sendMessage(ColorUtils.translate("&7» &fStaff: &b" + n.getStaffName()));
-                                player.sendMessage(ColorUtils.translate("&7» &fNote: &f" + n.getContent()));
-                                player.sendMessage(" ");
-                            }
-
-                            TextComponent nav = new TextComponent("");
-                            if (page > 0) {
-                                TextComponent prev = new TextComponent(ColorUtils.translate("&a[Anterior] "));
-                                prev.setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/note info " + targetInfo + " " + page));
-                                nav.addExtra(prev);
-                            }
-                            if (page + 1 < totalPages) {
-                                TextComponent next = new TextComponent(ColorUtils.translate("&a[Siguiente]"));
-                                next.setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/note info " + targetInfo + " " + (page + 2)));
-                                nav.addExtra(next);
-                            }
-                            if (nav.getExtra() != null && !nav.getExtra().isEmpty()) {
-                                player.spigot().sendMessage(nav);
-                            }
-                            player.sendMessage(ColorUtils.translate("&8§m----------------------------------------"));
-                            log(player, "NOTE_INFO", "Viewed completed notes for " + targetInfo + " page " + (page + 1));
-                        }));
-                break;
-            }
-
             case "remove":
                  player.sendMessage(ColorUtils.translate("&cPlease use /note list and Left-Click to remove notes."));
                  break;
@@ -287,24 +234,111 @@ public class NoteCommand implements CommandExecutor, Listener, TabCompleter {
         return Collections.emptyList();
     }
 
-    private void sendHelp(Player player) {
-        player.sendMessage(ColorUtils.translate("&6&lNote System"));
-        player.sendMessage(ColorUtils.translate("&e/note list &7- Open notes menu"));
-        player.sendMessage(ColorUtils.translate("&e/note add <player> <text> &7- Add a note"));
-        player.sendMessage(ColorUtils.translate("&e/note accept &7- Accept a request to attend a note"));
-        player.sendMessage(ColorUtils.translate("&e/note deny <reason> &7- Deny a pending request"));
-        player.sendMessage(ColorUtils.translate("&e/note info <player> [page] &7- View completed notes"));
+    private void sendHelp(CommandSender sender) {
+        sender.sendMessage(ColorUtils.translate("&6&lNote System"));
+        sender.sendMessage(ColorUtils.translate("&e/note list &7- Open notes menu"));
+        sender.sendMessage(ColorUtils.translate("&e/note add <player> <text> &7- Add a note"));
+        sender.sendMessage(ColorUtils.translate("&e/note accept &7- Accept a request to attend a note"));
+        sender.sendMessage(ColorUtils.translate("&e/note deny <reason> &7- Deny a pending request"));
+        sender.sendMessage(ColorUtils.translate("&e/note info <player> [page] &7- View completed notes"));
+    }
+
+    /**
+     * {@code /note info <player> [page]}.
+     *
+     * <p>It prints text instead of opening an inventory, so the console gets the same answer a
+     * player does; only the clickable page links are player-only.</p>
+     */
+    private void showCompletedNotes(CommandSender sender, String[] args) {
+        if (!sender.hasPermission("craftersstaff.note.list")) {
+            sender.sendMessage(plugin.getConfigManager().getMessage("general.no-permission"));
+            return;
+        }
+        if (args.length < 2) {
+            sender.sendMessage(ColorUtils.translate("&cUsage: /note info <player> [page]"));
+            return;
+        }
+
+        final String targetInfo = args[1];
+        int requested = 1;
+        if (args.length >= 3) {
+            try {
+                requested = Integer.parseInt(args[2]);
+            } catch (NumberFormatException ignored) {
+                requested = 1;
+            }
+        }
+        final int pageIndex = Math.max(0, requested - 1);
+
+        plugin.getNoteManager().history(targetInfo, pageIndex).whenComplete((data, failure) ->
+                Bukkit.getScheduler().runTask(plugin, () -> {
+                    if (failure != null) {
+                        noteFailure(sender, failure);
+                        return;
+                    }
+                    if (!stillListening(sender)) {
+                        return;
+                    }
+                    if (data.isEmpty()) {
+                        sender.sendMessage(ColorUtils.translate("&cNo completed notes found for " + targetInfo + "."));
+                        return;
+                    }
+                    int page = data.page();
+                    int totalPages = Math.max(1, data.totalPages());
+
+                    sender.sendMessage(ColorUtils.translate("&8§m----------------------------------------"));
+                    sender.sendMessage(ColorUtils.translate("&6Staff &7» &fUser Notes &7for &e" + targetInfo + " &7(Page " + (page + 1) + "/" + totalPages + ")"));
+
+                    SimpleDateFormat sdf = new SimpleDateFormat("dd/MM/yyyy HH:mm");
+
+                    for (Note n : data.items()) {
+                        long completedAt = n.getCompletedAt() > 0 ? n.getCompletedAt() : n.getTimestamp();
+                        String dateStr = sdf.format(new Date(completedAt));
+
+                        sender.sendMessage(ColorUtils.translate("&7» &fUser Note &e#" + n.getNumericId() + " &7for &e" + targetInfo));
+                        sender.sendMessage(ColorUtils.translate("&7» &fCompleted: &e" + dateStr));
+                        sender.sendMessage(ColorUtils.translate("&7» &fStaff: &b" + n.getStaffName()));
+                        sender.sendMessage(ColorUtils.translate("&7» &fNote: &f" + n.getContent()));
+                        sender.sendMessage(" ");
+                    }
+
+                    if (sender instanceof Player viewer) {
+                        TextComponent nav = new TextComponent("");
+                        if (page > 0) {
+                            TextComponent prev = new TextComponent(ColorUtils.translate("&a[Anterior] "));
+                            prev.setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/note info " + targetInfo + " " + page));
+                            nav.addExtra(prev);
+                        }
+                        if (page + 1 < totalPages) {
+                            TextComponent next = new TextComponent(ColorUtils.translate("&a[Siguiente]"));
+                            next.setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/note info " + targetInfo + " " + (page + 2)));
+                            nav.addExtra(next);
+                        }
+                        if (nav.getExtra() != null && !nav.getExtra().isEmpty()) {
+                            viewer.spigot().sendMessage(nav);
+                        }
+                    } else {
+                        sender.sendMessage(ColorUtils.translate("&7Pages: /note info " + targetInfo + " <page>"));
+                    }
+                    sender.sendMessage(ColorUtils.translate("&8§m----------------------------------------"));
+                    if (sender instanceof Player actor) {
+                        log(actor, "NOTE_INFO", "Viewed completed notes for " + targetInfo + " page " + (page + 1));
+                    }
+                }));
+    }
+
+    /** A player who logged out stops receiving output; the console always listens. */
+    private boolean stillListening(CommandSender sender) {
+        return !(sender instanceof Player player) || player.isOnline();
     }
 
     @EventHandler
     public void onMenuClick(InventoryClickEvent event) {
-        org.bukkit.configuration.file.FileConfiguration cfg = plugin.getConfigManager().getConfig("menus/notes");
-        String base = cfg.getString("menu-title", "&8Notes Manager - Page %page%");
-        String prefix = base.split("%craftersstaff_page%")[0].replace("&", "§");
-        if (!event.getView().getTitle().startsWith(ColorUtils.translate(prefix))) return;
-        
+        StaffMenuHolder notesMenu = StaffMenuHolder.of(event.getInventory());
+        if (notesMenu == null || notesMenu.kind() != StaffMenuHolder.Kind.NOTES) return;
+
         event.setCancelled(true);
-        
+
         if (!(event.getWhoClicked() instanceof Player)) return;
         Player player = (Player) event.getWhoClicked();
         org.bukkit.inventory.ItemStack item = event.getCurrentItem();
@@ -325,12 +359,10 @@ public class NoteCommand implements CommandExecutor, Listener, TabCompleter {
         }
         
         if (event.getSlot() == nextSlot && item.getType() == nextMat) {
-            int page = getPageFromTitle(event.getView().getTitle());
-            plugin.getNoteManager().openNotesMenu(player, page + 1);
+            plugin.getNoteManager().openNotesMenu(player, notesMenu.page() + 1);
             return;
         } else if (event.getSlot() == prevSlot && item.getType() == prevMat) {
-            int page = getPageFromTitle(event.getView().getTitle());
-            plugin.getNoteManager().openNotesMenu(player, Math.max(0, page - 1));
+            plugin.getNoteManager().openNotesMenu(player, Math.max(0, notesMenu.page() - 1));
             return;
         }
         
@@ -375,7 +407,7 @@ public class NoteCommand implements CommandExecutor, Listener, TabCompleter {
                 return;
             }
 
-            final int page = getPageFromTitle(event.getView().getTitle());
+            final int page = notesMenu.page();
             final boolean left = event.isLeftClick();
             final boolean right = event.isRightClick();
             final boolean shift = event.isShiftClick();
@@ -560,7 +592,7 @@ public class NoteCommand implements CommandExecutor, Listener, TabCompleter {
      * <p>The codes are the contract of {@code records.rs}; the text stays in {@code messages.yml}
      * or, when there is no key for it, in the fallback of {@code getMessage}.</p>
      */
-    private void noteFailure(Player player, Throwable failure) {
+    private void noteFailure(CommandSender receiver, Throwable failure) {
         Throwable cause = failure instanceof CompletionException && failure.getCause() != null
                 ? failure.getCause()
                 : failure;
@@ -568,26 +600,26 @@ public class NoteCommand implements CommandExecutor, Listener, TabCompleter {
             RecordsException rejection = (RecordsException) cause;
             switch (rejection.code()) {
                 case "records.self-note":
-                    player.sendMessage(plugin.getConfigManager().getMessage("notes.self-note-error", "&cYou cannot add a note to yourself."));
+                    receiver.sendMessage(plugin.getConfigManager().getMessage("notes.self-note-error", "&cYou cannot add a note to yourself."));
                     return;
                 case "records.empty-target":
-                    player.sendMessage(ColorUtils.translate("&cYou must name the player this note belongs to."));
+                    receiver.sendMessage(ColorUtils.translate("&cYou must name the player this note belongs to."));
                     return;
                 case "records.empty-content":
                 case "records.too-long":
-                    player.sendMessage(ColorUtils.translate("&cThat note is empty or too long."));
+                    receiver.sendMessage(ColorUtils.translate("&cThat note is empty or too long."));
                     return;
                 case "records.not-found":
-                    player.sendMessage(plugin.getConfigManager().getMessage("notes.request.exists-error", "&cNote no longer exists."));
+                    receiver.sendMessage(plugin.getConfigManager().getMessage("notes.request.exists-error", "&cNote no longer exists."));
                     return;
                 case "records.not-owner":
-                    player.sendMessage(ColorUtils.translate("&cYou can only change your own notes."));
+                    receiver.sendMessage(ColorUtils.translate("&cYou can only change your own notes."));
                     return;
                 case "records.note-closed":
-                    player.sendMessage(ColorUtils.translate("&cThat note is already completed."));
+                    receiver.sendMessage(ColorUtils.translate("&cThat note is already completed."));
                     return;
                 case "records.bad-status":
-                    player.sendMessage(ColorUtils.translate("&cThat status does not exist."));
+                    receiver.sendMessage(ColorUtils.translate("&cThat status does not exist."));
                     return;
                 default:
                     break;
@@ -595,21 +627,7 @@ public class NoteCommand implements CommandExecutor, Listener, TabCompleter {
         }
         Throwable causeForLog = cause == null ? failure : cause;
         ConsoleUtil.warn(plugin, "A note operation failed: " + causeForLog.getMessage());
-        player.sendMessage(ColorUtils.translate("&cThe notes database is not available right now."));
-    }
-
-
-    private int getPageFromTitle(String title) {
-        try {
-            String clean = title.replaceAll("(?i)§[0-9a-fk-or]", "");
-            String[] parts = clean.split("Page ");
-            if (parts.length > 1) {
-                return Integer.parseInt(parts[1].trim()) - 1;
-            }
-        } catch (Exception e) {
-            // Ignore
-        }
-        return 0;
+        receiver.sendMessage(ColorUtils.translate("&cThe notes database is not available right now."));
     }
 }
 

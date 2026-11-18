@@ -2,6 +2,7 @@ package com.craftersstaff.plugin.listeners;
 
 import com.craftersstaff.plugin.CraftersStaffPlugin;
 import com.craftersstaff.plugin.utils.StaffMenuBuilder;
+import com.craftersstaff.plugin.utils.StaffMenuHolder;
 import com.craftersstaff.plugin.utils.VersionUtils;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
@@ -27,66 +28,28 @@ public class StaffMenuListener implements Listener {
     
     @EventHandler
     public void onInventoryDrag(InventoryDragEvent event) {
-        if (!(event.getWhoClicked() instanceof Player)) return;
-        String title = event.getView().getTitle();
-        
-        String rawTitle = org.bukkit.ChatColor.stripColor(title);
-        String prefix = org.bukkit.ChatColor.stripColor(com.craftersstaff.plugin.utils.ColorUtils.translate(plugin.getConfigManager().getConfig("config").getString("settings.prefix", "&8[&6CraftersStaff&8]")));
-        
-        String staffListTitle = org.bukkit.ChatColor.stripColor(com.craftersstaff.plugin.utils.ColorUtils.translate(plugin.getConfigManager().getConfig("menus/staff_list").getString("menu-title", "&6&lStaff Online")));
-        if (staffListTitle.startsWith(prefix)) staffListTitle = staffListTitle.replace(prefix, "").trim();
-        staffListTitle = staffListTitle.replace("[CraftersStaff]", "").trim();
-        
-        String playerListTitle = org.bukkit.ChatColor.stripColor(com.craftersstaff.plugin.utils.ColorUtils.translate(plugin.getConfigManager().getConfig("menus/player_list").getString("menu-title", "&6&lOnline Players")));
-        if (playerListTitle.startsWith(prefix)) playerListTitle = playerListTitle.replace(prefix, "").trim();
-        playerListTitle = playerListTitle.replace("[CraftersStaff]", "").trim();
-        
-        String detailTitleFormat = org.bukkit.ChatColor.stripColor(com.craftersstaff.plugin.utils.ColorUtils.translate(plugin.getConfigManager().getConfig("menus/staff_detail").getString("menu-title", "&6&lDetails of %player%")));
-        String[] detailParts = detailTitleFormat.split("%player_name%");
-        String detailPrefix = detailParts[0];
-        if (detailPrefix.startsWith(prefix)) detailPrefix = detailPrefix.replace(prefix, "").trim();
-        detailPrefix = detailPrefix.replace("[CraftersStaff]", "").trim();
-        
-        if (rawTitle.equals(playerListTitle) || rawTitle.equals(staffListTitle) || rawTitle.startsWith(detailPrefix)) {
+        // The menu carries its holder, so the drag is cancelled whoever opened it and whatever the
+        // title says. Reading the title here is what used to throw once an admin made the format
+        // just the placeholder.
+        if (StaffMenuHolder.of(event.getInventory()) != null) {
             event.setCancelled(true);
         }
     }
 
     @EventHandler
     public void onInventoryClick(InventoryClickEvent event) {
-        if (!(event.getWhoClicked() instanceof Player)) return;
-        Player player = (Player) event.getWhoClicked();
-        String title = event.getView().getTitle();
+        if (!(event.getWhoClicked() instanceof Player player)) return;
 
-        String rawTitle = org.bukkit.ChatColor.stripColor(title);
-        String prefix = org.bukkit.ChatColor.stripColor(com.craftersstaff.plugin.utils.ColorUtils.translate(plugin.getConfigManager().getConfig("config").getString("settings.prefix", "&8[&6CraftersStaff&8]")));
-        
-        // Clean Staff List Title
-        String staffListTitle = org.bukkit.ChatColor.stripColor(com.craftersstaff.plugin.utils.ColorUtils.translate(plugin.getConfigManager().getConfig("menus/staff_list").getString("menu-title", "&6&lStaff Online")));
-        if (staffListTitle.startsWith(prefix)) staffListTitle = staffListTitle.replace(prefix, "").trim();
-        staffListTitle = staffListTitle.replace("[CraftersStaff]", "").trim();
+        StaffMenuHolder menu = StaffMenuHolder.of(event.getInventory());
+        if (menu == null) return;
 
-        // Clean Player List Title (use same source as builder)
-        String playerListTitle = org.bukkit.ChatColor.stripColor(com.craftersstaff.plugin.utils.ColorUtils.translate(plugin.getConfigManager().getConfig("menus/player_list").getString("menu-title", "&6&lOnline Players")));
-        if (playerListTitle.startsWith(prefix)) playerListTitle = playerListTitle.replace(prefix, "").trim();
-        playerListTitle = playerListTitle.replace("[CraftersStaff]", "").trim();
-        
-        // Clean Detail Title Format logic (use same source as builder)
-        String detailTitleFormat = org.bukkit.ChatColor.stripColor(com.craftersstaff.plugin.utils.ColorUtils.translate(plugin.getConfigManager().getConfig("menus/staff_detail").getString("menu-title", "&6&lDetails of %player%")));
-        String[] detailParts = detailTitleFormat.split("%player_name%");
-        String detailPrefix = detailParts[0];
-        if (detailPrefix.startsWith(prefix)) detailPrefix = detailPrefix.replace(prefix, "").trim();
-        detailPrefix = detailPrefix.replace("[CraftersStaff]", "").trim();
-        
-        if (rawTitle.equals(playerListTitle)) {
-            event.setCancelled(true);
-            handlePlayerListClick(event, player);
-        } else if (rawTitle.equals(staffListTitle)) {
-            event.setCancelled(true);
-            handleStaffListClick(event, player);
-        } else if (rawTitle.startsWith(detailPrefix)) {
-             event.setCancelled(true);
-             handleStaffDetailClick(event, player);
+        event.setCancelled(true);
+
+        switch (menu.kind()) {
+            case PLAYER_LIST -> handlePlayerListClick(event, player);
+            case STAFF_LIST -> handleStaffListClick(event, player);
+            case STAFF_DETAIL -> handleStaffDetailClick(event, player, menu.target());
+            default -> { }
         }
     }
 
@@ -128,7 +91,7 @@ public class StaffMenuListener implements Listener {
         }
     }
     
-    private void handleStaffDetailClick(InventoryClickEvent event, Player player) {
+    private void handleStaffDetailClick(InventoryClickEvent event, Player player, Player targetFromMenu) {
         ItemStack item = event.getCurrentItem();
         if (item == null) return;
         
@@ -160,27 +123,10 @@ public class StaffMenuListener implements Listener {
             return;
         }
         
-        String title = event.getView().getTitle();
-        String prefixConfig = com.craftersstaff.plugin.utils.ColorUtils.translate(
-                plugin.getConfigManager().getConfig("config").getString("settings.prefix", "&8[&6CraftersStaff&8]"));
-
-        String format = plugin.getConfigManager().getConfig("menus/staff_detail").getString("menu-title", "&6&lDetails of %player%");
-        String[] parts = format.split("%player_name%");
-        String prefix = com.craftersstaff.plugin.utils.ColorUtils.translate(parts[0]);
-        
-        if (prefix.startsWith(prefixConfig)) prefix = prefix.replace(prefixConfig, "").trim();
-        prefix = prefix.replace("[CraftersStaff]", "").trim();
-
-        String targetName = title.substring(prefix.length()).trim();
-        if (parts.length > 1) {
-             String suffix = com.craftersstaff.plugin.utils.ColorUtils.translate(parts[1]);
-             if (targetName.endsWith(suffix)) {
-                 targetName = targetName.substring(0, targetName.length() - suffix.length()).trim();
-             }
-        }
-        
-        Player target = Bukkit.getPlayer(targetName);
-        if (target == null) {
+        // The target travels inside the menu, so a renamed title can neither point to a different
+        // player nor blow up while it is parsed.
+        Player target = targetFromMenu;
+        if (target == null || !target.isOnline()) {
             player.closeInventory();
             player.sendMessage(plugin.getConfigManager().getMessage("general.player-not-found"));
             return;
@@ -274,9 +220,7 @@ public class StaffMenuListener implements Listener {
             }
             
             // Open player actions menu
-            com.craftersstaff.plugin.managers.PlayerActionsMenuManager menuManager = 
-                new com.craftersstaff.plugin.managers.PlayerActionsMenuManager(plugin);
-            menuManager.openMenu(player, target);
+            plugin.getPlayerActionsMenuManager().openMenu(player, target);
         }
     }
 

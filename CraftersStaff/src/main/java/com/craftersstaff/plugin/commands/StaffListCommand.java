@@ -20,7 +20,8 @@ public class StaffListCommand implements CommandExecutor {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!(sender instanceof Player)) {
-            sender.sendMessage(plugin.getConfigManager().getMessage("general.must-be-player"));
+            sender.sendMessage(plugin.getConfigManager().getMessage("general.menu-player-only",
+                    "&cThat command opens a menu, so only a player can run it."));
             return true;
         }
 

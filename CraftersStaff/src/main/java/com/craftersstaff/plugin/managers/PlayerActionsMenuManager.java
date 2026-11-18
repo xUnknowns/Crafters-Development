@@ -3,6 +3,7 @@ package com.craftersstaff.plugin.managers;
 import com.craftersstaff.plugin.CraftersStaffPlugin;
 import com.craftersstaff.plugin.utils.ColorUtils;
 import com.craftersstaff.plugin.utils.ConsoleUtil;
+import com.craftersstaff.plugin.utils.StaffMenuHolder;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.configuration.ConfigurationSection;
@@ -17,31 +18,19 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
-import java.util.UUID;
 @SuppressWarnings("deprecation")
 
 public class PlayerActionsMenuManager implements Listener {
 
     private final CraftersStaffPlugin plugin;
-    private final Map<UUID, Player> targetMap = new HashMap<>();
 
     public PlayerActionsMenuManager(CraftersStaffPlugin plugin) {
         this.plugin = plugin;
-        plugin.getServer().getPluginManager().registerEvents(this, plugin);
     }
 
     private FileConfiguration getMenuConfig() {
         return plugin.getConfigManager().getConfig("menus/player_actions");
-    }
-
-    /** Returns the translated menu title prefix (before %player_name%) for comparison. */
-    private String getMenuTitlePrefix() {
-        String raw = getMenuConfig().getString("menu-title", "<#f5b841><b>Actions:</b> <white>%player_name%</white>");
-        String[] parts = raw.split("%player_name%");
-        return ColorUtils.translate(parts[0]).trim();
     }
 
     public void openMenu(Player staff, Player target) {
@@ -51,7 +40,11 @@ public class PlayerActionsMenuManager implements Listener {
                         .replace("%player_name%", target.getName()));
         int size = menuConfig.getInt("size", 27);
 
-        Inventory inv = Bukkit.createInventory(null, size, title);
+        // The target travels inside the menu, so a click never has to read a name back from the
+        // title (and never has to be looked up in a map that could go stale).
+        StaffMenuHolder holder = StaffMenuHolder.menu(StaffMenuHolder.Kind.PLAYER_ACTIONS).target(target);
+        Inventory inv = Bukkit.createInventory(holder, size, title);
+        holder.attach(inv);
 
         // Frame: items.filler keeps the same key name used by every other menu.
         ConfigurationSection decorationSection = menuConfig.getConfigurationSection("items.filler");
@@ -107,30 +100,22 @@ public class PlayerActionsMenuManager implements Listener {
             }
         }
 
-        targetMap.put(staff.getUniqueId(), target);
         staff.openInventory(inv);
-    }
-
-    /** Checks if the given inventory title belongs to this menu. */
-    private boolean isOurMenu(String title) {
-        String prefix = getMenuTitlePrefix();
-        return title.startsWith(prefix);
     }
 
     @EventHandler
     public void onInventoryDrag(InventoryDragEvent event) {
-        if (!(event.getWhoClicked() instanceof Player)) return;
-        if (isOurMenu(event.getView().getTitle())) {
+        if (StaffMenuHolder.of(event.getInventory()) != null) {
             event.setCancelled(true);
         }
     }
 
     @EventHandler
     public void onInventoryClick(InventoryClickEvent event) {
-        if (!(event.getWhoClicked() instanceof Player)) return;
-        Player staff = (Player) event.getWhoClicked();
+        if (!(event.getWhoClicked() instanceof Player staff)) return;
 
-        if (!isOurMenu(event.getView().getTitle())) return;
+        StaffMenuHolder menu = StaffMenuHolder.of(event.getInventory());
+        if (menu == null || menu.kind() != StaffMenuHolder.Kind.PLAYER_ACTIONS) return;
 
         // Always cancelled: no item can be taken out of the menu.
         event.setCancelled(true);
@@ -138,11 +123,10 @@ public class PlayerActionsMenuManager implements Listener {
         ItemStack clicked = event.getCurrentItem();
         if (clicked == null || !clicked.hasItemMeta()) return;
 
-        Player target = targetMap.get(staff.getUniqueId());
+        Player target = menu.target();
         if (target == null || !target.isOnline()) {
             staff.sendMessage(plugin.getConfigManager().getMessage("menu-actions.target-offline"));
             staff.closeInventory();
-            targetMap.remove(staff.getUniqueId());
             return;
         }
 
@@ -162,7 +146,6 @@ public class PlayerActionsMenuManager implements Listener {
                 staff.sendMessage(plugin.getConfigManager().getMessage("freeze.unfrozen")
                         .replace("%craftersstaff_target%", target.getName()));
             }
-            targetMap.remove(staff.getUniqueId());
         }
         // Teleport action
         else if (slot == menuConfig.getInt("items.teleport.slot", 12)) {
@@ -170,13 +153,11 @@ public class PlayerActionsMenuManager implements Listener {
             staff.teleport(target.getLocation());
             staff.sendMessage(plugin.getConfigManager().getMessage("freeze.staff-notify-teleport")
                     .replace("%player_name%", target.getName()));
-            targetMap.remove(staff.getUniqueId());
         }
         // View Inventory action
         else if (slot == menuConfig.getInt("items.inventory.slot", 14)) {
             staff.closeInventory();
             staff.openInventory(target.getInventory());
-            targetMap.remove(staff.getUniqueId());
         }
         // Kill action
         else if (slot == menuConfig.getInt("items.kill.slot", 16)) {
@@ -184,13 +165,11 @@ public class PlayerActionsMenuManager implements Listener {
             target.setHealth(0.0);
             staff.sendMessage(plugin.getConfigManager().getMessage("menu-actions.kill-success")
                     .replace("%craftersstaff_target%", target.getName()));
-            targetMap.remove(staff.getUniqueId());
         }
         // Ban action
         else if (slot == menuConfig.getInt("items.ban.slot", 22)) {
             staff.closeInventory();
             executeBan(staff, target);
-            targetMap.remove(staff.getUniqueId());
         }
     }
 

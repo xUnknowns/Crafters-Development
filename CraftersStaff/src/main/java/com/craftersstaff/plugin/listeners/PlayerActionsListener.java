@@ -13,7 +13,7 @@ public class PlayerActionsListener implements Listener {
     private final PlayerActionsMenuManager menuManager;
 
     public PlayerActionsListener(CraftersStaffPlugin plugin) {
-        this.menuManager = new PlayerActionsMenuManager(plugin);
+        this.menuManager = plugin.getPlayerActionsMenuManager();
     }
 
     @EventHandler

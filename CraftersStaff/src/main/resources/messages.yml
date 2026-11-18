@@ -26,6 +26,7 @@ general:
   player-not-found: "<#ff5555>» <gray>No player by that name is online."
   self-action-error: "<#ff5555>» <gray>You cannot do that to yourself."
   must-be-player: "<#ff5555>» <gray>Only a player can run this command."
+  menu-player-only: "<#ff5555>» <gray>That command opens a menu, so only a player can run it."
   cooldown: "<#ff5555>» <gray>Hold on. Try again in <white>%craftersstaff_time%s</white>."
   reload-success: "<#55ff55>» <gray>Configuration reloaded."
   reload-error: "<#ff5555>» <gray>Reload failed. Check the console for the reason."
