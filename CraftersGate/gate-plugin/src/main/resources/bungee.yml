@@ -1,0 +1,5 @@
+name: CraftersGate
+main: com.craftersgate.proxy.bungee.CraftersGateBungee
+version: '${project.version}'
+author: xUnknowns
+description: Translation layer and native Rust core for Crafters satellite plugins

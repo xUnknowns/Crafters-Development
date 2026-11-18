@@ -1,0 +1,136 @@
+package com.craftersgate.proxy.velocity;
+
+import com.craftersgate.api.GatePlatform;
+import com.craftersgate.api.GateVersions;
+import com.craftersgate.plugin.bus.GateBusFrame;
+import com.craftersgate.plugin.natives.NativeGate;
+import com.craftersgate.plugin.natives.NativeLoader;
+import com.craftersgate.proxy.ProxyGate;
+import com.google.inject.Inject;
+import com.velocitypowered.api.event.Subscribe;
+import com.velocitypowered.api.event.proxy.ProxyInitializeEvent;
+import com.velocitypowered.api.event.proxy.ProxyShutdownEvent;
+import com.velocitypowered.api.plugin.Plugin;
+import com.velocitypowered.api.plugin.annotation.DataDirectory;
+import com.velocitypowered.api.proxy.ProxyServer;
+import org.slf4j.Logger;
+
+import java.io.IOException;
+import java.nio.file.Path;
+
+/**
+ * CraftersGate on Velocity.
+ *
+ * <p>The proxy runs the Rust core and nothing else: no YAML is created, no message file is copied,
+ * and no world is touched. Effects that need a world are sent to the backend hosting the player on
+ * the {@code craftersgate:bus} channel, which every backend CraftersGate answers on.</p>
+ *
+ * <p>This class is loaded only when the JAR is dropped into {@code plugins/} of a Velocity proxy;
+ * a Paper server never looks at it, which is why one JAR can carry all three descriptors.</p>
+ */
+@Plugin(
+        id = "craftersgate",
+        name = "CraftersGate",
+        version = CraftersGateVelocity.VERSION,
+        description = "Native Rust core and proxy bus for the Crafters satellite plugins",
+        authors = {"xUnknowns"},
+        url = "https://craftersdevelopment.pages.dev/")
+public final class CraftersGateVelocity {
+
+    /** Must match {@code project.version}; the annotation cannot read Maven properties. */
+    public static final String VERSION = "1.2";
+
+    private static final String PREFIX = "[CraftersGate] ";
+
+    private final ProxyServer server;
+    private final Logger logger;
+    private final Path dataDirectory;
+
+    private ProxyGate gate;
+    private VelocityTransport transport;
+
+    @Inject
+    public CraftersGateVelocity(ProxyServer server, Logger logger, @DataDirectory Path dataDirectory) {
+        this.server = server;
+        this.logger = logger;
+        this.dataDirectory = dataDirectory;
+    }
+
+    @Subscribe
+    public void onProxyInitialize(ProxyInitializeEvent event) {
+        GatePlatform platform = GatePlatform.current();
+        if (!platform.isSupported()) {
+            logger.error(PREFIX + "No native binary is packaged for {} / {} (arch must be x86_64).",
+                    System.getProperty("os.name"), System.getProperty("os.arch"));
+            return;
+        }
+
+        try {
+            Path library = NativeLoader.extract(
+                    dataDirectory, platform, getClass().getClassLoader(),
+                    logger::info, message -> logger.warn(message));
+            logger.info(PREFIX + "Native library staged at {}", library);
+
+            if (!NativeGate.loadQuietly(library, logger::error)) {
+                return;
+            }
+
+            int protocol = NativeGate.protocolVersion();
+            if (protocol != GateVersions.PROTOCOL_VERSION) {
+                logger.error(PREFIX + "Protocol mismatch: binary speaks v{} but the plugin expects "
+                        + "v{}. The JAR and the native library must ship together.",
+                        protocol, GateVersions.PROTOCOL_VERSION);
+                return;
+            }
+
+            transport = new VelocityTransport(server, logger);
+            gate = new ProxyGate(log(), transport);
+            transport.bind(gate);
+
+            server.getEventManager().register(this, transport);
+            server.getChannelRegistrar().register(VelocityTransport.CHANNEL);
+            gate.announce(VERSION);
+
+            logger.info(PREFIX + "Proxy mode: CraftersStaff runs here, CraftersGate must be on every "
+                    + "backend. No file is created in this folder.");
+        } catch (IOException failure) {
+            logger.error(PREFIX + "Could not prepare the native core", failure);
+        }
+    }
+
+    @Subscribe
+    public void onProxyShutdown(ProxyShutdownEvent event) {
+        if (transport != null) {
+            server.getChannelRegistrar().unregister(VelocityTransport.CHANNEL);
+        }
+        logger.info(PREFIX + "Disabled.");
+    }
+
+    /** The proxy gate, for a satellite that wants to dispatch envelopes. */
+    public ProxyGate gate() {
+        return gate;
+    }
+
+    private ProxyGate.Log log() {
+        return new ProxyGate.Log() {
+            @Override
+            public void info(String message) {
+                logger.info(message);
+            }
+
+            @Override
+            public void warn(String message, Throwable error) {
+                if (error == null) {
+                    logger.warn(message);
+                } else {
+                    logger.warn(message, error);
+                }
+            }
+        };
+    }
+
+    /** Exposed for diagnostics: the bus channel as seen by Velocity. */
+    public String channelId() {
+        return GateBusFrame.CHANNEL;
+    }
+}

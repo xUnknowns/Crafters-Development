@@ -1,0 +1,25 @@
+[package]
+name = "crafters-gate-native"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "JNI cdylib exposing the CraftersGate native core to the JVM"
+
+[lib]
+# Produces crafters_gate.dll on Windows and libcrafters_gate.so on Linux.
+name = "crafters_gate"
+crate-type = ["cdylib"]
+
+[dependencies]
+gate-protocol = { workspace = true }
+gate-store = { workspace = true }
+gate-yaml = { workspace = true }
+jni = { workspace = true }
+# The records pool owns its own reactor: JNI calls are synchronous, so the future has to be
+# driven to completion on a worker thread pool that outlives every individual call.
+tokio = { version = "1", features = ["rt-multi-thread"] }
+
+[features]
+default = []

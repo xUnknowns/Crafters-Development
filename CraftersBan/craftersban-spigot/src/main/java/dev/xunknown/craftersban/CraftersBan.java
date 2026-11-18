@@ -166,10 +166,15 @@ public class CraftersBan extends JavaPlugin {
 
         // ── 8. PlaceholderAPI ─────────────────────────────────────────────
         if (Bukkit.getPluginManager().getPlugin("PlaceholderAPI") != null) {
-            injector.getInstance(dev.xunknown.craftersban.api.CraftersBanPlaceholderExpansion.class).register();
+            new dev.xunknown.craftersban.api.CraftersBanPlaceholderExpansion(this, punishmentRepository).register();
             getLogger().info("[PAPI] PlaceholderAPI expansion registered.");
         } else {
-            getLogger().info("[PAPI] PlaceholderAPI not found — placeholders disabled.");
+            getLogger().warning("╔════════════════════════════════════════════════════════════════╗");
+            getLogger().warning("║ [CraftersBan] ¡PlaceholderAPI no está instalado!               ║");
+            getLogger().warning("║ Los placeholders (%craftersban_...%) NO funcionarán.          ║");
+            getLogger().warning("║ Para habilitarlos, instala PlaceholderAPI en tu servidor:      ║");
+            getLogger().warning("║ https://www.spigotmc.org/resources/placeholderapi.6245/        ║");
+            getLogger().warning("╚════════════════════════════════════════════════════════════════╝");
         }
 
         getLogger().info("--------------------------------------------------");

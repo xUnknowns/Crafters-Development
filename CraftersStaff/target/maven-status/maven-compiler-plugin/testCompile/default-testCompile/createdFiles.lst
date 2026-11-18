@@ -1,1 +1,5 @@
+com\craftersstaff\plugin\gate\StaffEnvelopesTest.class
+com\craftersstaff\plugin\managers\StaffInventorySnapshotTest.class
 com\craftersstaff\plugin\utils\ColorUtilsTest.class
+com\craftersstaff\plugin\gate\RecordsWireTest.class
+com\craftersstaff\plugin\gate\RecordsEnvelopesTest.class

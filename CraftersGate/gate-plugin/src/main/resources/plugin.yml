@@ -1,0 +1,8 @@
+name: CraftersGate
+version: '${project.version}'
+main: com.craftersgate.plugin.CraftersGatePlugin
+description: Translation layer and native Rust core for Crafters satellite plugins
+author: xUnknowns
+website: https://craftersdevelopment.pages.dev/
+api-version: '1.16'
+load: STARTUP

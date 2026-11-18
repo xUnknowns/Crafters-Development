@@ -1,12 +1,15 @@
 package com.craftersstaff.plugin.utils;
 
 import com.craftersstaff.plugin.CraftersStaffPlugin;
-import com.craftersstaff.plugin.managers.DatabaseManager;
+import com.craftersstaff.plugin.gate.RecordsClient;
+import com.craftersstaff.plugin.gate.RecordsWire;
+import com.craftersstaff.proxy.shared.StaffCommands;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.messaging.PluginMessageListener;
 
 import java.io.*;
+import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -29,6 +32,7 @@ public class StaffNetworkMessageListener implements PluginMessageListener {
     private static final String PERSISTENCE_SAVE = "PERSISTENCE_SAVE";
     private static final String PERSISTENCE_RESTORE = "PERSISTENCE_RESTORE";
     private static final String PERSISTENCE_RESPONSE = "PERSISTENCE_RESPONSE";
+    private static final String COMMAND_REQUEST = "COMMAND_REQUEST";
 
     private final CraftersStaffPlugin plugin;
     private final Set<UUID> pendingModeRequests = ConcurrentHashMap.newKeySet();
@@ -163,6 +167,9 @@ public class StaffNetworkMessageListener implements PluginMessageListener {
                 case PERSISTENCE_RESPONSE:
                     handlePersistenceResponse(in);
                     break;
+                case COMMAND_REQUEST:
+                    handleCommandRequest(in);
+                    break;
                 default:
                     break;
             }
@@ -222,17 +229,36 @@ public class StaffNetworkMessageListener implements PluginMessageListener {
         }
         String originServer = in.readUTF();
         UUID target = UUID.fromString(in.readUTF());
-        DatabaseManager.StaffState state = plugin.getDatabaseManager().loadStaffState(target.toString()).join();
+
+        RecordsClient client = plugin.getRecords();
+        if (client == null || !client.isReady()) {
+            replyStaffMode(carrier, originServer, target, null);
+            return;
+        }
+
+        // The read is a database round trip, so the answer is sent once it lands instead of
+        // blocking the thread that delivered the plugin message.
+        client.loadState(target).whenComplete((state, failure) ->
+                Bukkit.getScheduler().runTask(plugin, () ->
+                        replyStaffMode(carrier, originServer, target,
+                                failure == null ? state : null)));
+    }
+
+    private void replyStaffMode(Player carrier, String originServer, UUID target,
+                                RecordsWire.PlayerState state) {
+        if (carrier == null || !carrier.isOnline()) {
+            return;
+        }
         try (ByteArrayOutputStream byteOut = new ByteArrayOutputStream();
              DataOutputStream out = new DataOutputStream(byteOut)) {
             out.writeUTF(STAFF_MODE_RESPONSE);
             out.writeUTF(originServer);
             out.writeUTF(target.toString());
-            if (state != null) {
-                out.writeBoolean(state.staffMode);
-                out.writeBoolean(state.vanishMode);
-                out.writeBoolean(state.freezeMode);
-                out.writeUTF(state.serverName);
+            if (state != null && state.found()) {
+                out.writeBoolean(state.staff());
+                out.writeBoolean(state.vanish());
+                out.writeBoolean(state.freeze());
+                out.writeUTF(state.server());
             } else {
                 out.writeBoolean(false);
                 out.writeBoolean(false);
@@ -240,6 +266,7 @@ public class StaffNetworkMessageListener implements PluginMessageListener {
                 out.writeUTF("");
             }
             carrier.sendPluginMessage(plugin, CHANNEL, byteOut.toByteArray());
+        } catch (IOException ignored) {
         }
     }
 
@@ -251,7 +278,11 @@ public class StaffNetworkMessageListener implements PluginMessageListener {
         boolean vanish = in.readBoolean();
         boolean freeze = in.readBoolean();
         String originServer = in.readUTF();
-        plugin.getDatabaseManager().savePlayerData(target.toString(), active, vanish, freeze, originServer);
+        RecordsClient client = plugin.getRecords();
+        if (client != null) {
+            client.saveState(target, active, vanish, freeze, originServer)
+                    .exceptionally(failure -> null);
+        }
     }
 
     private void handleProxyHello(DataInputStream in) throws IOException {
@@ -328,6 +359,61 @@ public class StaffNetworkMessageListener implements PluginMessageListener {
         if (plugin.getConfig().getBoolean("settings.debug", false)) {
             ConsoleUtil.debug(plugin, "[Network] Received " + messageType + " from proxy");
         }
+    }
+
+    /**
+     * Runs a command forwarded by the proxy.
+     *
+     * <p>When the proxy owns the catalogue, the staff member may be standing on a different backend
+     * than the target, so the command is replayed on the executor when it is local and on the
+     * console otherwise. Only names from the satellite catalogue are accepted: the channel is an
+     * internal bridge, not a remote console.</p>
+     */
+    private void handleCommandRequest(DataInputStream in) throws IOException {
+        String executorId = in.readUTF();
+        String executorName = in.readUTF();
+        String line = in.readUTF();
+
+        if (!isStaffCommand(line)) {
+            ConsoleUtil.info(plugin, "[Network] Refused command from proxy: " + line);
+            return;
+        }
+
+        plugin.getServer().getScheduler().runTask(plugin, () -> {
+            Player executor = null;
+            if (!executorId.isEmpty()) {
+                try {
+                    executor = Bukkit.getPlayer(UUID.fromString(executorId));
+                } catch (IllegalArgumentException ignored) {
+                    executor = null;
+                }
+            }
+            if (executor != null && executor.isOnline()) {
+                executor.performCommand(line);
+                return;
+            }
+            Bukkit.dispatchCommand(Bukkit.getConsoleSender(), line);
+            ConsoleUtil.info(plugin, "[Network] Ran /" + line + " on behalf of " + executorName);
+        });
+    }
+
+    private static boolean isStaffCommand(String line) {
+        if (line.isEmpty()) {
+            return false;
+        }
+        int space = line.indexOf(' ');
+        String name = (space < 0 ? line : line.substring(0, space)).toLowerCase(Locale.ROOT);
+        for (StaffCommands.Definition definition : StaffCommands.ALL) {
+            if (definition.name().equals(name)) {
+                return true;
+            }
+            for (String alias : definition.aliases()) {
+                if (alias.equals(name)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private void handlePersistenceSave(DataInputStream in) throws IOException {

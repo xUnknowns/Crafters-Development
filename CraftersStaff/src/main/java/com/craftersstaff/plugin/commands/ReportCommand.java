@@ -1,6 +1,7 @@
 package com.craftersstaff.plugin.commands;
 
 import com.craftersstaff.plugin.CraftersStaffPlugin;
+import com.craftersstaff.plugin.gate.RecordsException;
 import com.craftersstaff.plugin.objects.Report;
 import com.craftersstaff.plugin.utils.ColorUtils;
 import com.craftersstaff.plugin.utils.VersionUtils;
@@ -17,6 +18,7 @@ import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.inventory.ItemStack;
 
 import java.util.*;
+import java.util.concurrent.CompletionException;
 import java.util.stream.Collectors;
 @SuppressWarnings("deprecation")
 
@@ -69,7 +71,8 @@ public class ReportCommand implements CommandExecutor, TabCompleter, Listener {
         String category = args[1];
         String explanation = String.join(" ", Arrays.copyOfRange(args, 2, args.length));
 
-        // Validate category
+        // config.yml stays the source of truth for the categories a player may type; the core
+        // re-checks the shape on its side.
         List<String> categories = plugin.getConfig().getStringList("features.reports.categories");
         if (!categories.contains(category)) {
             String msg = plugin.getConfigManager().getMessage("reports.invalid-category", "\u0026cInvalid category. Valid categories: %craftersstaff_categories%")
@@ -78,20 +81,29 @@ public class ReportCommand implements CommandExecutor, TabCompleter, Listener {
             return true;
         }
 
-        plugin.getReportManager().addReport(player.getName(), targetName, category, explanation);
-        player.sendMessage(plugin.getConfigManager().getMessage("reports.submitted", "&aReport submitted successfully!"));
-        
-        // Notify staff
-        String staffMsg = plugin.getConfigManager().getMessage("reports.notification", "\u0026eNew report from \u0026f%craftersstaff_reporter% \u0026eagainst \u0026c%craftersstaff_reported% \u0026efor \u00266%craftersstaff_category%")
-                .replace("%craftersstaff_reporter%", player.getName())
-                .replace("%craftersstaff_reported%", targetName)
-                .replace("%craftersstaff_category%", category);
-        
-        for (Player online : Bukkit.getOnlinePlayers()) {
-            if (online.hasPermission("craftersstaff.report.notify")) {
-                online.sendMessage(staffMsg);
-            }
-        }
+        // The id and the number come back from the core, so the confirmation waits for it.
+        plugin.getReportManager().addReport(player.getName(), targetName, category, explanation)
+                .whenComplete((report, failure) -> Bukkit.getScheduler().runTask(plugin, () -> {
+                    if (failure != null) {
+                        reportFailure(player, failure);
+                        return;
+                    }
+                    if (!player.isOnline()) {
+                        return;
+                    }
+                    player.sendMessage(plugin.getConfigManager().getMessage("reports.submitted", "&aReport submitted successfully!"));
+
+                    String staffMsg = plugin.getConfigManager().getMessage("reports.notification", "\u0026eNew report from \u0026f%craftersstaff_reporter% \u0026eagainst \u0026c%craftersstaff_reported% \u0026efor \u00266%craftersstaff_category%")
+                            .replace("%craftersstaff_reporter%", report.getReporterName())
+                            .replace("%craftersstaff_reported%", report.getReportedName())
+                            .replace("%craftersstaff_category%", report.getCategory());
+
+                    for (Player online : Bukkit.getOnlinePlayers()) {
+                        if (online.hasPermission("craftersstaff.report.notify")) {
+                            online.sendMessage(staffMsg);
+                        }
+                    }
+                }));
 
         return true;
     }
@@ -175,42 +187,124 @@ public class ReportCommand implements CommandExecutor, TabCompleter, Listener {
 
         if (reportId == null) return;
 
-        Report report = plugin.getReportManager().getReport(reportId);
-        if (report == null) {
-            player.sendMessage(ColorUtils.translate("&cReport no longer exists."));
-            player.closeInventory();
+        // The row lives in the core now, so the click turns into a read before it decides.
+        final UUID selectedId = reportId;
+        final ClickType click = event.getClick();
+        final int page = getPageFromTitle(event.getView().getTitle());
+
+        plugin.getReportManager().getReport(selectedId).whenComplete((found, failure) ->
+                Bukkit.getScheduler().runTask(plugin, () -> {
+                    if (failure != null) {
+                        reportFailure(player, failure);
+                        return;
+                    }
+                    if (!player.isOnline()) {
+                        return;
+                    }
+                    Report report = found == null ? null : found.orElse(null);
+                    if (report == null) {
+                        player.sendMessage(ColorUtils.translate("&cReport no longer exists."));
+                        player.closeInventory();
+                        return;
+                    }
+                    if (click == ClickType.LEFT) {
+                        deleteReport(player, report, page);
+                    } else if (click == ClickType.RIGHT) {
+                        claimReport(player, report, page);
+                    }
+                }));
+    }
+
+    /** Left click: deletes the report, unless the core still considers it evidence. */
+    private void deleteReport(Player player, Report report, int page) {
+        if (!player.hasPermission("craftersstaff.report.manage")) {
+            player.sendMessage(plugin.getConfigManager().getMessage("general.no-permission"));
             return;
         }
-
-        if (event.getClick() == ClickType.LEFT) {
-            // Delete report
-            if (!player.hasPermission("craftersstaff.report.manage")) {
-                player.sendMessage(plugin.getConfigManager().getMessage("general.no-permission"));
-                return;
-            }
-            if (report.getStatus() == Report.ReportStatus.INVESTIGATING) {
-                player.sendMessage(plugin.getConfigManager().getMessage("reports.cannot-delete-investigating", "&cYou cannot delete a report that is currently being investigated."));
-                return;
-            }
-            plugin.getReportManager().removeReport(reportId);
-            player.sendMessage(plugin.getConfigManager().getMessage("reports.deleted", "\u0026aReport #%craftersstaff_id% deleted successfully.").replace("%craftersstaff_id%", String.valueOf(report.getNumericId())));
-            plugin.getReportManager().openReportsMenu(player);
-        } else if (event.getClick() == ClickType.RIGHT) {
-            // Take charge
-            if (!player.hasPermission("craftersstaff.report.manage")) {
-                player.sendMessage(plugin.getConfigManager().getMessage("general.no-permission"));
-                return;
-            }
-            if (report.getStatus() == Report.ReportStatus.INVESTIGATING) {
-                player.sendMessage(plugin.getConfigManager().getMessage("reports.already-investigating", "\u0026cThis report is already being investigated by %craftersstaff_staff%").replace("%craftersstaff_staff%", report.getStaffInCharge()));
-                return;
-            }
-            report.setStatus(Report.ReportStatus.INVESTIGATING);
-            report.setStaffInCharge(player.getName());
-            plugin.getReportManager().saveReports();
-            player.sendMessage(plugin.getConfigManager().getMessage("reports.took-charge", "\u0026aYou are now in charge of report #%craftersstaff_id%.").replace("%craftersstaff_id%", String.valueOf(report.getNumericId())));
-            plugin.getReportManager().openReportsMenu(player);
+        if (report.getStatus() == Report.ReportStatus.INVESTIGATING) {
+            player.sendMessage(plugin.getConfigManager().getMessage("reports.cannot-delete-investigating", "&cYou cannot delete a report that is currently being investigated."));
+            return;
         }
+        plugin.getReportManager().removeReport(report.getId()).whenComplete((done, failure) ->
+                Bukkit.getScheduler().runTask(plugin, () -> {
+                    if (failure != null) {
+                        reportFailure(player, failure);
+                    } else if (player.isOnline()) {
+                        player.sendMessage(plugin.getConfigManager().getMessage("reports.deleted", "\u0026aReport #%craftersstaff_id% deleted successfully.")
+                                .replace("%craftersstaff_id%", String.valueOf(report.getNumericId())));
+                    }
+                    if (player.isOnline()) {
+                        plugin.getReportManager().openReportsMenu(player, page);
+                    }
+                }));
+    }
+
+    /** Right click: takes charge. The core refuses if somebody else already did. */
+    private void claimReport(Player player, Report report, int page) {
+        if (!player.hasPermission("craftersstaff.report.manage")) {
+            player.sendMessage(plugin.getConfigManager().getMessage("general.no-permission"));
+            return;
+        }
+        if (report.getStatus() == Report.ReportStatus.INVESTIGATING) {
+            player.sendMessage(plugin.getConfigManager().getMessage("reports.already-investigating", "\u0026cThis report is already being investigated by %craftersstaff_staff%")
+                    .replace("%craftersstaff_staff%", report.getStaffInCharge()));
+            return;
+        }
+        plugin.getReportManager().claimReport(report.getId(), player.getName()).whenComplete((updated, failure) ->
+                Bukkit.getScheduler().runTask(plugin, () -> {
+                    if (failure != null) {
+                        reportFailure(player, failure);
+                    } else if (player.isOnline()) {
+                        player.sendMessage(plugin.getConfigManager().getMessage("reports.took-charge", "\u0026aYou are now in charge of report #%craftersstaff_id%.")
+                                .replace("%craftersstaff_id%", String.valueOf(report.getNumericId())));
+                    }
+                    if (player.isOnline()) {
+                        plugin.getReportManager().openReportsMenu(player, page);
+                    }
+                }));
+    }
+
+    /**
+     * Maps a core rejection onto the message this plugin already ships.
+     *
+     * <p>The codes are the contract of {@code records.rs}; the text stays in {@code messages.yml}
+     * or, when there is no key for it, in the fallback of {@code getMessage}.</p>
+     */
+    private void reportFailure(Player player, Throwable failure) {
+        Throwable cause = failure instanceof CompletionException && failure.getCause() != null
+                ? failure.getCause()
+                : failure;
+        if (cause instanceof RecordsException) {
+            RecordsException rejection = (RecordsException) cause;
+            switch (rejection.code()) {
+                case "records.self-report":
+                    player.sendMessage(plugin.getConfigManager().getMessage("reports.self-report-error", "&cYou cannot report yourself."));
+                    return;
+                case "records.empty-target":
+                    player.sendMessage(ColorUtils.translate("&cYou must name the player you are reporting."));
+                    return;
+                case "records.empty-category":
+                case "records.empty-content":
+                case "records.too-long":
+                    player.sendMessage(ColorUtils.translate("&cThat report is incomplete or too long."));
+                    return;
+                case "records.not-found":
+                    player.sendMessage(ColorUtils.translate("&cReport no longer exists."));
+                    return;
+                case "records.under-investigation":
+                    player.sendMessage(plugin.getConfigManager().getMessage("reports.cannot-delete-investigating", "&cYou cannot delete a report that is currently being investigated."));
+                    return;
+                case "records.already-investigating":
+                    player.sendMessage(plugin.getConfigManager().getMessage("reports.already-investigating", "\u0026cThis report is already being investigated by %craftersstaff_staff%")
+                            .replace("%craftersstaff_staff%", rejection.detail()));
+                    return;
+                default:
+                    break;
+            }
+        }
+        Throwable causeForLog = cause == null ? failure : cause;
+        plugin.getLogger().warning("Report operation failed: " + causeForLog.getMessage());
+        player.sendMessage(ColorUtils.translate("&cThe reports database is not available right now."));
     }
     
     private int getPageFromTitle(String title) {

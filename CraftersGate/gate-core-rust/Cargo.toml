@@ -1,0 +1,30 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/gate-protocol",
+    "crates/gate-store",
+    "crates/gate-yaml",
+    "crates/gate-native",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.77"
+license = "proprietary"
+publish = false
+
+[workspace.dependencies]
+gate-protocol = { path = "crates/gate-protocol" }
+gate-store = { path = "crates/gate-store" }
+gate-yaml = { path = "crates/gate-yaml" }
+jni = "0.21"
+
+[profile.release]
+lto = true
+codegen-units = 1
+opt-level = 3
+# Panics must unwind: every JNI export catches them so a bug in the core can never
+# abort the Minecraft server. Setting this to "abort" would make catch_unwind useless.
+panic = "unwind"
+strip = "symbols"

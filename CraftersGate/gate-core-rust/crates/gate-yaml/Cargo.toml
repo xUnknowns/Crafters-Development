@@ -1,0 +1,10 @@
+[package]
+name = "gate-yaml"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Non-destructive YAML merger used by CraftersGate satellites"
+
+[dependencies]

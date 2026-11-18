@@ -1,0 +1,14 @@
+{
+    "id": "craftersstaff",
+    "name": "CraftersStaff",
+    "version": "${project.version}",
+    "description": "Staff management for a whole network, driven by the CraftersGate core",
+    "url": "https://craftersdevelopment.pages.dev/",
+    "authors": ["xUnknowns"],
+    "dependencies": [
+        {
+            "id": "craftersgate",
+            "optional": true
+        }
+    ]
+}

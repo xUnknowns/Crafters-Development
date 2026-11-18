@@ -1,1 +1,14 @@
-{"id":"craftersstaff","name":"CraftersStaff-Proxy","version":"1.8","description":"CraftersStaff Proxy Bridge for Velocity","authors":["xUnknowns"],"dependencies":[],"main":"com.craftersstaff.proxy.velocity.CraftersStaffVelocity"}
+{
+    "id": "craftersstaff",
+    "name": "CraftersStaff",
+    "version": "3.0",
+    "description": "Staff management for a whole network, driven by the CraftersGate core",
+    "url": "https://craftersdevelopment.pages.dev/",
+    "authors": ["xUnknowns"],
+    "dependencies": [
+        {
+            "id": "craftersgate",
+            "optional": true
+        }
+    ]
+}

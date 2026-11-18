@@ -8,7 +8,6 @@ import com.craftersstaff.plugin.network.ModernMessenger;
 import com.craftersstaff.plugin.network.LegacyMessenger;
 import com.craftersstaff.plugin.utils.PlaceholderHook;
 import com.craftersstaff.plugin.utils.UpdateChecker;
-import com.craftersstaff.plugin.utils.AsyncHelper;
 import com.google.inject.AbstractModule;
 import com.google.inject.Provides;
 import com.google.inject.Singleton;
@@ -29,8 +28,9 @@ public class PluginModule extends AbstractModule {
         bind(JavaPlugin.class).toInstance(plugin);
 
         // Managers (todos inyectables via @Inject en su constructor)
+        // The database has no Java binding: gate-core-rust owns the pool and the plugin reaches
+        // it through RecordsClient, which needs the bridge and is therefore created by the plugin.
         bind(ConfigManager.class).asEagerSingleton();
-        bind(DatabaseManager.class).asEagerSingleton();
         bind(StaffManager.class).asEagerSingleton();
         bind(AlertManager.class).asEagerSingleton();
         bind(TPSManager.class).asEagerSingleton();
@@ -38,7 +38,6 @@ public class PluginModule extends AbstractModule {
         bind(NoteManager.class).asEagerSingleton();
         bind(ReportManager.class).asEagerSingleton();
         bind(PlaceholderHook.class).asEagerSingleton();
-        bind(AsyncHelper.class).asEagerSingleton();
 
         // CommandManager
         bind(com.craftersstaff.plugin.commands.api.CommandManager.class)

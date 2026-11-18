@@ -1,0 +1,7 @@
+Linux x86_64 binaries land here (libcrafters_gate.so).
+
+Locally: `mvn package` stages the host binary into target/classes and copies it into the JAR.
+CI: the `native-linux-x86_64` job uploads the artifact and the `package` job drops it here
+before packaging, so the released JAR carries both platforms.
+
+Binaries are gitignored; this file only keeps the folder in the repository.

@@ -1,5 +1,6 @@
 package com.craftersstaff.proxy.velocity;
 
+import com.craftersstaff.proxy.shared.ProxyCommandBridge;
 import com.craftersstaff.proxy.shared.StaffStateManager;
 import com.google.inject.Inject;
 import com.velocitypowered.api.event.Subscribe;
@@ -30,7 +31,7 @@ import java.util.Map;
 @Plugin(
     id = "craftersstaff",
     name = "CraftersStaff-Proxy",
-    version = "1.8",
+    version = "3.0",
     description = "CraftersStaff Proxy Bridge for Velocity",
     authors = {"xUnknowns"}
 )
@@ -56,6 +57,12 @@ public class CraftersStaffVelocity {
     public void onProxyInitialize(ProxyInitializeEvent event) {
         loadConfig();
         server.getChannelRegistrar().register(CHANNEL);
+
+        // The proxy owns the network, so it is the only place that can offer every player of every
+        // backend in tab completion. Execution still happens on the backend that owns the world.
+        VelocityCommands.register(server, this,
+                new ProxyCommandBridge(new VelocityNetwork(server, logger, CHANNEL)));
+
         logger.info("CraftersStaff Proxy Bridge enabled (Velocity)");
         logger.info("Storage type: " + getConfigString("storage.type", "LOCAL"));
         logger.info("State sync: " + (stateManager.isSyncEnabled() ? "ENABLED" : "DISABLED"));

@@ -1,0 +1,107 @@
+package com.craftersgate.proxy.bungee;
+
+import com.craftersgate.api.GatePlatform;
+import com.craftersgate.api.GateVersions;
+import com.craftersgate.plugin.bus.GateBusFrame;
+import com.craftersgate.plugin.natives.NativeGate;
+import com.craftersgate.plugin.natives.NativeLoader;
+import com.craftersgate.proxy.ProxyGate;
+import net.md_5.bungee.api.plugin.Plugin;
+
+import java.io.IOException;
+import java.nio.file.Path;
+
+/**
+ * CraftersGate on BungeeCord (and Waterfall, which shares the API).
+ *
+ * <p>Same division of labour as the Velocity build: the core runs here, the world stays on the
+ * backends, and the two talk over plugin messaging. Nothing is written to the data folder, so a
+ * proxy install is a single dropped JAR.</p>
+ *
+ * <p>Compiled against BungeeCord 1.21: {@code sendData}, {@code registerChannel} and the plugin
+ * message event have been stable for far longer than that, so the same class runs on older
+ * proxies too.</p>
+ */
+public final class CraftersGateBungee extends Plugin {
+
+    /** Must match {@code project.version}; a plugin.yml cannot carry Maven properties here. */
+    public static final String VERSION = "1.2";
+
+    private static final String PREFIX = "[CraftersGate] ";
+
+    private ProxyGate gate;
+    private BungeeTransport transport;
+
+    @Override
+    public void onEnable() {
+        GatePlatform platform = GatePlatform.current();
+        if (!platform.isSupported()) {
+            getLogger().severe(PREFIX + "No native binary is packaged for "
+                    + System.getProperty("os.name") + " / " + System.getProperty("os.arch")
+                    + " (arch must be x86_64). CraftersGate will stay offline.");
+            return;
+        }
+
+        try {
+            Path library = NativeLoader.extract(getDataFolder().toPath(), platform,
+                    getClass().getClassLoader(), getLogger()::fine, getLogger()::warning);
+            getLogger().info(PREFIX + "Native library staged at " + library);
+
+            if (!NativeGate.loadQuietly(library, getLogger())) {
+                return;
+            }
+
+            int protocol = NativeGate.protocolVersion();
+            if (protocol != GateVersions.PROTOCOL_VERSION) {
+                getLogger().severe(PREFIX + "Protocol mismatch: binary speaks v" + protocol
+                        + " but the plugin expects v" + GateVersions.PROTOCOL_VERSION
+                        + ". The JAR and the native library must ship together.");
+                return;
+            }
+
+            transport = new BungeeTransport(this);
+            gate = new ProxyGate(log(), transport);
+            transport.bind(gate);
+
+            getProxy().getPluginManager().registerListener(this, transport);
+            getProxy().registerChannel(GateBusFrame.CHANNEL);
+            gate.announce(VERSION);
+
+            getLogger().info(PREFIX + "Proxy mode: CraftersStaff runs here, CraftersGate must be on "
+                    + "every backend. No file is created in this folder.");
+        } catch (IOException failure) {
+            getLogger().severe(PREFIX + "Could not prepare the native core: " + failure);
+        }
+    }
+
+    @Override
+    public void onDisable() {
+        if (transport != null) {
+            getProxy().unregisterChannel(GateBusFrame.CHANNEL);
+        }
+        getLogger().info(PREFIX + "Disabled.");
+    }
+
+    /** The proxy gate, for a satellite that wants to dispatch envelopes. */
+    public ProxyGate gate() {
+        return gate;
+    }
+
+    private ProxyGate.Log log() {
+        return new ProxyGate.Log() {
+            @Override
+            public void info(String message) {
+                getLogger().info(message);
+            }
+
+            @Override
+            public void warn(String message, Throwable error) {
+                if (error == null) {
+                    getLogger().warning(message);
+                } else {
+                    getLogger().log(java.util.logging.Level.WARNING, message, error);
+                }
+            }
+        };
+    }
+}

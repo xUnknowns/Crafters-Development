@@ -31,11 +31,10 @@ public class VanishCommand implements CommandExecutor {
         boolean newState = !plugin.getStaffManager().isVanished(player);
         plugin.getStaffManager().setVanished(player, newState);
 
-        String actorUuid = player.getUniqueId().toString();
-        String actorName = player.getName();
         String action = newState ? "VANISH_ON" : "VANISH_OFF";
         String details = newState ? "Enabled vanish" : "Disabled vanish";
-        plugin.getDatabaseManager().logAction(actorUuid, actorName, action, details);
+        // Fire and forget: the audit line must not delay the command.
+        plugin.getRecords().logAction(player.getUniqueId(), player.getName(), action, details);
 
         return true;
     }

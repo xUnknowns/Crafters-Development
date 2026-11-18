@@ -1,6 +1,11 @@
 package com.craftersstaff.plugin.listeners;
 
+import com.craftersgate.api.wire.GateDecision;
+import com.craftersgate.api.wire.GateWire;
 import com.craftersstaff.plugin.CraftersStaffPlugin;
+import com.craftersstaff.plugin.gate.StaffEnvelopes;
+import com.craftersstaff.plugin.gate.StaffGate;
+import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockBreakEvent;
@@ -10,8 +15,14 @@ import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
-import org.bukkit.event.player.PlayerQuitEvent;
 
+/**
+ * Feeds every "a frozen player tried to do something" event to the core.
+ *
+ * <p>Each handler reads the local mirror first. The mirror is written only by the core, so it can
+ * never grant permission: it just avoids a round trip for the overwhelming majority of events,
+ * which belong to players who were never frozen.</p>
+ */
 public class FreezeListener implements Listener {
 
     private final CraftersStaffPlugin plugin;
@@ -22,96 +33,96 @@ public class FreezeListener implements Listener {
 
     @EventHandler
     public void onMove(PlayerMoveEvent event) {
-        if (plugin.getStaffManager().isFrozen(event.getPlayer())) {
-            // Lock position and rotation (camera)
-            // Allow small changes if sneaking? No, user wanted camera lock.
-            // setTo(getFrom) locks everything.
-            if (event.getFrom().getX() != event.getTo().getX() ||
-                event.getFrom().getY() != event.getTo().getY() ||
-                event.getFrom().getZ() != event.getTo().getZ() ||
-                event.getFrom().getYaw() != event.getTo().getYaw() ||
-                event.getFrom().getPitch() != event.getTo().getPitch()) {
-                
-                event.setTo(event.getFrom());
-            }
+        Player player = event.getPlayer();
+        if (!plugin.getLocalState().isFrozen(player.getUniqueId())) {
+            return;
+        }
+        if (!vetoed(GateWire.StaffEvent.MOVE, player)) {
+            return;
+        }
+        // The core already holds both positions in this event, so it answers without effect and
+        // the listener restores them: position and camera lock in one assignment.
+        if (event.getFrom().getX() != event.getTo().getX()
+                || event.getFrom().getY() != event.getTo().getY()
+                || event.getFrom().getZ() != event.getTo().getZ()
+                || event.getFrom().getYaw() != event.getTo().getYaw()
+                || event.getFrom().getPitch() != event.getTo().getPitch()) {
+            event.setTo(event.getFrom());
         }
     }
-    
+
     @EventHandler
     public void onInteract(PlayerInteractEvent event) {
-        if (plugin.getStaffManager().isFrozen(event.getPlayer())) {
+        if (vetoed(GateWire.StaffEvent.INTERACT, event.getPlayer())) {
             event.setCancelled(true);
         }
     }
-    
+
     @EventHandler
     public void onBlockBreak(BlockBreakEvent event) {
-        if (plugin.getStaffManager().isFrozen(event.getPlayer())) {
+        if (vetoed(GateWire.StaffEvent.BLOCK_BREAK, event.getPlayer())) {
             event.setCancelled(true);
         }
     }
-    
+
     @EventHandler
     public void onBlockPlace(BlockPlaceEvent event) {
-        if (plugin.getStaffManager().isFrozen(event.getPlayer())) {
+        if (vetoed(GateWire.StaffEvent.BLOCK_PLACE, event.getPlayer())) {
             event.setCancelled(true);
         }
     }
-    
+
     @EventHandler
     public void onEntityDamage(EntityDamageEvent event) {
-        if (event.getEntity() instanceof org.bukkit.entity.Player) {
-            if (plugin.getStaffManager().isFrozen((org.bukkit.entity.Player) event.getEntity())) {
-                event.setCancelled(true); // Prevent taking damage
-            }
+        if (!(event.getEntity() instanceof Player player)) {
+            return;
+        }
+        if (vetoed(GateWire.StaffEvent.DAMAGE_TAKEN, player)) {
+            event.setCancelled(true); // A frozen player takes no damage.
         }
     }
-    
+
     @EventHandler
     public void onEntityDamageByEntity(EntityDamageByEntityEvent event) {
-        if (event.getDamager() instanceof org.bukkit.entity.Player) {
-            if (plugin.getStaffManager().isFrozen((org.bukkit.entity.Player) event.getDamager())) {
-                event.setCancelled(true); // Prevent dealing damage
-                event.getDamager().sendMessage(plugin.getConfigManager().getMessage("freeze.attempt-attack"));
-            }
+        if (!(event.getDamager() instanceof Player player)) {
+            return;
+        }
+        // The core also answers with the "you cannot attack while frozen" notice, applied by the
+        // actuator, which is why the cancel and the message never drift apart.
+        if (vetoed(GateWire.StaffEvent.DAMAGE_DEALT, player)) {
+            event.setCancelled(true);
         }
     }
-    
+
     @EventHandler
     public void onCommandPreprocess(PlayerCommandPreprocessEvent event) {
-        if (plugin.getStaffManager().isFrozen(event.getPlayer())) {
-            // Block all commands
+        Player player = event.getPlayer();
+        GateDecision decision = dispatch(GateWire.StaffEvent.COMMAND, player, event.getMessage());
+        if (decision != null && !decision.allowed()) {
             event.setCancelled(true);
-            event.getPlayer().sendMessage(plugin.getConfigManager().getMessage("freeze.attempt-command"));
         }
     }
 
-    @EventHandler
-    public void onQuit(PlayerQuitEvent event) {
-        // Remove staff from chat if they are chatting with this player
-        plugin.getStaffManager().removeStaffChatTargetForTarget(event.getPlayer().getUniqueId());
+    private boolean vetoed(int kind, Player player) {
+        GateDecision decision = dispatch(kind, player, null);
+        return decision != null && !decision.allowed();
+    }
 
-        if (plugin.getStaffManager().isFrozen(event.getPlayer())) {
-            String playerName = event.getPlayer().getName();
-            String playerUuid = event.getPlayer().getUniqueId().toString();
-            
-            plugin.getDatabaseManager().logAction(playerUuid, playerName, "FREEZE_LOGOUT", "Player logged out while frozen");
-            
-            // Clean up freeze state immediately
-            plugin.getStaffManager().removeFrozenPlayer(event.getPlayer());
-            
-            // Ban on quit - execute from console on next tick to ensure it works
-            if (plugin.getConfigManager().getConfig("config").getBoolean("features.freeze.ban-on-quit.enabled", true)) {
-                String command = plugin.getConfigManager().getConfig("config").getString("features.freeze.ban-on-quit.command", "ban %player% 10d Evasion de Sancion");
-                if (command != null && !command.isEmpty()) {
-                    String finalCommand = command.replace("%player_name%", playerName);
-                    org.bukkit.Bukkit.getScheduler().runTask(plugin, () -> {
-                        org.bukkit.Bukkit.dispatchCommand(org.bukkit.Bukkit.getConsoleSender(), finalCommand);
-                        plugin.getLogger().info("Executed ban command for frozen player " + playerName + ": " + finalCommand);
-                    });
-                }
-            }
+    /**
+     * Sends one event to the core, or returns {@code null} when there is nothing to ask.
+     *
+     * <p>A player the mirror knows is not frozen cannot be affected by any rule in this listener,
+     * so the round trip is skipped.</p>
+     */
+    private GateDecision dispatch(int kind, Player player, String detail) {
+        StaffGate gate = plugin.getStaffGate();
+        if (gate == null || !plugin.getLocalState().isFrozen(player.getUniqueId())) {
+            return null;
         }
+        int flags = gate.flags(player);
+        var envelope = detail == null
+                ? StaffEnvelopes.bare(kind, player.getUniqueId(), flags)
+                : StaffEnvelopes.command(player.getUniqueId(), flags, detail);
+        return gate.dispatch(envelope);
     }
 }
-

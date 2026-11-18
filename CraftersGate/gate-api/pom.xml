@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.craftersgate</groupId>
+        <artifactId>craftersgate-parent</artifactId>
+        <version>1.2</version>
+    </parent>
+
+    <artifactId>gate-api</artifactId>
+    <packaging>jar</packaging>
+
+    <name>CraftersGate :: gate-api</name>
+    <description>Public contracts consumed by CraftersGate satellites</description>
+
+    <dependencies>
+        <!--
+            Compile-only, supplied by the server at runtime.
+            Scope: the `wire` package stays pure so the bus could be reused by a proxy build;
+            only `actuator` refers to Paper types, because applying an effect means touching a
+            real player.
+        -->
+        <dependency>
+            <groupId>io.papermc.paper</groupId>
+            <artifactId>paper-api</artifactId>
+            <version>${paper.api.version}</version>
+            <scope>provided</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-jar-plugin</artifactId>
+                <configuration>
+                    <archive>
+                        <manifest>
+                            <addDefaultImplementationEntries>true</addDefaultImplementationEntries>
+                        </manifest>
+                    </archive>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+</project>

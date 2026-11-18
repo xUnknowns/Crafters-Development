@@ -1,0 +1,11 @@
+{
+  "id": "craftersgate",
+  "name": "CraftersGate",
+  "version": "${project.version}",
+  "description": "Native Rust core and proxy bus for the Crafters satellite plugins",
+  "url": "https://craftersdevelopment.pages.dev/",
+  "authors": [
+    "xUnknowns"
+  ],
+  "dependencies": []
+}

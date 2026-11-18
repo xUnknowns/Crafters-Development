@@ -1,33 +1,40 @@
 package com.craftersstaff.plugin.commands;
 
+import com.craftersstaff.plugin.CraftersStaffPlugin;
+import com.craftersstaff.plugin.gate.StaffEnvelopes;
+import com.craftersstaff.plugin.gate.StaffGate;
 import com.craftersstaff.plugin.managers.ConfigManager;
-import com.craftersstaff.plugin.managers.StaffManager;
 import org.bukkit.Bukkit;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
-import java.util.UUID;
+import java.util.Arrays;
 
+/**
+ * {@code /freezerchat <player> <message>}.
+ *
+ * <p>The command parses arguments and hands the rest to the core. Whether the target is frozen and
+ * whether the sender is the staff member who froze them is the core's call, and so are both error
+ * messages; the command itself no longer holds a copy of that rule.</p>
+ */
 public class FreezerChatCommand implements CommandExecutor {
 
+    private final CraftersStaffPlugin plugin;
     private final ConfigManager configManager;
-    private final StaffManager staffManager;
 
-    public FreezerChatCommand(ConfigManager configManager, StaffManager staffManager) {
+    public FreezerChatCommand(CraftersStaffPlugin plugin, ConfigManager configManager) {
+        this.plugin = plugin;
         this.configManager = configManager;
-        this.staffManager = staffManager;
     }
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
-        if (!(sender instanceof Player)) {
+        if (!(sender instanceof Player player)) {
             sender.sendMessage(configManager.getMessage("general.must-be-player"));
             return true;
         }
-
-        Player player = (Player) sender;
 
         if (!player.hasPermission("craftersstaff.freezerchat")) {
             player.sendMessage(configManager.getMessage("general.no-permission"));
@@ -45,34 +52,19 @@ public class FreezerChatCommand implements CommandExecutor {
             return true;
         }
 
-        if (!staffManager.isFrozen(target)) {
-            player.sendMessage(configManager.getMessage("freeze.not-frozen").replace("%craftersstaff_target%", target.getName()));
+        StaffGate gate = plugin.getStaffGate();
+        if (gate == null) {
             return true;
         }
 
-        UUID freezer = staffManager.getFreezer(target);
-        if (freezer == null || !freezer.equals(player.getUniqueId())) {
-            player.sendMessage(configManager.getMessage("freeze.freezerchat-not-freezer"));
-            return true;
-        }
-
-        StringBuilder sb = new StringBuilder();
-        for (int i = 1; i < args.length; i++) {
-            if (i > 1) sb.append(" ");
-            sb.append(args[i]);
-        }
-        String message = sb.toString();
-
-        String format = configManager.getMessage("freeze.chat-format");
-        String formatted = format
-                .replace("%player_name%", player.getName())
-                .replace("%craftersstaff_message%", message);
-
-        String colored = com.craftersstaff.plugin.utils.ColorUtils.translate(formatted);
-
-        player.sendMessage(colored);
-        target.sendMessage(colored);
-
+        String message = String.join(" ", Arrays.copyOfRange(args, 1, args.length));
+        gate.dispatch(StaffEnvelopes.freezeChat(
+                player.getUniqueId(),
+                gate.flags(player),
+                target.getUniqueId(),
+                target.getName(),
+                message,
+                player.getName()));
         return true;
     }
 }

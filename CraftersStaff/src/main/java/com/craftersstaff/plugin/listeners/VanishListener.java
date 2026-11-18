@@ -1,6 +1,10 @@
 package com.craftersstaff.plugin.listeners;
 
+import com.craftersgate.api.wire.GateDecision;
+import com.craftersgate.api.wire.GateWire;
 import com.craftersstaff.plugin.CraftersStaffPlugin;
+import com.craftersstaff.plugin.gate.StaffEnvelopes;
+import com.craftersstaff.plugin.gate.StaffGate;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
@@ -8,6 +12,13 @@ import org.bukkit.event.entity.EntityPickupItemEvent;
 import org.bukkit.event.entity.EntityTargetEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 
+/**
+ * Captures the three Bukkit events the vanish rules need and asks the core about each.
+ *
+ * <p>Nothing here decides anything: the core answers whether a pickup or a mob target is
+ * suppressed, and the join path only reports that a player arrived so the core can resend the
+ * current visibility state.</p>
+ */
 public class VanishListener implements Listener {
 
     private final CraftersStaffPlugin plugin;
@@ -19,51 +30,50 @@ public class VanishListener implements Listener {
     @EventHandler
     public void onJoin(PlayerJoinEvent event) {
         Player player = event.getPlayer();
-        
-        // Hide vanished players from the new player
-        for (Player online : plugin.getServer().getOnlinePlayers()) {
-            if (plugin.getStaffManager().isVanished(online)) {
-                boolean total = online.hasPermission("craftersstaff.vanish.total");
-                if (total || !player.hasPermission("craftersstaff.vanish.view")) {
-                    player.hidePlayer(plugin, online);
-                }
-            }
+        StaffGate gate = plugin.getStaffGate();
+        if (gate == null) {
+            return;
         }
-        
-        // If the joining player is vanished (persisted state), hide them from others
-        // This is handled in PlayerListener.onJoin logic where it calls loadPlayer, 
-        // but we need to ensure the hiding happens.
-        // PlayerListener calls restoreStaffMode or loadPlayer.
-        // If loadPlayer sets the set, we need to apply the hide logic.
-        // But loadPlayer just updates the set in memory.
-        // We need to apply the effect.
-        // PlayerListener should probably call setVanished(true) instead of just adding to set?
-        // Or we handle it here.
-        // But here we don't know if the player IS vanished yet because loadPlayer might run after.
-        // Events order is undefined.
-        // Safest: PlayerListener handles the logic of applying effects on join.
-        // Here we just handle hiding *others* from *me*.
+
+        // Two effects come back: hide every vanished player from the newcomer, and hide the
+        // newcomer if they themselves rejoined while vanished.
+        gate.dispatch(StaffEnvelopes.named(
+                GateWire.StaffEvent.PLAYER_JOIN, player.getUniqueId(), gate.flags(player), player.getName()));
     }
 
     @EventHandler
     public void onEntityTarget(EntityTargetEvent event) {
-        if (event.getTarget() instanceof Player) {
-            Player player = (Player) event.getTarget();
-            if (plugin.getStaffManager().isVanished(player)) {
-                if (plugin.getConfigManager().getConfig("config").getBoolean("vanish-mode.invisible-to-mobs")) {
-                    event.setCancelled(true);
-                }
-            }
+        if (!(event.getTarget() instanceof Player player)) {
+            return;
+        }
+        if (vetoed(GateWire.StaffEvent.MOB_TARGET, player)) {
+            event.setCancelled(true);
         }
     }
-    
+
     @EventHandler
     public void onPickupItem(EntityPickupItemEvent event) {
-        if (event.getEntity() instanceof Player) {
-            Player player = (Player) event.getEntity();
-            if (plugin.getStaffManager().isVanished(player)) {
-                event.setCancelled(true);
-            }
+        if (!(event.getEntity() instanceof Player player)) {
+            return;
         }
+        if (vetoed(GateWire.StaffEvent.PICKUP, player)) {
+            event.setCancelled(true);
+        }
+    }
+
+    /**
+     * Asks the core whether this player may keep doing what they are doing.
+     *
+     * <p>The cache filter keeps a vanished player from costing a round trip on every pickup while
+     * they are the only ones the rule can apply to; the verdict itself is always the core's.</p>
+     */
+    private boolean vetoed(int kind, Player player) {
+        StaffGate gate = plugin.getStaffGate();
+        if (gate == null || !plugin.getLocalState().isVanished(player.getUniqueId())) {
+            return false;
+        }
+        GateDecision decision = gate.dispatch(
+                StaffEnvelopes.bare(kind, player.getUniqueId(), gate.flags(player)));
+        return !decision.allowed();
     }
 }

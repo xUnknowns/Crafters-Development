@@ -1,0 +1,61 @@
+# ========================================
+# Build outputs
+# ========================================
+# Maven/Java. The pattern is unanchored on purpose: every module keeps its own target/.
+target/
+
+# Rust. The cargo workspace sits one level down, under CraftersGate/gate-core-rust.
+**/Cargo.lock.bak
+CraftersGate/gate-core-rust/target/
+
+# Uber JARs the shade plugin writes next to the module instead of inside target/.
+CraftersStaff/CraftersStaff-v*.jar
+
+# Android / Capacitor
+.gradle/
+CraftersLogin-apk/android/build/
+CraftersLogin-apk/dist/
+
+# Node
+node_modules/
+dist/
+
+# ========================================
+# Local tooling
+# ========================================
+# Portable Maven distribution kept next to the projects; it is a local install, not source.
+apache-maven-*/
+
+# Chat/session recovery snapshots produced by the IDE when a project is moved or restored.
+.qoder-recovery/
+
+# ========================================
+# IDE
+# ========================================
+.idea/
+*.iml
+*.ipr
+*.iws
+.classpath
+.project
+.settings/
+
+# ========================================
+# OS noise
+# ========================================
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ========================================
+# Secrets and local data
+# ========================================
+*.log
+.env
+.env.*
+
+# ========================================
+# Standalone repository of the Java side (CraftersGate + CraftersStaff).
+# It has its own .git and its own remote; this monorepo must never track it.
+# ========================================
+CompilationsRepo/

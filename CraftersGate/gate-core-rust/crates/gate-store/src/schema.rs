@@ -1,0 +1,233 @@
+//! Idempotent schema, one statement list per engine.
+//!
+//! <p>MySQL and SQLite share almost everything this domain needs, with two exceptions that are
+//! written twice on purpose: the auto-increment spelling and `CREATE INDEX IF NOT EXISTS`, which
+//! MySQL does not have. Everything else is `CREATE TABLE IF NOT EXISTS`, so the migration runs on
+//! every boot and costs one round trip per table.</p>
+//!
+//! <p>The four legacy tables of the previous HikariCP manager keep their exact shape
+//! (`staff_logs`, `staff_notes`, `staff_data`, `stafflog_tokens`): an existing server upgrades in
+//! place and keeps its history.</p>
+
+use crate::config::Backend;
+
+const SQLITE: &[&str] = &[
+    "CREATE TABLE IF NOT EXISTS gate_counters (name TEXT NOT NULL PRIMARY KEY, value INTEGER NOT NULL)",
+    "CREATE TABLE IF NOT EXISTS reports (\
+        id TEXT NOT NULL PRIMARY KEY,\
+        numeric_id INTEGER NOT NULL,\
+        reporter TEXT NOT NULL,\
+        reported TEXT NOT NULL,\
+        category TEXT NOT NULL,\
+        explanation TEXT NOT NULL,\
+        created_at INTEGER NOT NULL,\
+        status INTEGER NOT NULL,\
+        staff TEXT NOT NULL DEFAULT 'None')",
+    "CREATE INDEX IF NOT EXISTS idx_reports_created ON reports (created_at)",
+    "CREATE INDEX IF NOT EXISTS idx_reports_status ON reports (status)",
+    "CREATE INDEX IF NOT EXISTS idx_reports_reported ON reports (reported)",
+    "CREATE TABLE IF NOT EXISTS notes (\
+        id TEXT NOT NULL PRIMARY KEY,\
+        numeric_id INTEGER NOT NULL,\
+        target TEXT NOT NULL,\
+        staff TEXT NOT NULL,\
+        content TEXT NOT NULL,\
+        created_at INTEGER NOT NULL,\
+        status INTEGER NOT NULL,\
+        completed_at INTEGER NOT NULL DEFAULT 0)",
+    "CREATE INDEX IF NOT EXISTS idx_notes_created ON notes (created_at)",
+    "CREATE INDEX IF NOT EXISTS idx_notes_status ON notes (status)",
+    "CREATE INDEX IF NOT EXISTS idx_notes_target ON notes (target)",
+    "CREATE TABLE IF NOT EXISTS staff_logs (\
+        id INTEGER PRIMARY KEY AUTOINCREMENT,\
+        player_uuid TEXT NOT NULL,\
+        player_name TEXT NOT NULL,\
+        action TEXT NOT NULL,\
+        details TEXT,\
+        timestamp INTEGER NOT NULL)",
+    "CREATE INDEX IF NOT EXISTS idx_staff_logs_timestamp ON staff_logs (timestamp)",
+    "CREATE TABLE IF NOT EXISTS staff_notes (\
+        id INTEGER PRIMARY KEY AUTOINCREMENT,\
+        staff_uuid TEXT NOT NULL,\
+        target_uuid TEXT NOT NULL,\
+        note TEXT NOT NULL,\
+        timestamp INTEGER NOT NULL)",
+    "CREATE TABLE IF NOT EXISTS staff_data (\
+        uuid TEXT NOT NULL PRIMARY KEY,\
+        staff_mode INTEGER NOT NULL DEFAULT 0,\
+        vanish_mode INTEGER NOT NULL DEFAULT 0,\
+        freeze_mode INTEGER NOT NULL DEFAULT 0,\
+        server_name TEXT NOT NULL DEFAULT '')",
+    "CREATE TABLE IF NOT EXISTS stafflog_tokens (\
+        id INTEGER PRIMARY KEY AUTOINCREMENT,\
+        player_uuid TEXT NOT NULL,\
+        player_name TEXT NOT NULL,\
+        token TEXT NOT NULL UNIQUE,\
+        server_type TEXT NOT NULL,\
+        created_at INTEGER NOT NULL,\
+        expires_at INTEGER NOT NULL)",
+];
+
+const MYSQL: &[&str] = &[
+    "CREATE TABLE IF NOT EXISTS gate_counters (name VARCHAR(32) NOT NULL PRIMARY KEY, value BIGINT NOT NULL)",
+    "CREATE TABLE IF NOT EXISTS reports (\
+        id VARCHAR(36) NOT NULL PRIMARY KEY,\
+        numeric_id BIGINT NOT NULL,\
+        reporter VARCHAR(64) NOT NULL,\
+        reported VARCHAR(64) NOT NULL,\
+        category VARCHAR(64) NOT NULL,\
+        explanation TEXT NOT NULL,\
+        created_at BIGINT NOT NULL,\
+        status INT NOT NULL,\
+        staff VARCHAR(64) NOT NULL DEFAULT 'None',\
+        KEY idx_reports_created (created_at),\
+        KEY idx_reports_status (status),\
+        KEY idx_reports_reported (reported)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+    "CREATE TABLE IF NOT EXISTS notes (\
+        id VARCHAR(36) NOT NULL PRIMARY KEY,\
+        numeric_id BIGINT NOT NULL,\
+        target VARCHAR(64) NOT NULL,\
+        staff VARCHAR(64) NOT NULL,\
+        content TEXT NOT NULL,\
+        created_at BIGINT NOT NULL,\
+        status INT NOT NULL,\
+        completed_at BIGINT NOT NULL DEFAULT 0,\
+        KEY idx_notes_created (created_at),\
+        KEY idx_notes_status (status),\
+        KEY idx_notes_target (target)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+    "CREATE TABLE IF NOT EXISTS staff_logs (\
+        id INT NOT NULL PRIMARY KEY AUTO_INCREMENT,\
+        player_uuid VARCHAR(36) NOT NULL,\
+        player_name VARCHAR(32) NOT NULL,\
+        action VARCHAR(64) NOT NULL,\
+        details TEXT,\
+        timestamp BIGINT NOT NULL,\
+        KEY idx_staff_logs_timestamp (timestamp)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+    "CREATE TABLE IF NOT EXISTS staff_notes (\
+        id INT NOT NULL PRIMARY KEY AUTO_INCREMENT,\
+        staff_uuid VARCHAR(36) NOT NULL,\
+        target_uuid VARCHAR(36) NOT NULL,\
+        note TEXT NOT NULL,\
+        timestamp BIGINT NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+    "CREATE TABLE IF NOT EXISTS staff_data (\
+        uuid VARCHAR(36) NOT NULL PRIMARY KEY,\
+        staff_mode BOOLEAN NOT NULL DEFAULT 0,\
+        vanish_mode BOOLEAN NOT NULL DEFAULT 0,\
+        freeze_mode BOOLEAN NOT NULL DEFAULT 0,\
+        server_name VARCHAR(64) NOT NULL DEFAULT '') ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+    "CREATE TABLE IF NOT EXISTS stafflog_tokens (\
+        id INT NOT NULL PRIMARY KEY AUTO_INCREMENT,\
+        player_uuid VARCHAR(36) NOT NULL,\
+        player_name VARCHAR(32) NOT NULL,\
+        token VARCHAR(64) NOT NULL UNIQUE,\
+        server_type VARCHAR(20) NOT NULL,\
+        created_at BIGINT NOT NULL,\
+        expires_at BIGINT NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+];
+
+/// Statements that create every table this domain touches.
+pub fn statements(backend: Backend) -> &'static [&'static str] {
+    match backend {
+        Backend::MySql => MYSQL,
+        Backend::Sqlite => SQLITE,
+    }
+}
+
+/// Seeds the two counters so a later `UPDATE ... value = value + 1` always finds its row.
+pub fn counter_seed(backend: Backend) -> &'static str {
+    match backend {
+        Backend::MySql => "INSERT IGNORE INTO gate_counters (name, value) VALUES ('reports', 0), ('notes', 0)",
+        Backend::Sqlite => {
+            "INSERT OR IGNORE INTO gate_counters (name, value) VALUES ('reports', 0), ('notes', 0)"
+        }
+    }
+}
+
+/// Portable upsert for `staff_data`. The two engines spell `ON CONFLICT` differently, and this is
+/// the only statement where the difference is not cosmetic.
+pub fn staff_data_upsert(backend: Backend) -> &'static str {
+    match backend {
+        Backend::MySql => {
+            "INSERT INTO staff_data (uuid, staff_mode, vanish_mode, freeze_mode, server_name) \
+             VALUES (?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE \
+             staff_mode = VALUES(staff_mode), vanish_mode = VALUES(vanish_mode), \
+             freeze_mode = VALUES(freeze_mode), server_name = VALUES(server_name)"
+        }
+        Backend::Sqlite => {
+            "INSERT INTO staff_data (uuid, staff_mode, vanish_mode, freeze_mode, server_name) \
+             VALUES (?, ?, ?, ?, ?) ON CONFLICT(uuid) DO UPDATE SET \
+             staff_mode = excluded.staff_mode, vanish_mode = excluded.vanish_mode, \
+             freeze_mode = excluded.freeze_mode, server_name = excluded.server_name"
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn both_engines_create_the_same_tables() {
+        for backend in [Backend::MySql, Backend::Sqlite] {
+            let joined = statements(backend).join("\n");
+            for table in [
+                "gate_counters",
+                "reports",
+                "notes",
+                "staff_logs",
+                "staff_notes",
+                "staff_data",
+                "stafflog_tokens",
+            ] {
+                assert!(joined.contains(table), "{} misses {table}", backend.label());
+            }
+        }
+    }
+
+    #[test]
+    fn every_statement_is_idempotent() {
+        for backend in [Backend::MySql, Backend::Sqlite] {
+            for statement in statements(backend) {
+                let upper = statement.to_uppercase();
+                assert!(
+                    upper.contains("IF NOT EXISTS"),
+                    "{} is not idempotent: {statement}",
+                    backend.label()
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn mysql_never_uses_sqlite_only_syntax() {
+        let joined = statements(Backend::MySql).join("\n");
+        assert!(!joined.contains("AUTOINCREMENT"), "{joined}");
+        assert!(!joined.contains("CREATE INDEX IF NOT EXISTS"), "{joined}");
+    }
+
+    #[test]
+    fn the_legacy_columns_survive_the_rewrite() {
+        let joined = statements(Backend::Sqlite).join("\n");
+        for column in [
+            "player_uuid",
+            "player_name",
+            "action",
+            "details",
+            "timestamp",
+            "staff_uuid",
+            "target_uuid",
+            "server_name",
+            "expires_at",
+        ] {
+            assert!(joined.contains(column), "missing legacy column {column}");
+        }
+    }
+
+    #[test]
+    fn the_upsert_matches_the_engine_dialect() {
+        assert!(staff_data_upsert(Backend::MySql).contains("ON DUPLICATE KEY UPDATE"));
+        assert!(staff_data_upsert(Backend::Sqlite).contains("ON CONFLICT(uuid) DO UPDATE"));
+        assert!(counter_seed(Backend::MySql).starts_with("INSERT IGNORE"));
+        assert!(counter_seed(Backend::Sqlite).starts_with("INSERT OR IGNORE"));
+    }
+}

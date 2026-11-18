@@ -1,0 +1,242 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.craftersgate</groupId>
+        <artifactId>craftersgate-parent</artifactId>
+        <version>1.2</version>
+    </parent>
+
+    <artifactId>gate-plugin</artifactId>
+    <packaging>jar</packaging>
+
+    <name>CraftersGate :: gate-plugin</name>
+    <description>Bukkit plugin that translates Minecraft events into neutral core messages</description>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.craftersgate</groupId>
+            <artifactId>gate-api</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+
+        <dependency>
+            <groupId>io.papermc.paper</groupId>
+            <artifactId>paper-api</artifactId>
+            <version>${paper.api.version}</version>
+            <scope>provided</scope>
+        </dependency>
+
+        <!--
+            Proxy APIs. Provided by the proxy at runtime, and their transitive closure is excluded:
+            everything here is only used to compile a few adapter classes, and pulling Guava,
+            Guice, Adventure and Configurate into the build would pin versions the proxies
+            already own.
+        -->
+        <dependency>
+            <groupId>com.velocitypowered</groupId>
+            <artifactId>velocity-api</artifactId>
+            <version>${velocity.api.version}</version>
+            <scope>provided</scope>
+            <exclusions>
+                <exclusion>
+                    <groupId>*</groupId>
+                    <artifactId>*</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+
+        <!--
+            BungeeCord splits its API into modules (event, config, chat, protocol) that
+            bungeecord-api pulls in, so the closure is kept: excluding it leaves EventHandler and
+            friends off the compile classpath. Everything is provided, so nothing is packaged.
+        -->
+        <dependency>
+            <groupId>net.md-5</groupId>
+            <artifactId>bungeecord-api</artifactId>
+            <version>${bungeecord.api.version}</version>
+            <scope>provided</scope>
+        </dependency>
+
+        <!-- Velocity injects plugin instances through Guice; the annotation is the only thing we
+             need from it, and the proxy supplies both at runtime. -->
+        <dependency>
+            <groupId>com.google.inject</groupId>
+            <artifactId>guice</artifactId>
+            <version>${guice.version}</version>
+            <scope>provided</scope>
+            <exclusions>
+                <exclusion>
+                    <groupId>*</groupId>
+                    <artifactId>*</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+
+        <!-- Velocity logs with slf4j. Provided, and pinned to the oldest line the API needs. -->
+        <dependency>
+            <groupId>org.slf4j</groupId>
+            <artifactId>slf4j-api</artifactId>
+            <version>${slf4j.version}</version>
+            <scope>provided</scope>
+        </dependency>
+
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <version>${junit.version}</version>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <finalName>CraftersGate-v${project.version}</finalName>
+
+        <resources>
+            <!-- plugin.yml and bungee.yml carry ${project.version}; everything else is verbatim. -->
+            <resource>
+                <directory>src/main/resources</directory>
+                <filtering>true</filtering>
+                <includes>
+                    <include>plugin.yml</include>
+                    <include>bungee.yml</include>
+                    <include>velocity-plugin.json</include>
+                </includes>
+            </resource>
+            <!-- Filtering must never touch binaries: it would corrupt the native libraries. -->
+            <resource>
+                <directory>src/main/resources</directory>
+                <filtering>false</filtering>
+                <excludes>
+                    <exclude>plugin.yml</exclude>
+                    <exclude>bungee.yml</exclude>
+                    <exclude>velocity-plugin.json</exclude>
+                    <exclude>**/.gitkeep</exclude>
+                </excludes>
+            </resource>
+        </resources>
+
+        <plugins>
+            <!--
+                No annotation processing. Velocity's processor lives in velocity-api and needs the
+                transitive closure we deliberately exclude, so the descriptor is a filtered resource
+                instead: same runtime result, and its version cannot drift from the POM.
+            -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <configuration>
+                    <proc>none</proc>
+                </configuration>
+            </plugin>
+
+            <!-- 1. Build the cdylib for the host platform before resources are processed. -->
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>exec-maven-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>cargo-build-native-core</id>
+                        <phase>generate-resources</phase>
+                        <goals>
+                            <goal>exec</goal>
+                        </goals>
+                        <configuration>
+                            <skip>${skip.cargo}</skip>
+                            <workingDirectory>${project.basedir}/../gate-core-rust</workingDirectory>
+                            <executable>${cargo.executable}</executable>
+                            <environmentVariables>
+                                <!-- rust-toolchain.toml pins "stable"; this lets the OS profile pick the
+                                     Windows GNU flavour without changing the file for Linux builds. -->
+                                <RUSTUP_TOOLCHAIN>${rust.toolchain}</RUSTUP_TOOLCHAIN>
+                            </environmentVariables>
+                            <arguments>
+                                <argument>build</argument>
+                                <argument>--release</argument>
+                                <argument>--target</argument>
+                                <argument>${rust.target}</argument>
+                            </arguments>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+
+            <!--
+                2. Fold gate-api into the plugin JAR. A Maven dependency is compile-time only, so
+                   without this the server would throw NoClassDefFoundError on com.craftersgate.api.*
+                   the moment the plugin is enabled.
+            -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-dependency-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>embed-gate-api</id>
+                        <phase>prepare-package</phase>
+                        <goals>
+                            <goal>unpack</goal>
+                        </goals>
+                        <configuration>
+                            <artifactItems>
+                                <artifactItem>
+                                    <groupId>com.craftersgate</groupId>
+                                    <artifactId>gate-api</artifactId>
+                                    <version>${project.version}</version>
+                                    <type>jar</type>
+                                    <outputDirectory>${project.build.outputDirectory}</outputDirectory>
+                                    <includes>com/craftersgate/api/**</includes>
+                                </artifactItem>
+                            </artifactItems>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+
+            <!--
+                3. Stage the freshly built library into target/classes so it ships inside the JAR.
+                   Bound to generate-test-resources (not prepare-package) so unit tests can already
+                   resolve natives/<platform>/<lib> from the classpath.
+                   CI additionally drops the other platform's binary into src/main/resources first.
+            -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-resources-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>stage-native-library</id>
+                        <phase>generate-test-resources</phase>
+                        <goals>
+                            <goal>copy-resources</goal>
+                        </goals>
+                        <configuration>
+                            <outputDirectory>${project.build.outputDirectory}/natives/${gate.platform}</outputDirectory>
+                            <resources>
+                                <resource>
+                                    <directory>${project.basedir}/../gate-core-rust/target/${rust.target}/release</directory>
+                                    <filtering>false</filtering>
+                                    <includes>
+                                        <include>${rust.lib.file}</include>
+                                    </includes>
+                                </resource>
+                            </resources>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <systemPropertyVariables>
+                        <!-- The JNI test loads the cargo artifact directly, not the packaged copy. -->
+                        <gate.native.lib>${project.basedir}/../gate-core-rust/target/${rust.target}/release/${rust.lib.file}</gate.native.lib>
+                    </systemPropertyVariables>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+</project>

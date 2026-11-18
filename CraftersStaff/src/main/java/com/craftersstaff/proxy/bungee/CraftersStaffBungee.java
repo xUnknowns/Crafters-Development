@@ -1,5 +1,6 @@
 package com.craftersstaff.proxy.bungee;
 
+import com.craftersstaff.proxy.shared.ProxyCommandBridge;
 import com.craftersstaff.proxy.shared.StaffStateManager;
 import net.md_5.bungee.api.ProxyServer;
 import net.md_5.bungee.api.config.ServerInfo;
@@ -34,6 +35,10 @@ public class CraftersStaffBungee extends Plugin implements Listener {
         loadConfig();
         getProxy().registerChannel(CHANNEL);
         getProxy().getPluginManager().registerListener(this, this);
+
+        // Same catalogue as Velocity: the proxy resolves the players, the backend runs the command.
+        BungeeCommands.register(this, new ProxyCommandBridge(new BungeeNetwork(getProxy(), getLogger(), CHANNEL)));
+
         getLogger().info("CraftersStaff Proxy Bridge enabled (BungeeCord/Waterfall)");
         getLogger().info("Storage type: " + config.getString("storage.type", "LOCAL"));
         getLogger().info("State sync: " + (stateManager.isSyncEnabled() ? "ENABLED" : "DISABLED"));

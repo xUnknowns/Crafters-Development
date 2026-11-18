@@ -1,7 +1,8 @@
 package com.craftersstaff.plugin.commands;
 
 import com.craftersstaff.plugin.CraftersStaffPlugin;
-import com.craftersstaff.plugin.managers.DatabaseManager;
+import com.craftersstaff.plugin.gate.RecordsClient;
+import com.craftersstaff.plugin.gate.RecordsWire;
 import com.craftersstaff.plugin.utils.ColorUtils;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
@@ -26,15 +27,13 @@ public class StaffCommand implements TabExecutor {
     private final CraftersStaffPlugin plugin;
     private final StaffManager staffManager;
     private final ConfigManager configManager;
-    private final DatabaseManager databaseManager;
     private final ReportManager reportManager;
 
     @Inject
-    public StaffCommand(CraftersStaffPlugin plugin, StaffManager staffManager, ConfigManager configManager, DatabaseManager databaseManager, ReportManager reportManager) {
+    public StaffCommand(CraftersStaffPlugin plugin, StaffManager staffManager, ConfigManager configManager, ReportManager reportManager) {
         this.plugin = plugin;
         this.staffManager = staffManager;
         this.configManager = configManager;
-        this.databaseManager = databaseManager;
         this.reportManager = reportManager;
     }
 
@@ -105,28 +104,41 @@ public class StaffCommand implements TabExecutor {
                             page = 1;
                         }
                     }
-                    final int finalPage = page;
-                    databaseManager.getStaffLogs(finalPage, 10).thenAccept(logs -> {
-                        org.bukkit.Bukkit.getScheduler().runTask(plugin, () -> {
-                            player.sendMessage(ColorUtils.translate("&8§m----------------------------------------"));
-                            player.sendMessage(ColorUtils.translate("&6&lStaff Activity Log &7(Page " + finalPage + ")"));
-                            if (logs.isEmpty()) {
-                                if (finalPage == 1) {
-                                    player.sendMessage(ColorUtils.translate("&7No staff actions have been recorded yet."));
+                    final int finalPage = Math.max(1, page);
+                    RecordsClient client = plugin.getRecords();
+                    if (client == null || !client.isReady()) {
+                        player.sendMessage(ColorUtils.translate("&cThe activity log is unavailable: the database is not connected."));
+                        return true;
+                    }
+                    // The limit and the offset are two separate arguments in the core; the old
+                    // JDBC call passed the page where the limit belongs.
+                    client.logs(10, (finalPage - 1) * 10).whenComplete((lines, failure) ->
+                            org.bukkit.Bukkit.getScheduler().runTask(plugin, () -> {
+                                if (failure != null) {
+                                    player.sendMessage(ColorUtils.translate("&cCould not read the activity log: " + failure.getMessage()));
+                                    return;
+                                }
+                                if (!player.isOnline()) {
+                                    return;
+                                }
+                                player.sendMessage(ColorUtils.translate("&8§m----------------------------------------"));
+                                player.sendMessage(ColorUtils.translate("&6&lStaff Activity Log &7(Page " + finalPage + ")"));
+                                if (lines.isEmpty()) {
+                                    if (finalPage == 1) {
+                                        player.sendMessage(ColorUtils.translate("&7No staff actions have been recorded yet."));
+                                    } else {
+                                        player.sendMessage(ColorUtils.translate("&7No staff actions found on this page."));
+                                    }
                                 } else {
-                                    player.sendMessage(ColorUtils.translate("&7No staff actions found on this page."));
+                                    java.text.SimpleDateFormat sdf = new java.text.SimpleDateFormat("dd/MM/yyyy HH:mm");
+                                    for (RecordsWire.LogLine entry : lines) {
+                                        String date = sdf.format(new java.util.Date(entry.created()));
+                                        String line = "&e#" + entry.id() + " &7[" + date + "] &f" + entry.name() + " &7» &b" + entry.action() + "&7: &f" + entry.details();
+                                        player.sendMessage(ColorUtils.translate(line));
+                                    }
                                 }
-                            } else {
-                                java.text.SimpleDateFormat sdf = new java.text.SimpleDateFormat("dd/MM/yyyy HH:mm");
-                                for (DatabaseManager.StaffLogEntry entry : logs) {
-                                    String date = sdf.format(new java.util.Date(entry.getTimestamp()));
-                                    String line = "&e#" + entry.getId() + " &7[" + date + "] &f" + entry.getPlayerName() + " &7» &b" + entry.getAction() + "&7: &f" + entry.getDetails();
-                                    player.sendMessage(ColorUtils.translate(line));
-                                }
-                            }
-                            player.sendMessage(ColorUtils.translate("&8§m----------------------------------------"));
-                        });
-                    });
+                                player.sendMessage(ColorUtils.translate("&8§m----------------------------------------"));
+                            }));
                     return true;
             }
         }

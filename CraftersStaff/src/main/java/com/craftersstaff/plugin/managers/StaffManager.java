@@ -2,21 +2,22 @@ package com.craftersstaff.plugin.managers;
 
 import com.craftersstaff.api.events.StaffModeChangeEvent;
 import com.craftersstaff.plugin.CraftersStaffPlugin;
+import com.craftersstaff.plugin.gate.RecordsClient;
+import com.craftersstaff.plugin.gate.StaffEnvelopes;
+import com.craftersstaff.plugin.gate.StaffGate;
+import com.craftersstaff.plugin.gate.StaffLocalState;
 import com.craftersstaff.plugin.utils.ColorUtils;
 import com.craftersstaff.plugin.utils.VersionUtils;
+import com.craftersgate.api.wire.GateEnvelope;
 import com.google.inject.Inject;
 import com.google.inject.Singleton;
 
-import org.bukkit.GameMode;
 import org.bukkit.Material;
 import org.bukkit.configuration.file.FileConfiguration;
-import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
 
-import java.io.File;
-import java.io.IOException;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -25,19 +26,12 @@ import java.util.concurrent.ConcurrentHashMap;
 public class StaffManager {
 
     private final CraftersStaffPlugin plugin;
-    // Thread-safe collections (migrated from HashSet/HashMap)
-    private final Set<UUID> staffMode;
-    private final Set<UUID> vanished;
-    // Map of FrozenPlayer -> StaffWhoFroze (UUID)
-    private final Map<UUID, UUID> frozen;
+    // Vanish, freeze, staff chat and staff mode all live in gate-core-rust. What stays here is
+    // presentation (the staff items, the recurring freeze notice) and the persistence calls.
     private final Map<UUID, Integer> freezeTasks = new ConcurrentHashMap<>();
     private final Map<UUID, Integer> freezeAlertCounts = new ConcurrentHashMap<>();
-    private final Set<UUID> staffChat;
     private final Map<UUID, UUID> watching;
-    private final Map<UUID, Long> staffModeStartTime;
-    // Map of Staff -> FrozenPlayer (Active Chat Session)
-    private final Map<UUID, UUID> staffChatTargets = new ConcurrentHashMap<>();
-    
+
     // Items definition ├óÔé¼ÔÇ£ keyed by item id (compass, freeze, vanish, etc.)
     private final java.util.Map<String, ItemStack> staffItems = new java.util.LinkedHashMap<>();
     private final java.util.Map<String, Integer> itemSlots = new java.util.LinkedHashMap<>();
@@ -45,13 +39,29 @@ public class StaffManager {
     @Inject
     public StaffManager(CraftersStaffPlugin plugin, ConfigManager configManager) {
         this.plugin = plugin;
-        this.staffMode = ConcurrentHashMap.newKeySet();
-        this.vanished = ConcurrentHashMap.newKeySet();
-        this.frozen = new ConcurrentHashMap<>();
-        this.staffChat = ConcurrentHashMap.newKeySet();
         this.watching = new ConcurrentHashMap<>();
-        this.staffModeStartTime = new ConcurrentHashMap<>();
         initItems(configManager);
+    }
+
+    private StaffGate gate() {
+        return plugin.getStaffGate();
+    }
+
+    private StaffLocalState local() {
+        return plugin.getLocalState();
+    }
+
+    /** Sends an envelope and lets the core decide. Silent when the bridge is already gone. */
+    private void dispatch(GateEnvelope envelope) {
+        StaffGate bridge = gate();
+        if (bridge != null) {
+            bridge.dispatch(envelope);
+        }
+    }
+
+    private int flags(Player player) {
+        StaffGate bridge = gate();
+        return bridge == null ? 0 : bridge.flags(player);
     }
 
     private void initItems(ConfigManager configManager) {
@@ -126,10 +136,138 @@ public class StaffManager {
     
     public void reload() {
         initItems(plugin.getConfigManager());
+        StaffGate bridge = gate();
+        if (bridge != null) {
+            // The core reads its rules from config.yml, so a reload has to reach it too.
+            bridge.configure();
+            pushModeConfig();
+            pushAlertConfig();
+        }
+    }
+
+    /**
+     * Pushes the staff-mode rules the core cannot read by itself.
+     *
+     * <p>{@code config.yml} and {@code items.yml} keep their current shape: this is the only place
+     * that turns them into the wire form, and the core keeps its conservative defaults until it
+     * arrives.</p>
+     *
+     * <p>The build, damage and chest switches default to {@code false} on purpose. A stock
+     * {@code config.yml} never defined those keys, so the previous build read {@code false} for all
+     * of them and blocked the actions; defaulting to {@code true} here would silently unlock every
+     * server on upgrade.</p>
+     */
+    public void pushModeConfig() {
+        StaffGate bridge = gate();
+        if (bridge == null) {
+            return;
+        }
+
+        FileConfiguration config = plugin.getConfigManager().getConfig("config");
+        List<String> allowed = config.getStringList("features.command-whitelist.allowed-commands");
+
+        bridge.dispatch(StaffEnvelopes.modeConfig(new StaffEnvelopes.ModeSettings(
+                config.getBoolean("features.staff-mode.can-break-blocks", false),
+                config.getBoolean("features.staff-mode.can-damage-entities", false),
+                config.getBoolean("features.staff-mode.can-open-chests", false),
+                config.getBoolean("features.staff-mode.silent-chest-opening", false),
+                config.getBoolean("features.staff-mode.auto-spectator", false),
+                config.getBoolean("features.staff-mode.auto-nightvision", true),
+                config.getBoolean("features.staff-mode.restore-on-rejoin", true),
+                config.getBoolean("features.command-whitelist.enabled", true),
+                config.getBoolean("features.staff-mode.change-to-creative", true),
+                config.getBoolean("features.vanish.persist-on-staff-disable", true),
+                config.getBoolean("features.vanish.auto-enable-on-staff-disable", false),
+                String.join(",", allowed),
+                loadout())));
+    }
+
+    /** The loadout in {@code id:slot} form, in {@code items.yml} order. */
+    public List<String> loadout() {
+        List<String> entries = new ArrayList<>(staffItems.size());
+        for (String id : staffItems.keySet()) {
+            entries.add(id + ":" + itemSlots.getOrDefault(id, 0));
+        }
+        return entries;
+    }
+
+    /** The template for one staff item, or {@code null} when {@code items.yml} disabled it. */
+    public ItemStack staffItem(String id) {
+        return id == null ? null : staffItems.get(id);
+    }
+
+    // -------------------------------------------------------------------------------------------
+    // Alerts
+    // -------------------------------------------------------------------------------------------
+
+    /**
+     * One watched block, forwarded to the core.
+     *
+     * <p>This method counts nothing: the window, the threshold and the anti-spam rule all live in
+     * {@code alerts.rs}. Java ships the sample and applies whatever comes back.</p>
+     */
+    public void sampleMining(Player player, String material) {
+        if (player == null || material == null || material.isEmpty()) {
+            return;
+        }
+        dispatch(StaffEnvelopes.alertMining(player.getUniqueId(), flags(player),
+                System.currentTimeMillis(), material, player.getName()));
+    }
+
+    /** One TPS sample. The core decides whether it is low enough to mention. */
+    public void sampleTps(double tps) {
+        dispatch(StaffEnvelopes.alertTps(System.currentTimeMillis(), tps));
+    }
+
+    /**
+     * Pushes the alert rules, which only the satellite can read out of {@code config.yml}.
+     *
+     * <p>{@code features.tps-alerts} and {@code features.alerts.lag} both existed and the previous
+     * build alerted from each one, so a server with both enabled received two alerts per interval.
+     * They are merged here: the stricter threshold wins and one interval drives the dedupe. The
+     * configuration keys themselves are untouched.</p>
+     */
+    public void pushAlertConfig() {
+        StaffGate bridge = gate();
+        if (bridge == null) {
+            return;
+        }
+
+        FileConfiguration config = plugin.getConfigManager().getConfig("config");
+        boolean primary = config.getBoolean("features.tps-alerts.enabled", false);
+        boolean secondary = config.getBoolean("features.alerts.lag.enabled", false);
+
+        // Each block keeps its own threshold; when both are on the stricter one wins, which is
+        // what the two old code paths effectively did.
+        double threshold = primary
+                ? config.getDouble("features.tps-alerts.threshold", 18.0D)
+                : config.getDouble("features.alerts.lag.min-tps", 18.0D);
+        if (primary && secondary) {
+            threshold = Math.min(threshold, config.getDouble("features.alerts.lag.min-tps", 18.0D));
+        }
+        int intervalSeconds = primary
+                ? config.getInt("features.tps-alerts.check-interval", 60)
+                : config.getInt("features.alerts.lag.check-interval", 300);
+        // The lag block only ever spoke to staff, so that is its audience by default.
+        boolean alertStaff = !primary || config.getBoolean("features.tps-alerts.alert-staff", true);
+
+        bridge.dispatch(StaffEnvelopes.alertConfig(new StaffEnvelopes.AlertSettings(
+                config.getBoolean("features.mining-alerts.enabled", true),
+                config.getInt("features.mining-alerts.threshold", 15),
+                config.getInt("features.mining-alerts.check-interval", 60) * 1000,
+                config.getBoolean("features.mining-alerts.alert-staff", true),
+                config.getBoolean("proxy.enabled", false),
+                primary || secondary,
+                (int) Math.round(threshold * 100.0D),
+                intervalSeconds * 1000,
+                alertStaff,
+                "craftersstaff.alerts.view",
+                "craftersstaff.use",
+                config.getStringList("features.mining-alerts.watched-blocks"))));
     }
 
     public boolean isInStaffMode(Player player) {
-        return staffMode.contains(player.getUniqueId());
+        return local().isInStaffMode(player.getUniqueId());
     }
 
     public boolean isStaffItem(ItemStack item) {
@@ -144,6 +282,14 @@ public class StaffManager {
         return item.getItemMeta().getPersistentDataContainer().getOrDefault(idKey, org.bukkit.persistence.PersistentDataType.STRING, null);
     }
 
+    /**
+     * Puts the player on duty.
+     *
+     * <p>The event stays here because another plugin may veto it, and a veto has to happen before
+     * the core is told anything. Everything else - the snapshot of the real inventory, the loadout,
+     * the game mode, flight, night vision, vanish, the message and the state bit - comes back as
+     * effects the actuator applies in order.</p>
+     */
     public void enableStaffMode(Player player) {
         if (isInStaffMode(player)) {
             return;
@@ -151,126 +297,80 @@ public class StaffManager {
 
         StaffModeChangeEvent event = new StaffModeChangeEvent(player, true);
         org.bukkit.Bukkit.getPluginManager().callEvent(event);
-        if (event.isCancelled()) return;
-        
-        saveInventory(player);
-        
-        player.getInventory().clear();
-        player.getInventory().setArmorContents(null);
-        
-        giveStaffItems(player);
-        
-        staffMode.add(player.getUniqueId());
-        
-        if (plugin.getConfigManager().getConfig("config").getBoolean("features.staff-mode.auto-spectator", false)) {
-            player.setGameMode(GameMode.SPECTATOR);
-        } else {
-            player.setGameMode(GameMode.CREATIVE);
-            player.setAllowFlight(true);
+        if (event.isCancelled()) {
+            return;
         }
-        
-        if (!isVanished(player)) {
-            setVanished(player, true, true);
-        }
-        
-        if (plugin.getConfigManager().getConfig("config").getBoolean("features.staff-mode.auto-nightvision", true)) {
-            player.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.NIGHT_VISION, Integer.MAX_VALUE, 0, false, false));
-        }
-        
-        player.sendMessage(plugin.getConfigManager().getMessage("staff-mode.enabled"));
-        VersionUtils.sendActionBar(player, "├é┬ºaStaff Mode: ON");
-        plugin.syncStaffState(player);
+
+        dispatch(StaffEnvelopes.modeSet(player.getUniqueId(), flags(player), true, false,
+                System.currentTimeMillis(), player.getName()));
+        VersionUtils.sendActionBar(player, "§aStaff Mode: ON");
     }
 
+    /** Takes the player off duty. The core restores the snapshot and decides about vanish. */
     public void disableStaffMode(Player player) {
-        if (!isInStaffMode(player)) return;
+        if (!isInStaffMode(player)) {
+            return;
+        }
 
-        com.craftersstaff.api.events.StaffModeChangeEvent event = new com.craftersstaff.api.events.StaffModeChangeEvent(player, false);
+        StaffModeChangeEvent event = new StaffModeChangeEvent(player, false);
         org.bukkit.Bukkit.getPluginManager().callEvent(event);
-        if (event.isCancelled()) return;
-        
-        boolean wasVanished = isVanished(player);
-        FileConfiguration config = plugin.getConfigManager().getConfig("config");
-        boolean persistVanish = config.getBoolean("features.vanish.persist-on-staff-disable", true);
-        boolean autoEnableVanish = config.getBoolean("features.vanish.auto-enable-on-staff-disable", false);
-        
-        player.getInventory().clear();
-        restoreInventory(player);
-        
-        staffMode.remove(player.getUniqueId());
-        
-        if (player.getGameMode() != GameMode.CREATIVE && player.getGameMode() != GameMode.SPECTATOR) {
-            player.setAllowFlight(false);
-            player.setFlying(false);
+        if (event.isCancelled()) {
+            return;
         }
-        
-        // Handle vanish persistence
-        if (wasVanished) {
-            if (!persistVanish) {
-                // Remove vanish if persist is disabled
-                setVanished(player, false, true);
-            }
-            // If persist is enabled, keep vanish active
-        } else {
-            // If was not vanished but auto-enable is on
-            if (autoEnableVanish) {
-                setVanished(player, true, true);
-            }
-        }
-        
-        player.removePotionEffect(org.bukkit.potion.PotionEffectType.NIGHT_VISION);
-        
-        player.sendMessage(plugin.getConfigManager().getMessage("staff-mode.disabled"));
-        plugin.syncStaffState(player);
-    }
-    
-    public void giveStaffItems(Player player) {
-        for (java.util.Map.Entry<String, ItemStack> entry : staffItems.entrySet()) {
-            int slot = itemSlots.getOrDefault(entry.getKey(), 0);
-            player.getInventory().setItem(slot, entry.getValue());
-        }
+
+        dispatch(StaffEnvelopes.modeSet(player.getUniqueId(), flags(player), false, false,
+                System.currentTimeMillis(), player.getName()));
     }
 
+    /**
+     * Re-applies the loadout the core assigned, for the paths that rebuild an inventory outside a
+     * mode change (a Multiverse world switch, for instance).
+     *
+     * <p>It asks for {@code MODE_RESTORE} instead of iterating a local map: which items a member
+     * carries is the core's record, and a reload may have changed {@code items.yml} since.</p>
+     */
+    public void giveStaffItems(Player player) {
+        if (!isInStaffMode(player)) {
+            return;
+        }
+        dispatch(StaffEnvelopes.modeRestore(
+                player.getUniqueId(), flags(player), true, player.getName()));
+    }
+
+    /**
+     * Records the state the database remembered, without touching the inventory.
+     *
+     * <p>Used by the hydration path: the player joins with their real inventory, so snapshotting
+     * here would overwrite a perfectly good snapshot with the one about to be replaced.</p>
+     */
     public void setStaffMode(Player player, boolean enabled) {
-        // Internal usage for loading from DB without logic, or direct toggle
-        if (enabled) staffMode.add(player.getUniqueId());
-        else staffMode.remove(player.getUniqueId());
+        dispatch(StaffEnvelopes.modeAdopt(
+                player.getUniqueId(), enabled, System.currentTimeMillis(), player.getName()));
     }
 
     public boolean isStaffChat(Player player) {
-        return staffChat.contains(player.getUniqueId());
+        return local().inStaffChat(player.getUniqueId());
     }
 
     public void setStaffChat(Player player, boolean enabled) {
-        if (enabled) {
-            staffChat.add(player.getUniqueId());
-            player.sendMessage(plugin.getConfigManager().getMessage("staff-chat.enabled"));
-        } else {
-            staffChat.remove(player.getUniqueId());
-            player.sendMessage(plugin.getConfigManager().getMessage("staff-chat.disabled"));
-        }
+        dispatch(StaffEnvelopes.setStaffChat(
+                player.getUniqueId(), flags(player), enabled, player.getName()));
     }
 
     public void toggleStaffChat(Player player) {
-        setStaffChat(player, !isStaffChat(player));
+        dispatch(StaffEnvelopes.toggleStaffChat(
+                player.getUniqueId(), flags(player), player.getName()));
     }
 
+    /**
+     * Sends a staff-chat line straight away, without requiring staff-chat mode to be on.
+     *
+     * <p>The core renders and broadcasts it; the proxy relay happens in the broadcast handler,
+     * which is also where a message typed while in staff-chat mode ends up.</p>
+     */
     public void sendStaffChatMessage(Player player, String message) {
-        String format = plugin.getConfigManager().getMessage("staff-chat.format");
-        String rankPrefix = plugin.getDependencyManager().getPrefix(player);
-        
-        String finalMessage = format
-            .replace("%player_name%", player.getName())
-            .replace("%craftersstaff_rank_prefix%", rankPrefix)
-            .replace("%craftersstaff_prefix%", plugin.getConfigManager().getConfig("config").getString("settings.prefix", ""))
-            .replace("%craftersstaff_message%", message);
-            
-        finalMessage = finalMessage.replace("&", "├é┬º");
-
-        plugin.broadcastStaffMessage("craftersstaff.chat", finalMessage, true);
-        if (plugin.getStaffNetworkMessageListener() != null) {
-            plugin.getStaffNetworkMessageListener().sendStaffChat(player, message);
-        }
+        dispatch(StaffEnvelopes.staffChatMessage(
+                player.getUniqueId(), flags(player), message, player.getName()));
     }
 
     public void relayStaffChat(String playerName, String message, String originServer) {
@@ -290,7 +390,7 @@ public class StaffManager {
     }
 
     public boolean isVanished(Player player) {
-        return vanished.contains(player.getUniqueId());
+        return local().isVanished(player.getUniqueId());
     }
 
     public void setVanished(Player player, boolean enabled) {
@@ -298,38 +398,20 @@ public class StaffManager {
     }
 
     public void setVanished(Player player, boolean enabled, boolean silent) {
-        com.craftersstaff.api.events.StaffVanishEvent event = new com.craftersstaff.api.events.StaffVanishEvent(player, enabled);
+        com.craftersstaff.api.events.StaffVanishEvent event =
+                new com.craftersstaff.api.events.StaffVanishEvent(player, enabled);
         org.bukkit.Bukkit.getPluginManager().callEvent(event);
 
-        if (enabled) {
-            vanished.add(player.getUniqueId());
-            boolean total = player.hasPermission("craftersstaff.vanish.total");
-            for (Player p : plugin.getServer().getOnlinePlayers()) {
-                if (total || !p.hasPermission("craftersstaff.vanish.view")) {
-                    p.hidePlayer(plugin, player);
-                }
-            }
-            if (!silent) {
-                player.sendMessage(plugin.getConfigManager().getMessage("vanish.enabled"));
-            }
-        } else {
-            vanished.remove(player.getUniqueId());
-            for (Player p : plugin.getServer().getOnlinePlayers()) {
-                p.showPlayer(plugin, player);
-            }
-            if (!silent) {
-                player.sendMessage(plugin.getConfigManager().getMessage("vanish.disabled"));
-            }
-        }
-        plugin.syncStaffState(player);
+        dispatch(StaffEnvelopes.setVanish(
+                player.getUniqueId(), flags(player), enabled, silent, player.getName()));
     }
 
     public boolean isFrozen(Player player) {
-        return frozen.containsKey(player.getUniqueId());
+        return local().isFrozen(player.getUniqueId());
     }
 
     public UUID getFreezer(Player player) {
-        return frozen.get(player.getUniqueId());
+        return local().freezerOf(player.getUniqueId());
     }
 
     public void setFrozen(Player player, boolean enabled) {
@@ -338,50 +420,21 @@ public class StaffManager {
 
     public void setFrozen(Player player, boolean enabled, String staffName) {
         Player staff = staffName != null ? org.bukkit.Bukkit.getPlayer(staffName) : null;
-        if (enabled) {
-            com.craftersstaff.api.events.PlayerFreezeEvent event = new com.craftersstaff.api.events.PlayerFreezeEvent(player, staff);
-            org.bukkit.Bukkit.getPluginManager().callEvent(event);
-
-            UUID staffUUID = null;
-            if (staff != null) {
-                staffUUID = staff.getUniqueId();
-                // Set Staff Chat Target
-                staffChatTargets.put(staffUUID, player.getUniqueId());
-                staff.sendMessage(plugin.getConfigManager().getMessage("freeze-chat.entered")
-                    .replace("%craftersstaff_target%", player.getName()));
-            }
-            frozen.put(player.getUniqueId(), staffUUID);
-            
-            // Disable fly
-            if (player.getGameMode() != GameMode.CREATIVE && player.getGameMode() != GameMode.SPECTATOR) {
-                if (player.isFlying()) {
-                    player.setFlying(false);
-                }
-                player.setAllowFlight(false);
-            }
-            
-            // Send initial freeze message immediately
-            java.util.List<String> frozenMsg = plugin.getConfigManager().getMessageList("freeze.target-frozen");
-            for (String line : frozenMsg) {
-                player.sendMessage(ColorUtils.translate(line));
-            }
-            
-            // Start recurring message task (every 10 seconds)
-            startFreezeTask(player, staffName);
-        } else {
-            com.craftersstaff.api.events.PlayerUnfreezeEvent event = new com.craftersstaff.api.events.PlayerUnfreezeEvent(player, staff);
-            org.bukkit.Bukkit.getPluginManager().callEvent(event);
-
-            frozen.remove(player.getUniqueId());
-            stopFreezeTask(player);
-            String staffMsgName = staffName != null ? staffName : "Staff";
-            player.sendMessage(plugin.getConfigManager().getMessage("freeze.target-unfrozen")
-                    .replace("%craftersstaff_staff%", staffMsgName));
-        }
-        plugin.syncStaffState(player);
+        // The subject of the envelope is the victim, so the bypass bit has to be theirs.
+        dispatch(StaffEnvelopes.setFreeze(
+                player.getUniqueId(),
+                flags(player),
+                enabled,
+                staff == null ? null : staff.getUniqueId(),
+                staffName == null ? "" : staffName,
+                player.getName()));
     }
 
-    private void startFreezeTask(Player player, String staffName) {
+    public void startFreezeTask(Player player) {
+        startFreezeTask(player, "");
+    }
+
+    public void startFreezeTask(Player player, String staffName) {
         stopFreezeTask(player); // Cancel existing if any
         
         FileConfiguration config = plugin.getConfigManager().getConfig("config");
@@ -427,7 +480,7 @@ public class StaffManager {
         freezeTasks.put(player.getUniqueId(), taskId);
     }
 
-    private void stopFreezeTask(Player player) {
+    public void stopFreezeTask(Player player) {
         if (freezeTasks.containsKey(player.getUniqueId())) {
             org.bukkit.Bukkit.getScheduler().cancelTask(freezeTasks.get(player.getUniqueId()));
             freezeTasks.remove(player.getUniqueId());
@@ -435,140 +488,153 @@ public class StaffManager {
         freezeAlertCounts.remove(player.getUniqueId());
     }
 
+    /** Snapshot of the members on duty, as published by the core. */
     public Set<UUID> getStaffMode() {
-        return staffMode;
+        return local().inStaffMode();
     }
     
     public UUID getStaffChatTarget(Player staff) {
-        return staffChatTargets.get(staff.getUniqueId());
+        return local().chatTargetOf(staff.getUniqueId());
     }
-    
+
+    /** Drops the staff member's binding to a frozen player. The core keeps the books. */
     public void removeStaffChatTarget(Player staff) {
-        staffChatTargets.remove(staff.getUniqueId());
-    }
-    
-    public void removeStaffChatTargetForTarget(UUID target) {
-        staffChatTargets.entrySet().removeIf(entry -> {
-            if (entry.getValue().equals(target)) {
-                Player staff = org.bukkit.Bukkit.getPlayer(entry.getKey());
-                if (staff != null) {
-                    staff.sendMessage(plugin.getConfigManager().getMessage("freeze-chat.target-left"));
-                }
-                return true;
-            }
-            return false;
-        });
+        dispatch(StaffEnvelopes.clearChatTarget(staff.getUniqueId(), flags(staff)));
     }
 
     public Set<UUID> getVanished() {
-        return vanished;
+        return local().vanished();
     }
 
     public Set<UUID> getFrozen() {
-        return frozen.keySet();
+        return local().frozen();
     }
 
+    /** Stops the local notice; the core releases the freeze itself when the player quits. */
     public void removeFrozenPlayer(Player player) {
-        frozen.remove(player.getUniqueId());
         stopFreezeTask(player);
     }
 
     public void loadPlayer(UUID uuid) {
-        plugin.getDatabaseManager().loadPlayerData(uuid.toString(), this);
+        RecordsClient client = plugin.getRecords();
+        if (client == null) {
+            return;
+        }
+        // Same three flags the JDBC path applied, read back from the store the core owns.
+        client.loadState(uuid).thenAccept(state -> {
+            if (!state.found()) {
+                return;
+            }
+            org.bukkit.Bukkit.getScheduler().runTask(plugin, () -> {
+                Player player = org.bukkit.Bukkit.getPlayer(uuid);
+                if (player == null || !player.isOnline()) {
+                    return;
+                }
+                if (state.staff()) setStaffMode(player, true);
+                if (state.vanish()) setVanished(player, true, true);
+                if (state.freeze()) setFrozen(player, true);
+            });
+        }).exceptionally(failure -> {
+            plugin.getLogger().warning("Could not load the persisted state of " + uuid + ": "
+                    + failure.getMessage());
+            return null;
+        });
+    }
+
+    /** The server name stored alongside the state, resolved the way the JDBC path did. */
+    private String serverName() {
+        return plugin.getConfigManager().getConfig("config")
+                .getString("settings.server-name", org.bukkit.Bukkit.getServer().getName());
+    }
+
+    private void persist(UUID uuid, boolean staff, boolean vanish, boolean freeze, String server) {
+        RecordsClient client = plugin.getRecords();
+        if (client == null) {
+            return;
+        }
+        client.saveState(uuid, staff, vanish, freeze, server == null ? "" : server)
+                .exceptionally(failure -> {
+                    plugin.getLogger().warning("Could not persist the state of " + uuid + ": "
+                            + failure.getMessage());
+                    return null;
+                });
     }
 
     /**
-     * Libera TODAS las referencias en memoria de un jugador al desconectarse.
-     * Esto previene fugas de memoria (Memory Leaks) en sesiones largas del servidor.
-     * IMPORTANTE: los estados de staffMode y vanished se limpian solo si el jugador
-     *             ya fue guardado en DB. El guardado se hace en PlayerListener.onQuit ANTES
-     *             de llamar a este m├â┬®todo.
+     * Releases everything this plugin still keeps in memory for a player who disconnected.
+     *
+     * <p>Vanish, freeze, staff chat and staff mode are not decisions taken here: the core dropped
+     * them when the quit path sent its envelopes. What is left is the recurring freeze notice and
+     * the read cache.</p>
      */
     public void cleanup(UUID uuid) {
-        // Limpiar estado de Staff Mode y Vanish (ya persistidos en DB antes de llegar aqui)
-        staffMode.remove(uuid);
-        vanished.remove(uuid);
-        staffChat.remove(uuid);
-        staffModeStartTime.remove(uuid);
-        staffChatTargets.remove(uuid);
-        // Limpiar al objetivo del chat si este staff es quien monitorea
-        staffChatTargets.values().removeIf(target -> target.equals(uuid));
-
-        // Cancelar y limpiar la tarea de freeze si existe
         Integer freezeTask = freezeTasks.remove(uuid);
         if (freezeTask != null) {
             org.bukkit.Bukkit.getScheduler().cancelTask(freezeTask);
         }
+        freezeAlertCounts.remove(uuid);
 
-        // Limpiar freeze: si el jugador era staff, quitar freeze de su v├â┬¡ctima
-        frozen.remove(uuid);
-        // Si el jugador era la v├â┬¡ctima de alguien, quitarlo del mapa
-        frozen.values().removeIf(staffWhoFroze -> staffWhoFroze.equals(uuid));
-
-        // Limpiar sesiones de watching
         watching.remove(uuid);
         watching.values().removeIf(target -> target.equals(uuid));
+
+        // Never keep a stale entry in the read cache for a player who is gone.
+        plugin.getLocalState().forget(uuid);
     }
 
     public void restoreStaffMode(Player player) {
         restoreStaffMode(player, true);
     }
 
+    /**
+     * Re-applies the loadout to a session that already exists, without snapshotting or messaging.
+     *
+     * <p>This is the rejoin path: the real inventory is already parked in its file, so saving again
+     * would replace it with the staff gear the player logged out in.</p>
+     */
     public void restoreStaffMode(Player player, boolean silent) {
-        if (!isInStaffMode(player)) return;
-        
-        // Don't save inventory as it should be safe in file
-        // Just apply effects
-        player.getInventory().clear();
-        player.getInventory().setArmorContents(null);
-        
-        giveStaffItems(player);
-        
-        player.setGameMode(GameMode.CREATIVE);
-        player.setAllowFlight(true);
-        
-        if (isVanished(player)) {
-            refreshVanish(player, silent);
+        if (!isInStaffMode(player)) {
+            return;
         }
-        
-        if (!silent) {
-            player.sendMessage(plugin.getConfigManager().getMessage("staff-mode.enabled"));
-        }
+        dispatch(StaffEnvelopes.modeRestore(
+                player.getUniqueId(), flags(player), silent, player.getName()));
     }
 
     public void applyRemoteStaffState(Player player, boolean remoteStaffMode, boolean remoteVanish, boolean remoteFreeze, String sourceServer) {
         UUID uuid = player.getUniqueId();
 
         if (remoteStaffMode) {
-            staffMode.add(uuid);
-            staffModeStartTime.putIfAbsent(uuid, System.currentTimeMillis());
-            restoreStaffMode(player, true);
-        } else {
             if (isInStaffMode(player)) {
-                disableStaffMode(player);
+                giveStaffItems(player);
             } else {
-                staffMode.remove(uuid);
+                // The inventory this server sees is the real one, so it has to be parked before the
+                // loadout replaces it: entering is what lets the exit restore it.
+                enableStaffMode(player);
             }
-            staffModeStartTime.remove(uuid);
+        } else if (isInStaffMode(player)) {
+            disableStaffMode(player);
+        } else {
+            setStaffMode(player, false);
         }
 
         if (remoteVanish) {
-            vanished.add(uuid);
-            refreshVanish(player, true);
+            if (isVanished(player)) {
+                refreshVanish(player, true);
+            } else {
+                setVanished(player, true, true);
+            }
         } else if (isVanished(player)) {
             setVanished(player, false, true);
-        } else {
-            vanished.remove(uuid);
         }
 
         if (remoteFreeze) {
-            frozen.putIfAbsent(uuid, null);
-        } else {
-            frozen.remove(uuid);
-            stopFreezeTask(player);
+            if (!isFrozen(player)) {
+                setFrozen(player, true);
+            }
+        } else if (isFrozen(player)) {
+            setFrozen(player, false);
         }
 
-        plugin.getDatabaseManager().savePlayerDataAsync(uuid.toString(), remoteStaffMode, remoteVanish, remoteFreeze, sourceServer);
+        persist(uuid, remoteStaffMode, remoteVanish, remoteFreeze, sourceServer);
     }
     
     public void refreshVanish(Player player) {
@@ -577,21 +643,19 @@ public class StaffManager {
 
     public void refreshVanish(Player player, boolean silent) {
         if (!isVanished(player)) return;
-        
-        boolean total = player.hasPermission("craftersstaff.vanish.total");
-        for (Player p : plugin.getServer().getOnlinePlayers()) {
-            if (total || !p.hasPermission("craftersstaff.vanish.view")) {
-                p.hidePlayer(plugin, player);
-            }
-        }
+
+        // RESTORE re-publishes state and visibility without replaying the "you are vanished"
+        // feedback, which is exactly what a re-sync after a rejoin needs.
+        dispatch(StaffEnvelopes.restore(
+                player.getUniqueId(), flags(player), true, player.getName()));
         if (!silent) {
             player.sendMessage(plugin.getConfigManager().getMessage("vanish.enabled"));
         }
     }
 
     public String getStaffModeDuration(Player player) {
-        if (!staffModeStartTime.containsKey(player.getUniqueId())) return "0s";
-        long startTime = staffModeStartTime.get(player.getUniqueId());
+        long startTime = local().staffModeSince(player.getUniqueId());
+        if (startTime <= 0L) return "0s";
         long durationMillis = System.currentTimeMillis() - startTime;
         long seconds = durationMillis / 1000;
         long minutes = seconds / 60;
@@ -603,21 +667,14 @@ public class StaffManager {
     }
 
     public void savePlayer(UUID uuid) {
-        plugin.getDatabaseManager().savePlayerData(
-            uuid.toString(),
-            staffMode.contains(uuid),
-            vanished.contains(uuid),
-            frozen.containsKey(uuid)
-        );
+        persist(uuid, local().isInStaffMode(uuid), local().isVanished(uuid), local().isFrozen(uuid),
+                serverName());
     }
 
     public void savePlayerAsync(UUID uuid) {
-        plugin.getDatabaseManager().savePlayerDataAsync(
-            uuid.toString(),
-            staffMode.contains(uuid),
-            vanished.contains(uuid),
-            frozen.containsKey(uuid)
-        );
+        // The client is asynchronous already, so both entry points share one implementation.
+        persist(uuid, local().isInStaffMode(uuid), local().isVanished(uuid), local().isFrozen(uuid),
+                serverName());
     }
 
     public void saveAll() {
@@ -625,57 +682,5 @@ public class StaffManager {
         for (Player player : plugin.getServer().getOnlinePlayers()) {
             savePlayer(player.getUniqueId());
         }
-    }
-    
-    private void saveInventory(Player player) {
-        File userFile = new File(plugin.getDataFolder(), "userdata/" + player.getUniqueId() + ".yml");
-        if (!userFile.getParentFile().exists()) userFile.getParentFile().mkdirs();
-        
-        FileConfiguration config = YamlConfiguration.loadConfiguration(userFile);
-        config.set("inventory", player.getInventory().getContents());
-        config.set("armor", player.getInventory().getArmorContents());
-        config.set("gamemode", player.getGameMode().name());
-        
-        try {
-            config.save(userFile);
-            // player.sendMessage(plugin.getConfigManager().getMessage("staff-mode.inventory-saved"));
-        } catch (IOException e) {
-            e.printStackTrace();
-        }
-    }
-    
-    private void restoreInventory(Player player) {
-        File userFile = new File(plugin.getDataFolder(), "userdata/" + player.getUniqueId() + ".yml");
-        if (!userFile.exists()) {
-             player.setGameMode(GameMode.SURVIVAL);
-             return;
-        }
-        
-        FileConfiguration config = YamlConfiguration.loadConfiguration(userFile);
-        
-        List<?> inventoryList = config.getList("inventory");
-        if (inventoryList != null) {
-            ItemStack[] contents = inventoryList.toArray(new ItemStack[0]);
-            player.getInventory().setContents(contents);
-        }
-        
-        List<?> armorList = config.getList("armor");
-        if (armorList != null) {
-            ItemStack[] armor = armorList.toArray(new ItemStack[0]);
-            player.getInventory().setArmorContents(armor);
-        }
-        
-        String gamemodeName = config.getString("gamemode");
-        if (gamemodeName != null) {
-            try {
-                player.setGameMode(GameMode.valueOf(gamemodeName));
-            } catch (IllegalArgumentException e) {
-                player.setGameMode(GameMode.SURVIVAL);
-            }
-        } else {
-            player.setGameMode(GameMode.SURVIVAL);
-        }
-        
-        // player.sendMessage(plugin.getConfigManager().getMessage("staff-mode.inventory-restored"));
     }
 }

@@ -1,10 +1,10 @@
 name: CraftersStaff
-version: '2.7'
+version: '${project.version}'
 main: com.craftersstaff.plugin.CraftersStaffPlugin
 author: xUnknowns
 description: Staff management plugin with StaffLog Dashboard
 website: https://craftersdevelopment.pages.dev/
-api-version: 1.19
+api-version: 1.16
 
 # Los comandos se definen dinámicamente en commands.yml
 # Esto evita conflictos entre plugin.yml y el sistema dinámico
@@ -48,5 +48,5 @@ permissions:
     description: "Open quick actions menu on players"
     default: op
 
-depend: []
+depend: [CraftersGate]
 softdepend: [LuckPerms, Vault, PlaceholderAPI]

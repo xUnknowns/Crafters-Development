@@ -1,0 +1,22 @@
+version: 1
+# CraftersGate defaults for the effects the core applies on its own.
+#
+# This file lives INSIDE the JAR and is never copied to plugins/CraftersGate/. CraftersGate is
+# zero-config on purpose: it owns no user-editable YAML, only English technical lines in the
+# console log.
+#
+# Satellites keep their own messages.yml and their own keys. The core never sends sentences, it
+# sends keys: "gate.notice.movement_locked" becomes readable text here.
+#
+# Colour codes use '&' and are applied by Adventure.
+
+prefix: '&7[&bCraftersGate&7] &r'
+
+gate:
+  notice:
+    # Sent when a movement envelope arrives with the MOVEMENT_LOCKED flag set.
+    movement_locked: '&cYou cannot move right now.'
+    # Sent when a block interaction arrives with the INTERACTION_LOCKED flag set.
+    interaction_locked: '&cYou cannot modify the world right now.'
+    # Sent when a chat envelope arrives with the CHAT_LOCKED flag set.
+    chat_locked: '&cYou cannot speak right now.'

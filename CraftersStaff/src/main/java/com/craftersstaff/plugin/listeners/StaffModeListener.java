@@ -1,6 +1,11 @@
 package com.craftersstaff.plugin.listeners;
 
+import com.craftersgate.api.wire.GateDecision;
+import com.craftersgate.api.wire.GateEnvelope;
 import com.craftersstaff.plugin.CraftersStaffPlugin;
+import com.craftersstaff.plugin.gate.StaffEnvelopes;
+import com.craftersstaff.plugin.gate.StaffGate;
+import com.craftersstaff.plugin.gate.StaffReasons;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.block.Block;
@@ -18,63 +23,82 @@ import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
+import java.util.UUID;
 
+/**
+ * The staff-mode protections, as the core sees them.
+ *
+ * <p>Every handler below follows the same three steps: check the player is on duty, send one
+ * envelope describing what they tried to do, and apply the verdict. Nothing here reads
+ * {@code config.yml} to decide anything - the switches live in the core, which received them from
+ * {@code MODE_CONFIG} - and nothing here knows what the whitelist contains.</p>
+ *
+ * <p>The staff items are the exception, because they are actions rather than protections: freezing,
+ * inspecting an inventory or teleporting is Java work with a Bukkit API behind it. They still run
+ * only while on duty, which is the condition the core publishes.</p>
+ */
 public class StaffModeListener implements Listener {
+
+    /** How long a cancelled interaction is ignored, to swallow the client's retry. */
+    private static final long SUPPRESS_MILLIS = 300L;
 
     private final CraftersStaffPlugin plugin;
     private final Random random = new Random();
-    private final java.util.Map<java.util.UUID, java.lang.Long> suppressUntil = new java.util.HashMap<>();
+    private final Map<UUID, Long> suppressUntil = new HashMap<>();
 
     public StaffModeListener(CraftersStaffPlugin plugin) {
         this.plugin = plugin;
     }
 
+    // -------------------------------------------------------------------------------------------
+    // Staff items
+    // -------------------------------------------------------------------------------------------
+
     @EventHandler
     public void onPlayerInteractEntity(PlayerInteractEntityEvent event) {
-        if (!plugin.getStaffManager().isInStaffMode(event.getPlayer())) return;
-        java.util.UUID id = event.getPlayer().getUniqueId();
-        java.lang.Long until = suppressUntil.get(id);
-        if (until != null && until > System.currentTimeMillis()) {
-            event.setCancelled(true);
+        Player player = event.getPlayer();
+        if (!onDuty(player) || suppressed(player)) {
             return;
         }
-        if (!(event.getRightClicked() instanceof Player)) return;
-        
-        // Fix double interaction
-        if (event.getHand() != org.bukkit.inventory.EquipmentSlot.HAND) return;
-        
-        Player player = event.getPlayer();
-        Player target = (Player) event.getRightClicked();
-        ItemStack item = player.getInventory().getItemInMainHand();
-        
-        if (item == null || !item.hasItemMeta()) return;
-        
-        // Freeze
-        if ("freeze".equals(plugin.getStaffManager().getStaffItemId(item))) {
+        if (!(event.getRightClicked() instanceof Player target)) {
+            return;
+        }
+        // One call per click: the off hand and the main hand both fire this event.
+        if (event.getHand() != org.bukkit.inventory.EquipmentSlot.HAND) {
+            return;
+        }
+
+        String id = staffItemId(player.getInventory().getItemInMainHand());
+        if (id == null) {
+            return;
+        }
+
+        if ("freeze".equals(id)) {
             event.setCancelled(true);
             boolean frozen = !plugin.getStaffManager().isFrozen(target);
             if (frozen) {
                 plugin.getStaffManager().setFrozen(target, true, player.getName());
-                player.sendMessage(plugin.getConfigManager().getMessage("freeze.frozen").replace("%craftersstaff_target%", target.getName()));
+                player.sendMessage(plugin.getConfigManager().getMessage("freeze.frozen")
+                        .replace("%craftersstaff_target%", target.getName()));
             } else {
                 plugin.getStaffManager().setFrozen(target, false);
-                player.sendMessage(plugin.getConfigManager().getMessage("freeze.unfrozen").replace("%craftersstaff_target%", target.getName()));
+                player.sendMessage(plugin.getConfigManager().getMessage("freeze.unfrozen")
+                        .replace("%craftersstaff_target%", target.getName()));
             }
-        }
-        // Inspector
-        else if ("inspector".equals(plugin.getStaffManager().getStaffItemId(item))) {
+        } else if ("inspector".equals(id)) {
             event.setCancelled(true);
             player.openInventory(target.getInventory());
-        }
-        // Ender Chest
-        else if ("enderchest".equals(plugin.getStaffManager().getStaffItemId(item))) {
+        } else if ("enderchest".equals(id)) {
             event.setCancelled(true);
             player.openInventory(target.getEnderChest());
         }
@@ -82,214 +106,275 @@ public class StaffModeListener implements Listener {
 
     @EventHandler
     public void onInteract(PlayerInteractEvent event) {
-        if (!plugin.getStaffManager().isInStaffMode(event.getPlayer())) return;
-        java.util.UUID id = event.getPlayer().getUniqueId();
-        java.lang.Long until = suppressUntil.get(id);
-        if (until != null && until > System.currentTimeMillis()) {
+        Player player = event.getPlayer();
+        if (!onDuty(player)) {
+            return;
+        }
+        if (suppressed(player)) {
             event.setCancelled(true);
             return;
         }
-        
-        Player player = event.getPlayer();
-        ItemStack item = event.getItem();
+
+        useStaffItem(event);
+
         Action action = event.getAction();
-        
-        // Handle Item Interactions
-        if (item != null && item.hasItemMeta()) {
-            // Vanish
-            if ("vanish".equals(plugin.getStaffManager().getStaffItemId(item))) {
-                if (action.name().contains("RIGHT") || action.name().contains("LEFT")) {
-                    event.setCancelled(true);
-                    plugin.getStaffManager().setVanished(player, !plugin.getStaffManager().isVanished(player));
+        if (action == Action.RIGHT_CLICK_BLOCK && event.getClickedBlock() != null
+                && event.getClickedBlock().getState() instanceof Container container) {
+            GateDecision decision = decide(StaffEnvelopes.modeInteract(
+                    player.getUniqueId(), flags(player), true));
+            if (!decision.allowed()) {
+                event.setCancelled(true);
+                // The silent rule means "open it, but without the sound and the animation".
+                if (StaffReasons.CHEST_SILENT.equals(decision.reason())) {
+                    player.openInventory(container.getInventory());
                 }
             }
-            // Night Vision
-            else if ("nightvision".equals(plugin.getStaffManager().getStaffItemId(item))) {
-                if (action.name().contains("RIGHT") || action.name().contains("LEFT")) {
+        }
+
+        if (action == Action.PHYSICAL && !decide(StaffEnvelopes.modePhysical(
+                player.getUniqueId(), flags(player))).allowed()) {
+            event.setCancelled(true);
+        }
+    }
+
+    /** The staff items: visible feedback and movement, not protections. */
+    private void useStaffItem(PlayerInteractEvent event) {
+        ItemStack item = event.getItem();
+        if (item == null || !item.hasItemMeta()) {
+            return;
+        }
+        String id = staffItemId(item);
+        if (id == null) {
+            return;
+        }
+
+        Player player = event.getPlayer();
+        Action action = event.getAction();
+        boolean clicked = action.name().contains("RIGHT") || action.name().contains("LEFT");
+
+        switch (id) {
+            case "vanish" -> {
+                if (clicked) {
+                    event.setCancelled(true);
+                    plugin.getStaffManager().setVanished(
+                            player, !plugin.getStaffManager().isVanished(player));
+                }
+            }
+            case "nightvision" -> {
+                if (clicked) {
                     event.setCancelled(true);
                     if (player.hasPotionEffect(PotionEffectType.NIGHT_VISION)) {
                         player.removePotionEffect(PotionEffectType.NIGHT_VISION);
-                        player.sendMessage(plugin.getConfigManager().getMessage("staff-mode.nightvision-disabled"));
+                        player.sendMessage(plugin.getConfigManager()
+                                .getMessage("staff-mode.nightvision-disabled"));
                     } else {
-                        player.addPotionEffect(new PotionEffect(PotionEffectType.NIGHT_VISION, Integer.MAX_VALUE, 0, false, false));
-                        player.sendMessage(plugin.getConfigManager().getMessage("staff-mode.nightvision-enabled"));
+                        player.addPotionEffect(new PotionEffect(
+                                PotionEffectType.NIGHT_VISION, Integer.MAX_VALUE, 0, false, false));
+                        player.sendMessage(plugin.getConfigManager()
+                                .getMessage("staff-mode.nightvision-enabled"));
                     }
                 }
             }
-            // Random TP
-            else if ("random-tp".equals(plugin.getStaffManager().getStaffItemId(item))) {
+            case "random-tp" -> {
                 if (action.name().contains("RIGHT")) {
                     event.setCancelled(true);
-                    if (Bukkit.getOnlinePlayers().size() < 5) {
-                        player.sendMessage(plugin.getConfigManager().getMessage("random-teleport.no-players") + " (Min 5)");
-                        return;
-                    }
-                    List<Player> players = new ArrayList<>(Bukkit.getOnlinePlayers());
-                    players.remove(player);
-                    if (players.isEmpty()) return;
-                    
-                    Player target = players.get(random.nextInt(players.size()));
-                    player.teleport(target);
-                    player.sendMessage(plugin.getConfigManager().getMessage("random-teleport.success").replace("%craftersstaff_target%", target.getName()));
+                    randomTeleport(player);
                 }
             }
-            // Compass
-            else if ("compass".equals(plugin.getStaffManager().getStaffItemId(item))) {
-                event.setCancelled(true);
-                if (action == Action.LEFT_CLICK_AIR || action == Action.LEFT_CLICK_BLOCK) {
-                    try {
-                        player.teleport(player.getLocation().add(player.getLocation().getDirection().multiply(3)));
-                    } catch (Exception e) {}
-                } else if (action == Action.RIGHT_CLICK_AIR || action == Action.RIGHT_CLICK_BLOCK) {
-                    Block block = player.getTargetBlock(null, 100);
-                    if (block != null && block.getType() != Material.AIR) {
-                        player.teleport(block.getLocation().add(0, 1, 0));
-                    }
-                }
+            case "compass" -> compass(event, player, action);
+            default -> {
+                // Not a staff item: let the interaction follow its normal path.
             }
-        }
-        
-        // Silent chest opening
-        if (action == Action.RIGHT_CLICK_BLOCK && event.getClickedBlock() != null) {
-            Block block = event.getClickedBlock();
-            if (block.getState() instanceof Container) {
-                if (plugin.getConfigManager().getConfig("config").getBoolean("features.staff-mode.silent-chest-opening")) {
-                    event.setCancelled(true);
-                    Container container = (Container) block.getState();
-                    // Open inventory without sound/animation ideally, but simpler here:
-                    player.openInventory(container.getInventory());
-                    player.sendMessage(plugin.getConfigManager().getMessage("staff-mode.silent-chest"));
-                } else if (!plugin.getConfigManager().getConfig("config").getBoolean("features.staff-mode.can-open-chests")) {
-                    event.setCancelled(true);
-                    player.sendMessage(plugin.getConfigManager().getMessage("staff-mode.cannot-open-chests"));
-                }
-            }
-        }
-        
-        // Prevent physical interactions (pressure plates, crops)
-        if (action == Action.PHYSICAL) {
-             event.setCancelled(true);
         }
     }
 
-    @EventHandler
+    private void randomTeleport(Player player) {
+        if (Bukkit.getOnlinePlayers().size() < 5) {
+            player.sendMessage(plugin.getConfigManager().getMessage("random-teleport.no-players")
+                    + " (Min 5)");
+            return;
+        }
+        List<Player> candidates = new ArrayList<>(Bukkit.getOnlinePlayers());
+        candidates.remove(player);
+        if (candidates.isEmpty()) {
+            return;
+        }
+        Player target = candidates.get(random.nextInt(candidates.size()));
+        player.teleport(target);
+        player.sendMessage(plugin.getConfigManager().getMessage("random-teleport.success")
+                .replace("%craftersstaff_target%", target.getName()));
+    }
+
+    private void compass(PlayerInteractEvent event, Player player, Action action) {
+        event.setCancelled(true);
+        if (action == Action.LEFT_CLICK_AIR || action == Action.LEFT_CLICK_BLOCK) {
+            try {
+                player.teleport(player.getLocation().add(
+                        player.getLocation().getDirection().multiply(3)));
+            } catch (RuntimeException ignored) {
+                // A blocked destination is not worth kicking the player out of the interaction.
+            }
+        } else if (action == Action.RIGHT_CLICK_AIR || action == Action.RIGHT_CLICK_BLOCK) {
+            Block block = player.getTargetBlock(null, 100);
+            if (block != null && block.getType() != Material.AIR) {
+                player.teleport(block.getLocation().add(0, 1, 0));
+            }
+        }
+    }
+
+    // -------------------------------------------------------------------------------------------
+    // Protections
+    // -------------------------------------------------------------------------------------------
+
+    @EventHandler(ignoreCancelled = true)
     public void onCommandPreprocess(PlayerCommandPreprocessEvent event) {
-        if (!plugin.getStaffManager().isInStaffMode(event.getPlayer())) return;
-        
-        if (plugin.getConfigManager().getConfig("config").getBoolean("features.command-whitelist.enabled", true)) {
-            String message = event.getMessage();
-            String command = message.split(" ")[0].toLowerCase();
-            
-            List<String> allowed = plugin.getConfigManager().getConfig("config").getStringList("features.command-whitelist.allowed-commands");
-            
-            boolean isAllowed = false;
-            // Check if command starts with any allowed command (simple check)
-            // Or exact match (safer)
-            for (String s : allowed) {
-                if (command.equals(s) || command.startsWith(s + " ")) {
-                    isAllowed = true;
-                    break;
-                }
-            }
-            
-            // Allow essential commands by default if not in list
-            if (command.equals("/staff") || command.equals("/craftersstaff") || command.equals("/mod")) isAllowed = true;
-
-            if (!isAllowed && !event.getPlayer().hasPermission("craftersstaff.bypass.whitelist")) {
-                event.setCancelled(true);
-                event.getPlayer().sendMessage(plugin.getConfigManager().getMessage("staff-mode.command-blocked"));
-            }
+        Player player = event.getPlayer();
+        if (!onDuty(player)) {
+            return;
+        }
+        // The whitelist, the three always-allowed commands and the bypass permission are all
+        // resolved by the core; the refusal message is one of its effects.
+        if (!decide(StaffEnvelopes.modeCommand(
+                player.getUniqueId(), flags(player), event.getMessage())).allowed()) {
+            event.setCancelled(true);
         }
     }
 
-    @EventHandler
+    @EventHandler(ignoreCancelled = true)
     public void onBlockBreak(BlockBreakEvent event) {
-        if (plugin.getStaffManager().isInStaffMode(event.getPlayer())) {
-            if (!plugin.getConfigManager().getConfig("config").getBoolean("features.staff-mode.can-break-blocks")) {
-                event.setCancelled(true);
-                // event.getPlayer().sendMessage(plugin.getConfigManager().getMessage("staff-mode.cannot-break"));
-            }
+        Player player = event.getPlayer();
+        if (!onDuty(player)) {
+            return;
+        }
+        if (!decide(StaffEnvelopes.modeBuild(player.getUniqueId(), flags(player))).allowed()) {
+            event.setCancelled(true);
         }
     }
 
-    @EventHandler
+    @EventHandler(ignoreCancelled = true)
     public void onBlockPlace(BlockPlaceEvent event) {
-        if (plugin.getStaffManager().isInStaffMode(event.getPlayer())) {
-            if (!plugin.getConfigManager().getConfig("config").getBoolean("features.staff-mode.can-break-blocks")) {
-                event.setCancelled(true);
-                // event.getPlayer().sendMessage(plugin.getConfigManager().getMessage("staff-mode.cannot-place"));
-            }
+        Player player = event.getPlayer();
+        if (!onDuty(player)) {
+            return;
+        }
+        if (!decide(StaffEnvelopes.modeBuild(player.getUniqueId(), flags(player))).allowed()) {
+            event.setCancelled(true);
         }
     }
 
-    @EventHandler
+    @EventHandler(ignoreCancelled = true)
     public void onEntityDamage(EntityDamageByEntityEvent event) {
-        if (event.getDamager() instanceof Player) {
-            Player player = (Player) event.getDamager();
-            if (plugin.getStaffManager().isInStaffMode(player)) {
-                if (!plugin.getConfigManager().getConfig("config").getBoolean("features.staff-mode.can-damage-entities")) {
-                    event.setCancelled(true);
-                    // player.sendMessage(plugin.getConfigManager().getMessage("staff-mode.cannot-damage"));
-                }
-            }
-        }
-    }
-
-    @EventHandler
-    public void onDropItem(PlayerDropItemEvent event) {
-        if (plugin.getStaffManager().isInStaffMode(event.getPlayer())) {
-            ItemStack item = event.getItemDrop().getItemStack();
-            if (plugin.getStaffManager().isStaffItem(item)) {
+        if (event.getDamager() instanceof Player damager && onDuty(damager)) {
+            if (!decide(StaffEnvelopes.modeDamage(damager.getUniqueId(), flags(damager), true))
+                    .allowed()) {
                 event.setCancelled(true);
-                suppressUntil.put(event.getPlayer().getUniqueId(), System.currentTimeMillis() + 300);
-            }
-        }
-    }
-
-    @EventHandler
-    public void onInventoryClick(InventoryClickEvent event) {
-        if (!(event.getWhoClicked() instanceof Player)) return;
-        Player player = (Player) event.getWhoClicked();
-
-        // Prevent moving staff items in own inventory
-        if (plugin.getStaffManager().isInStaffMode(player)) {
-            ItemStack current = event.getCurrentItem();
-            ItemStack cursor = event.getCursor();
-            
-            if ((current != null && plugin.getStaffManager().isStaffItem(current)) || 
-                (cursor != null && plugin.getStaffManager().isStaffItem(cursor))) {
-                event.setCancelled(true);
-                String msg = plugin.getConfigManager().getMessage("staff-mode.cannot-move-items");
-                if (msg != null && !msg.isEmpty()) {
-                    player.sendMessage(msg);
-                }
-                player.updateInventory();
                 return;
             }
         }
-        
-        // Prevent taking items from a staff member's inventory (if viewed by others)
-        if (event.getClickedInventory() != null && event.getClickedInventory().getHolder() instanceof Player) {
-            Player holder = (Player) event.getClickedInventory().getHolder();
-            if (plugin.getStaffManager().isInStaffMode(holder) && !holder.equals(player)) {
-                 ItemStack item = event.getCurrentItem();
-                 if (item != null && plugin.getStaffManager().isStaffItem(item)) {
-                     event.setCancelled(true);
-                     player.sendMessage(plugin.getConfigManager().getMessage("staff-mode.item-protected"));
-                 }
+        if (event.getEntity() instanceof Player victim && onDuty(victim)) {
+            if (!decide(StaffEnvelopes.modeDamage(victim.getUniqueId(), flags(victim), false))
+                    .allowed()) {
+                event.setCancelled(true);
             }
         }
     }
-    
-    @EventHandler
-    public void onPickupItem(EntityPickupItemEvent event) {
-        if (event.getEntity() instanceof Player) {
-            Player player = (Player) event.getEntity();
-            if (plugin.getStaffManager().isInStaffMode(player)) {
-                if (plugin.getStaffManager().isVanished(player)) {
-                    event.setCancelled(true);
-                }
-            }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onDropItem(PlayerDropItemEvent event) {
+        Player player = event.getPlayer();
+        if (!onDuty(player)) {
+            return;
         }
+        String id = staffItemId(event.getItemDrop().getItemStack());
+        if (!decide(StaffEnvelopes.modeDrop(
+                player.getUniqueId(), flags(player), id == null ? "" : id)).allowed()) {
+            event.setCancelled(true);
+            suppress(player);
+        }
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onInventoryClick(InventoryClickEvent event) {
+        if (!(event.getWhoClicked() instanceof Player player)) {
+            return;
+        }
+
+        boolean currentIsStaff = isStaffItem(event.getCurrentItem());
+        boolean cursorIsStaff = isStaffItem(event.getCursor());
+        boolean holderIsSelf = false;
+        boolean holderInStaffMode = false;
+
+        Inventory clicked = event.getClickedInventory();
+        if (clicked != null && clicked.getHolder() instanceof Player holder) {
+            holderIsSelf = holder.equals(player);
+            holderInStaffMode = onDuty(holder);
+        }
+
+        // No rule can fire when nobody involved is on duty: skip the round trip.
+        if (!onDuty(player) && !holderInStaffMode) {
+            return;
+        }
+
+        if (!decide(StaffEnvelopes.modeInventory(player.getUniqueId(), flags(player),
+                currentIsStaff, cursorIsStaff, holderIsSelf, holderInStaffMode)).allowed()) {
+            event.setCancelled(true);
+            player.updateInventory();
+        }
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onPickupItem(EntityPickupItemEvent event) {
+        if (!(event.getEntity() instanceof Player player) || !onDuty(player)) {
+            return;
+        }
+        if (!decide(StaffEnvelopes.modePickup(player.getUniqueId(), flags(player))).allowed()) {
+            event.setCancelled(true);
+        }
+    }
+
+    // -------------------------------------------------------------------------------------------
+    // Helpers
+    // -------------------------------------------------------------------------------------------
+
+    private boolean onDuty(Player player) {
+        return player != null && plugin.getStaffManager().isInStaffMode(player);
+    }
+
+    private StaffGate gate() {
+        return plugin.getStaffGate();
+    }
+
+    private int flags(Player player) {
+        StaffGate gate = gate();
+        return gate == null ? 0 : gate.flags(player);
+    }
+
+    /**
+     * Sends one envelope and returns the verdict, applying its effects on the way.
+     *
+     * <p>Without a bridge the answer is "allow": the plugin refuses to start without the core, so
+     * this only runs during shutdown, and blocking every event while the server unloads would be
+     * worse than letting them through.</p>
+     */
+    private GateDecision decide(GateEnvelope envelope) {
+        StaffGate gate = gate();
+        return gate == null ? GateDecision.allow(0L) : gate.dispatch(envelope);
+    }
+
+    private boolean isStaffItem(ItemStack item) {
+        return item != null && plugin.getStaffManager().isStaffItem(item);
+    }
+
+    private String staffItemId(ItemStack item) {
+        return item == null ? null : plugin.getStaffManager().getStaffItemId(item);
+    }
+
+    private boolean suppressed(Player player) {
+        Long until = suppressUntil.get(player.getUniqueId());
+        return until != null && until > System.currentTimeMillis();
+    }
+
+    private void suppress(Player player) {
+        suppressUntil.put(player.getUniqueId(), System.currentTimeMillis() + SUPPRESS_MILLIS);
     }
 }

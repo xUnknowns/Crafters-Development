@@ -1,0 +1,10 @@
+[package]
+name = "gate-protocol"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Wire contract shared by the CraftersGate Java bridge and native core"
+
+[dependencies]

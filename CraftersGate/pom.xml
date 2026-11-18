@@ -1,0 +1,150 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>com.craftersgate</groupId>
+    <artifactId>craftersgate-parent</artifactId>
+    <version>1.2</version>
+    <packaging>pom</packaging>
+
+    <name>CraftersGate</name>
+    <description>Translation layer and native Rust core for Crafters satellite plugins</description>
+    <url>https://craftersdevelopment.pages.dev/</url>
+
+    <modules>
+        <module>gate-api</module>
+        <module>gate-plugin</module>
+    </modules>
+
+    <properties>
+        <java.version>17</java.version>
+        <maven.compiler.release>17</maven.compiler.release>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
+
+        <paper.api.version>1.20.4-R0.1-SNAPSHOT</paper.api.version>
+        <!--
+            Proxy APIs are compile-time baselines, not runtime requirements. Compiling against the
+            oldest build that has the classes we use is what makes one JAR work on old and recent
+            proxies: a method added later is simply not called.
+        -->
+        <velocity.api.version>3.1.0</velocity.api.version>
+        <bungeecord.api.version>1.21-R0.3</bungeecord.api.version>
+        <!-- Velocity 3.1.x injects through Guice 5 and logs through slf4j 1.7; both APIs are
+             binary compatible with the newer builds the proxy ships today. -->
+        <guice.version>6.0.0</guice.version>
+        <slf4j.version>1.7.30</slf4j.version>
+        <junit.version>5.10.2</junit.version>
+
+        <exec.maven.plugin.version>3.2.0</exec.maven.plugin.version>
+        <resources.maven.plugin.version>3.3.1</resources.maven.plugin.version>
+        <dependency.maven.plugin.version>3.6.1</dependency.maven.plugin.version>
+
+        <!--
+            Native build knobs. The OS profile below rewrites these for the host, so
+            `mvn package` produces a working JAR on Windows or Linux without extra flags.
+
+            Windows defaults to the GNU toolchain on purpose: it is self-contained (rustup
+            ships the linker and CRT objects) so the project builds on a vanilla machine
+            with no Visual Studio installed, and the DLL has zero runtime dependencies.
+            If you do have Build Tools installed and prefer MSVC:
+
+                mvn package -Drust.toolchain=stable -Drust.target=x86_64-pc-windows-msvc
+        -->
+        <cargo.executable>cargo</cargo.executable>
+        <skip.cargo>false</skip.cargo>
+        <rust.toolchain>stable</rust.toolchain>
+        <rust.target>x86_64-unknown-linux-gnu</rust.target>
+        <rust.lib.file>libcrafters_gate.so</rust.lib.file>
+        <gate.platform>linux-x86_64</gate.platform>
+    </properties>
+
+    <repositories>
+        <repository>
+            <id>papermc</id>
+            <url>https://repo.papermc.io/repository/maven-public/</url>
+        </repository>
+        <repository>
+            <id>spigot-repo</id>
+            <url>https://hub.spigotmc.org/nexus/content/repositories/snapshots/</url>
+        </repository>
+    </repositories>
+
+    <profiles>
+        <profile>
+            <id>native-windows-x86_64</id>
+            <activation>
+                <os>
+                    <family>Windows</family>
+                </os>
+            </activation>
+            <properties>
+                <rust.toolchain>stable-x86_64-pc-windows-gnu</rust.toolchain>
+                <rust.target>x86_64-pc-windows-gnu</rust.target>
+                <rust.lib.file>crafters_gate.dll</rust.lib.file>
+                <gate.platform>windows-x86_64</gate.platform>
+            </properties>
+        </profile>
+
+        <profile>
+            <id>native-linux-x86_64</id>
+            <activation>
+                <os>
+                    <name>Linux</name>
+                </os>
+            </activation>
+            <properties>
+                <rust.toolchain>stable</rust.toolchain>
+                <rust.target>x86_64-unknown-linux-gnu</rust.target>
+                <rust.lib.file>libcrafters_gate.so</rust.lib.file>
+                <gate.platform>linux-x86_64</gate.platform>
+            </properties>
+        </profile>
+    </profiles>
+
+    <build>
+        <pluginManagement>
+            <plugins>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-compiler-plugin</artifactId>
+                    <version>3.11.0</version>
+                    <configuration>
+                        <release>${maven.compiler.release}</release>
+                        <encoding>UTF-8</encoding>
+                    </configuration>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-jar-plugin</artifactId>
+                    <version>3.4.1</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-resources-plugin</artifactId>
+                    <version>${resources.maven.plugin.version}</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-surefire-plugin</artifactId>
+                    <version>3.2.5</version>
+                    <configuration>
+                        <useModulePath>false</useModulePath>
+                    </configuration>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-dependency-plugin</artifactId>
+                    <version>${dependency.maven.plugin.version}</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.codehaus.mojo</groupId>
+                    <artifactId>exec-maven-plugin</artifactId>
+                    <version>${exec.maven.plugin.version}</version>
+                </plugin>
+            </plugins>
+        </pluginManagement>
+    </build>
+</project>

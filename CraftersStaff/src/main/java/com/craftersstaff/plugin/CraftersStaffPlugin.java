@@ -16,10 +16,17 @@ import com.craftersstaff.plugin.listeners.*;
 import com.craftersstaff.plugin.network.StaffMessenger;
 import com.craftersstaff.plugin.managers.*;
 import com.craftersstaff.plugin.module.PluginModule;
+import com.craftersstaff.plugin.gate.StaffActuator;
+import com.craftersstaff.plugin.gate.StaffEffectHandlers;
+import com.craftersstaff.plugin.gate.StaffGate;
+import com.craftersstaff.plugin.gate.StaffLocalState;
+import com.craftersstaff.plugin.gate.RecordsClient;
+import com.craftersstaff.plugin.gate.RecordsMigrator;
+import com.craftersstaff.plugin.gate.RecordsWire;
+import com.craftersstaff.plugin.gate.StoreSettings;
 import com.google.inject.Guice;
 import com.google.inject.Injector;
 import com.craftersstaff.plugin.tasks.ActionBarTask;
-import com.craftersstaff.plugin.tasks.LagTask;
 import com.craftersstaff.plugin.utils.ColorUtils;
 import com.craftersstaff.plugin.utils.EnvironmentDetector;
 import com.craftersstaff.plugin.utils.EnvironmentType;
@@ -32,9 +39,6 @@ import com.craftersstaff.plugin.utils.ConsoleUtil;
 import com.craftersstaff.proxy.shared.NetworkMessageManager;
 import com.craftersstaff.proxy.shared.StaffModePersistence;
 import com.craftersstaff.utils.MessageUtils;
-
-import net.byteflux.libby.BukkitLibraryManager;
-import net.byteflux.libby.Library;
 
 import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
@@ -58,6 +62,10 @@ public class CraftersStaffPlugin extends JavaPlugin {
     private StaffModePersistence staffModePersistence;
     private com.craftersstaff.api.synergy.CraftersStaffSynergyManager synergyAPI;
 
+    private StaffGate staffGate;
+    private RecordsClient records;
+    private final StaffLocalState localState = new StaffLocalState();
+
     public Injector getInjector() {
         return injector;
     }
@@ -72,19 +80,9 @@ public class CraftersStaffPlugin extends JavaPlugin {
 
     @Override
     public void onLoad() {
-        // Load dependencies at runtime to keep jar size small
-        ConsoleUtil.info(this, "Loading dependencies...");
-        BukkitLibraryManager libraryManager = new BukkitLibraryManager(this);
-        libraryManager.addMavenCentral();
-        
-        Library sqlite = Library.builder()
-            .groupId("org.xerial")
-            .artifactId("sqlite-jdbc")
-            .version("3.46.0.0")
-            .build();
-            
-        libraryManager.loadLibrary(sqlite);
-        ConsoleUtil.info(this, "Dependencies loaded!");
+        // CraftersStaff ships no JDBC driver any more: the database lives in gate-core-rust, and
+        // sqlx links the drivers it needs into the native library. Nothing has to be downloaded
+        // at runtime, so there is no window where a missing download breaks the first start.
     }
 
     @Override
@@ -102,13 +100,20 @@ public class CraftersStaffPlugin extends JavaPlugin {
         ConsoleUtil.info(this, "Inicializando InyecciÃ³n de Dependencias (Guice)...");
         injector = Guice.createInjector(new PluginModule(this));
 
-        // Conectar AsyncHelper al DatabaseManager (circular dep-safe, post-init wiring)
-        com.craftersstaff.plugin.utils.AsyncHelper asyncHelper = injector.getInstance(com.craftersstaff.plugin.utils.AsyncHelper.class);
-        getDatabaseManager().setAsyncHelper(asyncHelper);
-
         // Initialize localized messages system
         MessageUtils.initialize(this);
-        
+
+        // Vanish, freeze and staff chat live in gate-core-rust now. Without the core there would be
+        // two sources of truth for the same sets, so the plugin refuses to start instead.
+        if (!connectGateBridge()) {
+            return;
+        }
+
+        // The records pool is opened once, before commands and listeners exist, so the first
+        // command already finds a ready store. A failure is reported but does not disable the
+        // plugin: vanish, freeze and staff mode keep working without a database.
+        openRecordsStore();
+
         // Obtener managers clave inyectados
         getUpdateChecker().checkForUpdates();
 
@@ -176,17 +181,13 @@ public class CraftersStaffPlugin extends JavaPlugin {
             getStaffManager().saveAll();
         }
 
-        // Fermer la connexion Ã  la base de donnÃ©es
-        if (getDatabaseManager() != null) {
-            getDatabaseManager().close();
-        }
-
         // Desregistrar los canales
         StaffMessenger messenger = injector.getInstance(StaffMessenger.class);
         if (messenger != null) {
             messenger.unregisterChannels();
         }
 
+        staffGate = null;
         ConsoleUtil.info(this, "CraftersStaff disabled!");
     }
 
@@ -312,7 +313,7 @@ public class CraftersStaffPlugin extends JavaPlugin {
                     break;
                 }
                 case "freezerchat": {
-                    pluginCommand.setExecutor(new FreezerChatCommand(getConfigManager(), getStaffManager()));
+                    pluginCommand.setExecutor(new FreezerChatCommand(this, getConfigManager()));
                     pluginCommand.setPermission("craftersstaff.freezerchat");
                     break;
                 }
@@ -384,9 +385,8 @@ public class CraftersStaffPlugin extends JavaPlugin {
         // Start Action Bar Task (every 2 ticks, synchronous)
         new ActionBarTask(this).runTaskTimer(this, 0L, 2L);
 
-        // Start Lag Check Task (every check-interval defined in config, default 300s = 6000 ticks)
-        long lagInterval = getConfig().getLong("features.alerts.lag.check-interval", 300) * 20L;
-        new LagTask(this).runTaskTimer(this, lagInterval, lagInterval);
+        // Low TPS is sampled by TPSManager, which picks its interval from the alert block the
+        // operator enabled; the threshold and the cooldown live in gate-core-rust.
 
         // TÃ¢che de sauvegarde automatique toutes les 5 minutes
         new BukkitRunnable() {
@@ -402,19 +402,99 @@ public class CraftersStaffPlugin extends JavaPlugin {
         new BukkitRunnable() {
             @Override
             public void run() {
-                if (getDatabaseManager() != null) {
-                    getDatabaseManager().cleanOldData();
+                RecordsClient client = records;
+                if (client == null || !client.isReady()) {
+                    return;
                 }
+                long cutoff = System.currentTimeMillis()
+                        - java.util.concurrent.TimeUnit.DAYS.toMillis(30L);
+                client.purgeLogs(cutoff).exceptionally(failure -> {
+                    ConsoleUtil.debug(CraftersStaffPlugin.this,
+                            "Could not purge old log lines: " + failure.getMessage());
+                    return null;
+                });
             }
-        }.runTaskTimerAsynchronously(this, 72000L, 72000L);
+        }.runTaskTimer(this, 72000L, 72000L);
     }
 
     public static CraftersStaffPlugin getInstance() {
         return instance;
     }
 
-    public DatabaseManager getDatabaseManager() {
-        return injector.getInstance(DatabaseManager.class);
+    /**
+     * Connects to CraftersGate and registers the Staff effect handlers.
+     *
+     * @return {@code false} when the plugin must not continue; it has already been disabled and
+     *         the reason is in the console.
+     */
+    private boolean connectGateBridge() {
+        StaffGate gate = StaffGate.connect(this, getConfigManager(), localState);
+        if (gate == null) {
+            getServer().getPluginManager().disablePlugin(this);
+            return false;
+        }
+        staffGate = gate;
+        records = new RecordsClient(this, gate);
+
+        StaffActuator actuator = new StaffActuator(this, getLogger());
+        StaffEffectHandlers.registerAll(actuator, this, getConfigManager());
+        gate.attach(actuator);
+        gate.configure();
+
+        // The staff-mode rules and the loadout live in config.yml and items.yml, which only the
+        // satellite can read. Until they arrive the core keeps conservative defaults.
+        getStaffManager().pushModeConfig();
+        getStaffManager().pushAlertConfig();
+        return true;
+    }
+
+    /**
+     * Opens the records pool with the credentials in {@code config.yml} and imports any legacy
+     * YAML left by the previous build.
+     *
+     * <p>A failure is logged and the plugin keeps running: staff mode, vanish and freeze never
+     * needed a database, and pretending otherwise would take a working server offline because
+     * MySQL is down.</p>
+     */
+    private void openRecordsStore() {
+        StoreSettings settings = StoreSettings.from(getConfigManager().getConfig("config"), getDataFolder());
+        RecordsClient.Reply reply = records.configure(settings);
+        if (!reply.allowed()) {
+            ConsoleUtil.error(this, "The records store could not open (" + reply.code() + "): "
+                    + reply.detail());
+            ConsoleUtil.warn(this, "Reports, notes and the audit log are unavailable until "
+                    + "config.yml points at a reachable database.");
+            return;
+        }
+        try {
+            RecordsWire.Health health = reply.require(
+                    com.craftersgate.api.wire.GateWire.RecordsEffect.HEALTH, RecordsWire::health);
+            ConsoleUtil.info(this, "Records store ready: " + health.detail());
+        } catch (RuntimeException malformed) {
+            ConsoleUtil.warn(this, "The core opened the store but the answer was unreadable: "
+                    + malformed.getMessage());
+        }
+        new RecordsMigrator(this).run();
+    }
+
+    /** The bridge to gate-core-rust. {@code null} before enable and after disable. */
+    public StaffGate getStaffGate() {
+        return staffGate;
+    }
+
+    /**
+     * The records client, which owns reports, notes, the audit log and the persisted staff state.
+     *
+     * <p>{@code null} until the bridge is connected, so every caller in the plugin runs after
+     * {@link #connectGateBridge()} has succeeded.</p>
+     */
+    public RecordsClient getRecords() {
+        return records;
+    }
+
+    /** Read-only mirror of the core state, fed by {@code STATE} effects only. */
+    public StaffLocalState getLocalState() {
+        return localState;
     }
 
     public StaffManager getStaffManager() {
@@ -640,14 +720,13 @@ public class CraftersStaffPlugin extends JavaPlugin {
         }
 
         String dbStatus;
-        if (getDatabaseManager() == null) {
+        RecordsClient client = records;
+        if (client == null || client.settings() == null) {
             dbStatus = "&7DATABASE NOT CONFIGURED";
-        } else if (!getDatabaseManager().isConfigured()) {
-            dbStatus = "&7DATABASE NOT CONFIGURED";
-        } else if (getDatabaseManager().isConnected()) {
-            dbStatus = "&aCONNECTED";
-        } else {
+        } else if (!client.isReady()) {
             dbStatus = "&cCONNECTION ERROR";
+        } else {
+            dbStatus = "&aCONNECTED (&f" + client.settings().describe() + "&a)";
         }
 
         String webMode = EnvironmentDetector.shouldSendWebDirectly() ? "DIRECT" : "PROXY_RELAY";

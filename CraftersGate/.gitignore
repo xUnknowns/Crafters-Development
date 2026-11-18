@@ -1,0 +1,21 @@
+# Maven
+target/
+*.class
+
+# Cargo
+gate-core-rust/target/
+
+# Binaries staged into the JAR (produced by cargo locally, by CI for cross-platform releases)
+gate-plugin/src/main/resources/natives/*/*.dll
+gate-plugin/src/main/resources/natives/*/*.so
+gate-plugin/src/main/resources/natives/*/*.dylib
+gate-plugin/src/main/resources/natives/*/*.tmp
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# OS
+Thumbs.db
+.DS_Store

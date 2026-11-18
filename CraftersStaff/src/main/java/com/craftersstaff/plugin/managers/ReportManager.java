@@ -1,107 +1,79 @@
 package com.craftersstaff.plugin.managers;
 
 import com.craftersstaff.plugin.CraftersStaffPlugin;
+import com.craftersstaff.plugin.gate.RecordsClient;
+import com.craftersstaff.plugin.gate.RecordsException;
+import com.craftersstaff.plugin.gate.RecordsWire;
 import com.craftersstaff.plugin.objects.Report;
 import com.craftersstaff.plugin.utils.ColorUtils;
 import com.craftersstaff.plugin.utils.VersionUtils;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.configuration.file.FileConfiguration;
-import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
-import java.io.File;
-import java.io.IOException;
 import java.text.SimpleDateFormat;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 
 import com.google.inject.Inject;
 import com.google.inject.Singleton;
 
+/**
+ * Reports, now owned by the Rust core.
+ *
+ * <p>Nothing here assigns an id, validates a category or keeps a cache: {@code gate-store}
+ * publishes the row and answers with the assigned identity, so two servers sharing one MySQL
+ * database can no longer hand out the same number twice. This class keeps exactly what needs
+ * Bukkit: the menu render and the Discord webhook.</p>
+ *
+ * <p>Every public operation returns a future. Callers that touch the server chain onto the main
+ * thread; the menu itself does that internally so a command only has to call
+ * {@link #openReportsMenu(Player)}.</p>
+ */
 @Singleton
 @SuppressWarnings("deprecation")
 public class ReportManager {
 
     private final CraftersStaffPlugin plugin;
-    private final List<Report> reports = new ArrayList<>();
-    private File reportsFile;
-    private FileConfiguration reportsConfig;
-    private long nextReportId = 1;
 
     @Inject
     public ReportManager(CraftersStaffPlugin plugin) {
         this.plugin = plugin;
-        loadReports();
     }
 
-    private void loadReports() {
-        reportsFile = new File(plugin.getDataFolder(), "features.reports.yml");
-        if (!reportsFile.exists()) {
-            try {
-                reportsFile.createNewFile();
-            } catch (IOException e) {
-                com.craftersstaff.plugin.utils.ConsoleUtil.error(plugin, "Could not create reports.yml!");
-            }
-        }
-        reportsConfig = YamlConfiguration.loadConfiguration(reportsFile);
-
-        nextReportId = reportsConfig.getLong("nextId", 1);
-
-        reports.clear();
-        if (reportsConfig.contains("reports")) {
-            for (String key : reportsConfig.getConfigurationSection("reports").getKeys(false)) {
-                try {
-                    UUID id = UUID.fromString(key);
-                    long numericId = reportsConfig.getLong("features.reports." + key + ".numericId", 0);
-                    String reporter = reportsConfig.getString("features.reports." + key + ".reporter");
-                    String reported = reportsConfig.getString("features.reports." + key + ".reported");
-                    String category = reportsConfig.getString("features.reports." + key + ".category");
-                    String explanation = reportsConfig.getString("features.reports." + key + ".explanation");
-                    long timestamp = reportsConfig.getLong("features.reports." + key + ".timestamp");
-                    String statusStr = reportsConfig.getString("features.reports." + key + ".status", "PENDING");
-                    Report.ReportStatus status = Report.ReportStatus.valueOf(statusStr);
-                    String staffInCharge = reportsConfig.getString("features.reports." + key + ".staffInCharge", "None");
-
-                    reports.add(new Report(id, numericId, reporter, reported, category, explanation, timestamp, status, staffInCharge));
-                } catch (Exception e) {
-                    com.craftersstaff.plugin.utils.ConsoleUtil.warn(plugin, "Invalid report: " + key);
-                }
-            }
-        }
+    private RecordsClient records() {
+        return plugin.getRecords();
     }
 
-    public void saveReports() {
-        if (reportsFile == null || reportsConfig == null) return;
-
-        reportsConfig.set("nextId", nextReportId);
-        reportsConfig.set("reports", null); // Clear old
-        for (Report report : reports) {
-            String path = "features.reports." + report.getId().toString();
-            reportsConfig.set(path + ".numericId", report.getNumericId());
-            reportsConfig.set(path + ".reporter", report.getReporterName());
-            reportsConfig.set(path + ".reported", report.getReportedName());
-            reportsConfig.set(path + ".category", report.getCategory());
-            reportsConfig.set(path + ".explanation", report.getExplanation());
-            reportsConfig.set(path + ".timestamp", report.getTimestamp());
-            reportsConfig.set(path + ".status", report.getStatus().name());
-            reportsConfig.set(path + ".staffInCharge", report.getStaffInCharge());
-        }
-
-        try {
-            reportsConfig.save(reportsFile);
-        } catch (IOException e) {
-            com.craftersstaff.plugin.utils.ConsoleUtil.error(plugin, "Could not save reports.yml!");
-        }
-    }
-
-    public void addReport(String reporterName, String reportedName, String category, String explanation) {
-        Report report = new Report(UUID.randomUUID(), nextReportId++, reporterName, reportedName, category, explanation, System.currentTimeMillis(), Report.ReportStatus.PENDING, "None");
-        reports.add(report);
-        saveReports();
-        sendReportWebhook(report);
+    /**
+     * Publishes a report and resolves with the row the core created, which carries the id and
+     * the numeric number the menu prints.
+     */
+    public CompletableFuture<Report> addReport(String reporterName, String reportedName,
+                                               String category, String explanation) {
+        return records().submitReport(reporterName, reportedName, category, explanation)
+                .thenApply(reply -> {
+                    RecordsWire.Ack ack = reply.require(
+                            com.craftersgate.api.wire.GateWire.RecordsEffect.ACK,
+                            RecordsWire::ack);
+                    return new Report(ack.id(), ack.numeric(), reporterName, reportedName,
+                            category, explanation, System.currentTimeMillis(),
+                            Report.ReportStatus.PENDING, "None");
+                })
+                .thenApply(report -> {
+                    // The webhook reads config.yml and schedules its own async request, so it
+                    // belongs on the main thread like every other Bukkit touch.
+                    Bukkit.getScheduler().runTask(plugin, () -> sendReportWebhook(report));
+                    return report;
+                });
     }
 
     private void sendReportWebhook(Report report) {
@@ -148,28 +120,58 @@ public class ReportManager {
         });
     }
 
-    public void removeReport(UUID reportId) {
-        reports.removeIf(r -> r.getId().equals(reportId));
-        saveReports();
+    /** Removes a report. The core refuses when it is under investigation. */
+    public CompletableFuture<Boolean> removeReport(UUID reportId) {
+        return records().removeReport(reportId).thenApply(reply -> true);
     }
 
-    public Report getReport(UUID id) {
-        return reports.stream().filter(r -> r.getId().equals(id)).findFirst().orElse(null);
+    /** Full row for the click that opens a report, or empty when it no longer exists. */
+    public CompletableFuture<Optional<Report>> getReport(UUID reportId) {
+        return records().findReport(reportId);
+    }
+
+    /** Moves a report to {@code INVESTIGATING} and resolves with the updated row. */
+    public CompletableFuture<Report> claimReport(UUID reportId, String staff) {
+        return records().claimReport(reportId, staff)
+                .thenCompose(reply -> records().findReport(reportId))
+                .thenApply(found -> found.orElseThrow(() -> new RecordsException(
+                        "records.not-found", reportId.toString())));
     }
 
     public void openReportsMenu(Player player) {
         openReportsMenu(player, 0);
     }
 
+    /**
+     * Reads the page off the main thread and opens it once the answer arrives.
+     *
+     * <p>The player may have disconnected while the query ran, so the render is guarded by an
+     * {@code isOnline} check instead of letting the inventory leak.</p>
+     */
     public void openReportsMenu(Player player, int page) {
+        records().reportPage(Math.max(0, page), null, "").whenComplete((data, failure) ->
+                Bukkit.getScheduler().runTask(plugin, () -> {
+                    if (failure != null) {
+                        com.craftersstaff.plugin.utils.ConsoleUtil.warn(plugin,
+                                "Could not read reports: " + failure.getMessage());
+                        return;
+                    }
+                    if (!player.isOnline()) {
+                        return;
+                    }
+                    render(player, data);
+                }));
+    }
+
+    private void render(Player player, RecordsClient.RecordsPage<Report> data) {
         FileConfiguration menuConfig = plugin.getConfigManager().getConfig("menus/reports");
+        int page = data.page();
         String title = ColorUtils.translate(menuConfig.getString("menu-title", "&8Reports Manager - Page %page%")
                 .replace("%craftersstaff_page%", String.valueOf(page + 1)));
         int size = menuConfig.getInt("size", 54);
-        
+
         Inventory inv = Bukkit.createInventory(null, size, title);
-        
-        // Fill items from config (filler)
+
         if (menuConfig.contains("items.filler")) {
             String materialName = menuConfig.getString("items.filler.material", "BLACK_STAINED_GLASS_PANE");
             String displayName = menuConfig.getString("items.filler.name", " ");
@@ -181,41 +183,28 @@ public class ReportManager {
                 meta.setDisplayName(ColorUtils.translate(displayName));
                 filler.setItemMeta(meta);
             }
-            
+
             for (int slot : menuConfig.getIntegerList("items.filler.slots")) {
                 if (slot >= 0 && slot < size) inv.setItem(slot, filler);
             }
         }
-        
-        List<Report> reportsList = new ArrayList<>(reports);
-        Collections.reverse(reportsList);
-        
-        int pageSize = 28;
-        int totalReports = reportsList.size();
-        int totalPages = (int) Math.ceil((double) totalReports / pageSize);
 
-        if (page < 0) page = 0;
-        if (page >= totalPages && totalPages > 0) page = totalPages - 1;
-
-        int start = page * pageSize;
-        int end = Math.min(start + pageSize, totalReports);
-        
         int[] reportSlots = {10,11,12,13,14,15,16, 19,20,21,22,23,24,25, 28,29,30,31,32,33,34, 37,38,39,40,41,42,43};
         int slotIdx = 0;
-        
+
         String pendingLabel = ColorUtils.translate(menuConfig.getString("status-labels.pending", "&aâœ” PENDING"));
-        String progressLabel = ColorUtils.translate(menuConfig.getString("status-labels.investigating", "&6âš  INVESTIGATING"));
+        String progressLabel = ColorUtils.translate(menuConfig.getString("status-labels.investigating", "&6âš  INVESTIGATING"));
 
         SimpleDateFormat sdf = new SimpleDateFormat("dd/MM/yyyy HH:mm");
 
-        for (int i = start; i < end; i++) {
+        // The core already returns the rows newest first, so the old reverse() is gone.
+        for (Report report : data.items()) {
             if (slotIdx >= reportSlots.length) break;
-            Report report = reportsList.get(i);
-            
+
             String materialName = menuConfig.getString("items.report-item.material", "PAPER");
             String name = ColorUtils.translate(menuConfig.getString("items.report-item.name", "&eReport #%id%")
                     .replace("%craftersstaff_id%", String.valueOf(report.getNumericId())));
-            
+
             List<String> lore = new ArrayList<>();
             String status = pendingLabel;
             if (report.getStatus() == Report.ReportStatus.INVESTIGATING) status = progressLabel;
@@ -230,10 +219,10 @@ public class ReportManager {
                            .replace("%craftersstaff_explanation%", report.getExplanation());
                 lore.add(ColorUtils.translate(line));
             }
-            
+
             ItemStack item = VersionUtils.createItem(VersionUtils.getMaterial(materialName, "PAPER"), name, lore);
             ItemMeta meta = item.getItemMeta();
-            
+
             if (VersionUtils.MAJOR_VERSION >= 14) {
                 org.bukkit.NamespacedKey key = new org.bukkit.NamespacedKey(plugin, "report_id");
                 meta.getPersistentDataContainer().set(key, org.bukkit.persistence.PersistentDataType.STRING, report.getId().toString());
@@ -243,11 +232,10 @@ public class ReportManager {
                 meta.setLore(metaLore);
             }
             item.setItemMeta(meta);
-            
+
             inv.setItem(reportSlots[slotIdx++], item);
         }
-        
-        // Navigation buttons
+
         if (page > 0 && menuConfig.contains("items.previous-page")) {
             String mat = menuConfig.getString("items.previous-page.material", "ARROW");
             String name = ColorUtils.translate(menuConfig.getString("items.previous-page.name", "&ePrevious Page")
@@ -258,8 +246,8 @@ public class ReportManager {
             }
             inv.setItem(menuConfig.getInt("items.previous-page.slot", 48), createItem(VersionUtils.getMaterial(mat, "ARROW"), name, lore));
         }
-        
-        if (page < totalPages - 1 && menuConfig.contains("items.next-page")) {
+
+        if (page < data.totalPages() - 1 && menuConfig.contains("items.next-page")) {
             String mat = menuConfig.getString("items.next-page.material", "ARROW");
             String name = ColorUtils.translate(menuConfig.getString("items.next-page.name", "&eNext Page")
                     .replace("%craftersstaff_next_page%", String.valueOf(page + 2)));
@@ -269,7 +257,7 @@ public class ReportManager {
             }
             inv.setItem(menuConfig.getInt("items.next-page.slot", 50), createItem(VersionUtils.getMaterial(mat, "ARROW"), name, lore));
         }
-        
+
         if (menuConfig.contains("items.close-button")) {
             String mat = menuConfig.getString("items.close-button.material", "ARROW");
             String name = ColorUtils.translate(menuConfig.getString("items.close-button.name", "&cClose"));
@@ -279,7 +267,7 @@ public class ReportManager {
             }
             inv.setItem(menuConfig.getInt("items.close-button.slot", 49), createItem(VersionUtils.getMaterial(mat, "ARROW"), name, lore));
         }
-        
+
         player.openInventory(inv);
     }
 
@@ -294,4 +282,3 @@ public class ReportManager {
         return item;
     }
 }
-

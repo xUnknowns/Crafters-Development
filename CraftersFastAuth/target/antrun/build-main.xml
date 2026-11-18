@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <project name="maven-antrun-" default="main">
   <target name="main">
-    <delete file="C:\Users\Jhonn\Downloads\Crafters Development Ecosystem\CraftersFastAuth/original-CraftersFastAuth-1.0.jar" quiet="true" />
+    <delete file="D:\Crafters\Crafters Development Ecosystem\CraftersFastAuth/original-CraftersFastAuth-1.0.jar" quiet="true" />
   </target>
 </project>

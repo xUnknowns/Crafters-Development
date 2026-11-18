@@ -1,6 +1,8 @@
 package net.craftersdev.anticheat.bukkit.listeners;
 
-import io.papermc.paper.event.server.ServerTickEndEvent;
+// Paper declares the tick events in the destroystokyo package; io.papermc.paper.event.server
+// has no ServerTickEndEvent, which is why platform-bukkit failed to compile.
+import com.destroystokyo.paper.event.server.ServerTickEndEvent;
 import org.bukkit.Bukkit;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;

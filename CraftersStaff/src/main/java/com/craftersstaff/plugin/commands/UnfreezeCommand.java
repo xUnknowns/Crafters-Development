@@ -84,13 +84,14 @@ public class UnfreezeCommand implements CommandExecutor {
             }
         }
 
-        String actorUuid = sender instanceof Player
-                ? ((Player) sender).getUniqueId().toString()
-                : "CONSOLE";
+        // The console has no id, so its audit lines are filed under the nil uuid.
+        java.util.UUID actorId = sender instanceof Player
+                ? ((Player) sender).getUniqueId()
+                : new java.util.UUID(0L, 0L);
         String actorName = sender.getName();
 
         CraftersStaffPlugin craftersStaff = (CraftersStaffPlugin) plugin;
-        craftersStaff.getDatabaseManager().logAction(actorUuid, actorName, "UNFREEZE", "Unfrozen " + target.getName());
+        craftersStaff.getRecords().logAction(actorId, actorName, "UNFREEZE", "Unfrozen " + target.getName());
 
         return true;
     }

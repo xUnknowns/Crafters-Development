@@ -1,6 +1,7 @@
 package com.craftersstaff.proxy.shared;
 
 import com.craftersstaff.plugin.CraftersStaffPlugin;
+import com.craftersstaff.plugin.gate.RecordsClient;
 import com.craftersstaff.plugin.utils.EnvironmentDetector;
 import com.craftersstaff.plugin.utils.ConsoleUtil;
 import com.craftersstaff.utils.MessageUtils;
@@ -167,31 +168,32 @@ public class StaffModePersistence {
      * Save staff state to local database
      */
     private void saveToLocalDatabase(UUID playerId, StaffState state) {
-        if (plugin.getDatabaseManager() != null && plugin.getDatabaseManager().isConnected()) {
-            plugin.getDatabaseManager().savePlayerData(
-                playerId.toString(),
-                state.isStaffMode(),
-                state.isVanished(),
-                state.isFrozen(),
-                null
-            );
+        RecordsClient client = plugin.getRecords();
+        if (client == null || !client.isReady()) {
+            return;
+        }
+        String server = plugin.getConfig().getString("settings.server-name",
+                plugin.getServer().getName());
+        client.saveState(playerId, state.isStaffMode(), state.isVanished(), state.isFrozen(), server)
+                .exceptionally(failure -> {
+                    ConsoleUtil.warn(plugin, "[Persistence] Could not save staff state for "
+                            + state.getPlayerName() + ": " + failure.getMessage());
+                    return null;
+                });
 
-            if (plugin.getConfig().getBoolean("settings.debug", false)) {
-                ConsoleUtil.debug(plugin, "[Persistence] Saved staff state to local database for " + state.getPlayerName());
-            }
+        if (plugin.getConfig().getBoolean("settings.debug", false)) {
+            ConsoleUtil.debug(plugin, "[Persistence] Saved staff state to the records store for " + state.getPlayerName());
         }
     }
 
     /**
-     * Load staff state from local database
+     * Load staff state from the records store.
+     *
+     * <p>The read is asynchronous, and the join path already asks for it through
+     * {@code StaffManager.loadPlayer}. Returning {@code null} here keeps a single loader instead
+     * of two racing ones.</p>
      */
     private StaffState loadFromLocalDatabase(UUID playerId) {
-        if (plugin.getDatabaseManager() == null || !plugin.getDatabaseManager().isConnected()) {
-            return null;
-        }
-
-        // Query database for player state - load async and return null for now
-        // The actual loading is handled via loadPlayerData which applies directly
         return null;
     }
 

@@ -1,178 +1,129 @@
 package com.craftersstaff.plugin.managers;
 
 import com.craftersstaff.plugin.CraftersStaffPlugin;
+import com.craftersstaff.plugin.gate.RecordsClient;
+import com.craftersstaff.plugin.gate.RecordsException;
+import com.craftersstaff.plugin.gate.RecordsWire;
 import com.craftersstaff.plugin.objects.Note;
 import com.craftersstaff.plugin.utils.ColorUtils;
 import com.craftersstaff.plugin.utils.VersionUtils;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.configuration.file.FileConfiguration;
-import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
-import java.io.File;
-import java.io.IOException;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
-import java.util.Collections;
-import java.util.Comparator;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
-
-import java.nio.file.Files;
-import java.nio.file.StandardCopyOption;
+import java.util.concurrent.CompletableFuture;
 
 import com.google.inject.Inject;
 import com.google.inject.Singleton;
 
+/**
+ * Notes, now owned by the Rust core.
+ *
+ * <p>Ids, status transitions and the ownership rule ({@code author or admin}) live in
+ * {@code records.rs}. What stays here is the part that needs a server: the request a player
+ * makes before a note is closed, and the menu render.</p>
+ *
+ * <p>The dialog state ({@link Request}) is deliberately in memory: it describes a click a player
+ * just made, not a fact worth persisting, and a restart should simply forget it.</p>
+ */
 @Singleton
 @SuppressWarnings("deprecation")
 public class NoteManager {
 
     private final CraftersStaffPlugin plugin;
-    private final List<Note> notes = new ArrayList<>();
-    private File notesFile;
-    private FileConfiguration notesConfig;
-    private long nextNoteId = 1;
-    
+
+    /** A player asked to close a note and is waiting for the confirmation. */
     public static class Request {
         public final UUID requester;
         public final UUID noteId;
-        public Request(UUID r, UUID n) { requester = r; noteId = n; }
+
+        public Request(UUID requester, UUID noteId) {
+            this.requester = requester;
+            this.noteId = noteId;
+        }
     }
+
     private final Map<UUID, Request> pendingRequests = new HashMap<>();
 
     @Inject
     public NoteManager(CraftersStaffPlugin plugin) {
         this.plugin = plugin;
-        loadNotes();
-        scheduleBackupTask();
     }
 
-    private void loadNotes() {
-        notesFile = new File(plugin.getDataFolder(), "notes.yml");
-        if (!notesFile.exists()) {
-            try {
-                notesFile.createNewFile();
-            } catch (IOException e) {
-                com.craftersstaff.plugin.utils.ConsoleUtil.error(plugin, "Could not create notes.yml!");
-            }
-        }
-        notesConfig = YamlConfiguration.loadConfiguration(notesFile);
-        
-        long fileNextId = notesConfig.getLong("nextId", 1);
-        long maxNumericId = 0;
-        java.util.Set<Long> usedNumericIds = new java.util.HashSet<>();
-        boolean adjustedIds = false;
-        
-        notes.clear();
-        if (notesConfig.contains("notes")) {
-            for (String key : notesConfig.getConfigurationSection("notes").getKeys(false)) {
-                try {
-                    UUID id = UUID.fromString(key);
-                    long numericId = notesConfig.getLong("notes." + key + ".numericId", 0);
-                    String target = notesConfig.getString("notes." + key + ".target");
-                    String staff = notesConfig.getString("notes." + key + ".staff");
-                    String content = notesConfig.getString("notes." + key + ".content");
-                    long timestamp = notesConfig.getLong("notes." + key + ".timestamp");
-                    String statusStr = notesConfig.getString("notes." + key + ".status", "PENDING");
-                    long completedAt = notesConfig.getLong("notes." + key + ".completedAt", 0L);
-                    Note.NoteStatus status = Note.NoteStatus.valueOf(statusStr);
-
-                    if (numericId <= 0 || usedNumericIds.contains(numericId)) {
-                        maxNumericId++;
-                        numericId = maxNumericId;
-                        adjustedIds = true;
-                        com.craftersstaff.plugin.utils.ConsoleUtil.warn(plugin, "Duplicate or invalid numericId detected for note " + key + ". Reassigned to " + numericId + ".");
-                    } else if (numericId > maxNumericId) {
-                        maxNumericId = numericId;
-                    }
-
-                    usedNumericIds.add(numericId);
-
-                    notes.add(new Note(id, numericId, target, staff, content, timestamp, status, completedAt));
-                } catch (Exception e) {
-                    com.craftersstaff.plugin.utils.ConsoleUtil.warn(plugin, "Invalid note: " + key);
-                }
-            }
-        }
-        
-        long computedNext = maxNumericId + 1;
-        nextNoteId = Math.max(fileNextId, computedNext <= 0 ? 1 : computedNext);
-        
-        if (nextNoteId <= maxNumericId) {
-            nextNoteId = maxNumericId + 1;
-            adjustedIds = true;
-        }
-
-        if (adjustedIds) {
-            saveNotes();
-        }
+    private RecordsClient records() {
+        return plugin.getRecords();
     }
 
-    public void saveNotes() {
-        if (notesFile == null || notesConfig == null) return;
-        
-        notesConfig.set("nextId", nextNoteId);
-        notesConfig.set("notes", null); // Clear old
-        for (Note note : notes) {
-            String path = "notes." + note.getId().toString();
-            notesConfig.set(path + ".numericId", note.getNumericId());
-            notesConfig.set(path + ".target", note.getTargetName());
-            notesConfig.set(path + ".staff", note.getStaffName());
-            notesConfig.set(path + ".content", note.getContent());
-            notesConfig.set(path + ".timestamp", note.getTimestamp());
-            notesConfig.set(path + ".status", note.getStatus().name());
-            notesConfig.set(path + ".completedAt", note.getCompletedAt());
-        }
-        
-        try {
-            notesConfig.save(notesFile);
-        } catch (IOException e) {
-            com.craftersstaff.plugin.utils.ConsoleUtil.error(plugin, "Could not save notes.yml!");
-        }
+    /** Publishes a note and resolves with the row the core created. */
+    public CompletableFuture<Note> addNote(String targetName, String staffName, String content) {
+        return records().submitNote(targetName, staffName, content)
+                .thenApply(reply -> {
+                    RecordsWire.Ack ack = reply.require(
+                            com.craftersgate.api.wire.GateWire.RecordsEffect.ACK,
+                            RecordsWire::ack);
+                    return new Note(ack.id(), ack.numeric(), targetName, staffName, content,
+                            System.currentTimeMillis(), Note.NoteStatus.PENDING, 0L);
+                });
     }
 
-    public void addNote(String targetName, String staffName, String content) {
-        Note note = new Note(UUID.randomUUID(), nextNoteId++, targetName, staffName, content, System.currentTimeMillis(), Note.NoteStatus.PENDING, 0L);
-        notes.add(note);
-        saveNotes();
+    /** Removes a note. The core refuses when {@code actor} is neither the author nor an admin. */
+    public CompletableFuture<Void> removeNote(UUID noteId, String actor, boolean admin) {
+        return records().removeNote(noteId, actor, admin).thenApply(reply -> null);
     }
 
-    public void removeNote(UUID noteId) {
-        notes.removeIf(n -> n.getId().equals(noteId));
-        saveNotes();
-    }
-    
-    public Note getNote(UUID noteId) {
-        return notes.stream().filter(n -> n.getId().equals(noteId)).findFirst().orElse(null);
+    /** Full row for the click that opens a note, or empty when it no longer exists. */
+    public CompletableFuture<Optional<Note>> getNote(UUID noteId) {
+        return records().findNote(noteId);
     }
 
-    public List<Note> getNotes() {
-        return new ArrayList<>(notes);
+    /** Marks a note as resolved and resolves with the updated row. */
+    public CompletableFuture<Note> completeNote(UUID noteId, String actor, boolean admin) {
+        return records().completeNote(noteId, actor, admin)
+                .thenCompose(reply -> records().findNote(noteId))
+                .thenApply(found -> found.orElseThrow(() -> new RecordsException(
+                        "records.not-found", noteId.toString())));
     }
 
-    public List<Note> getCompletedNotesForTarget(String targetName) {
-        List<Note> result = new ArrayList<>();
-        for (Note note : notes) {
-            if (note.getStatus() == Note.NoteStatus.COMPLETED && note.getTargetName().equalsIgnoreCase(targetName)) {
-                result.add(note);
-            }
-        }
-        result.sort(Comparator.comparingLong((Note n) -> n.getCompletedAt()).reversed());
-        return result;
+    /** Applies an explicit status change; {@code COMPLETED} is refused here, use {@link #completeNote}. */
+    public CompletableFuture<Note> setStatus(UUID noteId, Note.NoteStatus status, String actor,
+                                             boolean admin) {
+        return records().setNoteStatus(noteId, status, actor, admin)
+                .thenCompose(reply -> records().findNote(noteId))
+                .thenApply(found -> found.orElseThrow(() -> new RecordsException(
+                        "records.not-found", noteId.toString())));
     }
 
-    public void openNotesMenu(Player player) {
-        openNotesMenu(player, 0);
+    /** Completed notes of one player, ten per page, newest completion first. */
+    public CompletableFuture<RecordsClient.RecordsPage<Note>> history(String targetName, int page) {
+        return records().noteHistory(targetName, page);
     }
-    
+
+    /**
+     * Confirms a pending request: {@code owner} steps aside and {@code nextStaff} takes the case.
+     *
+     * <p>The transfer is one decision in the core, not a status write plus a staff write, so a
+     * half-applied handover is impossible.</p>
+     */
+    public CompletableFuture<Note> acceptRequest(UUID noteId, String owner, String nextStaff,
+                                                 boolean admin) {
+        return records().assignNote(noteId, nextStaff, owner, admin)
+                .thenCompose(reply -> records().findNote(noteId))
+                .thenApply(found -> found.orElseThrow(() -> new RecordsException(
+                        "records.not-found", noteId.toString())));
+    }
+
     public void addRequest(UUID ownerId, UUID requesterId, UUID noteId) {
         pendingRequests.put(ownerId, new Request(requesterId, noteId));
     }
@@ -185,15 +136,35 @@ public class NoteManager {
         pendingRequests.remove(ownerId);
     }
 
+    public void openNotesMenu(Player player) {
+        openNotesMenu(player, 0);
+    }
+
+    /** Reads the page off the main thread and opens it once the answer arrives. */
     public void openNotesMenu(Player player, int page) {
+        records().notePage(Math.max(0, page), null, "").whenComplete((data, failure) ->
+                Bukkit.getScheduler().runTask(plugin, () -> {
+                    if (failure != null) {
+                        com.craftersstaff.plugin.utils.ConsoleUtil.warn(plugin,
+                                "Could not read notes: " + failure.getMessage());
+                        return;
+                    }
+                    if (!player.isOnline()) {
+                        return;
+                    }
+                    render(player, data);
+                }));
+    }
+
+    private void render(Player player, RecordsClient.RecordsPage<Note> data) {
         FileConfiguration menuConfig = plugin.getConfigManager().getConfig("menus/notes");
+        int page = data.page();
         String title = ColorUtils.translate(menuConfig.getString("menu-title", "&8Notes Manager - Page %page%")
                 .replace("%craftersstaff_page%", String.valueOf(page + 1)));
         int size = menuConfig.getInt("size", 54);
-        
+
         Inventory inv = Bukkit.createInventory(null, size, title);
-        
-        // Fill items from config (filler)
+
         if (menuConfig.contains("items.filler")) {
             String materialName = menuConfig.getString("items.filler.material", "GRAY_STAINED_GLASS_PANE");
             String displayName = menuConfig.getString("items.filler.name", " ");
@@ -205,41 +176,29 @@ public class NoteManager {
                 meta.setDisplayName(ColorUtils.translate(displayName));
                 filler.setItemMeta(meta);
             }
-            
+
             for (int slot : menuConfig.getIntegerList("items.filler.slots")) {
                 if (slot >= 0 && slot < size) inv.setItem(slot, filler);
             }
         }
-        
-        List<Note> reversed = new ArrayList<>(notes);
-        Collections.reverse(reversed);
-        
-        int pageSize = 28;
-        int totalNotes = reversed.size();
-        int totalPages = (int) Math.ceil((double) totalNotes / pageSize);
-        
-        if (page < 0) page = 0;
-        if (page >= totalPages && totalPages > 0) page = totalPages - 1;
-        
-        int start = page * pageSize;
-        int end = Math.min(start + pageSize, totalNotes);
-        
+
         int[] noteSlots = {10,11,12,13,14,15,16, 19,20,21,22,23,24,25, 28,29,30,31,32,33,34, 37,38,39,40,41,42,43};
         int slotIdx = 0;
-        
+
         String pendingLabel = ColorUtils.translate(menuConfig.getString("status-labels.pending", "&aâœ” PENDING"));
-        String progressLabel = ColorUtils.translate(menuConfig.getString("status-labels.in_progress", "&6âš  IN PROGRESS"));
+        String progressLabel = ColorUtils.translate(menuConfig.getString("status-labels.in_progress", "&6âš  IN PROGRESS"));
         String resolvedLabel = ColorUtils.translate(menuConfig.getString("status-labels.resolved", "&2âœ” RESOLVED"));
 
         SimpleDateFormat sdf = new SimpleDateFormat("dd/MM/yyyy HH:mm");
 
-        for (int i = start; i < end; i++) {
+        // The core already returns the rows newest first, so the old reverse() is gone.
+        for (Note note : data.items()) {
             if (slotIdx >= noteSlots.length) break;
-            Note note = reversed.get(i);
+
             String materialName = menuConfig.getString("items.note-item.material", "PAPER");
             String name = ColorUtils.translate(menuConfig.getString("items.note-item.name", "&eNote #%id%")
                     .replace("%craftersstaff_id%", String.valueOf(note.getNumericId())));
-            
+
             List<String> lore = new ArrayList<>();
             String status;
             if (note.getStatus() == Note.NoteStatus.IN_PROGRESS) {
@@ -258,10 +217,10 @@ public class NoteManager {
                            .replace("%craftersstaff_content%", note.getContent());
                 lore.add(ColorUtils.translate(line));
             }
-            
+
             ItemStack item = VersionUtils.createItem(VersionUtils.getMaterial(materialName, "PAPER"), name, lore);
             ItemMeta meta = item.getItemMeta();
-            
+
             if (VersionUtils.MAJOR_VERSION >= 14) {
                 org.bukkit.NamespacedKey key = new org.bukkit.NamespacedKey(plugin, "note_id");
                 meta.getPersistentDataContainer().set(key, org.bukkit.persistence.PersistentDataType.STRING, note.getId().toString());
@@ -271,11 +230,10 @@ public class NoteManager {
                 meta.setLore(metaLore);
             }
             item.setItemMeta(meta);
-            
+
             inv.setItem(noteSlots[slotIdx++], item);
         }
-        
-        // Navigation buttons
+
         if (page > 0 && menuConfig.contains("items.previous-page")) {
             String mat = menuConfig.getString("items.previous-page.material", "ARROW");
             String name = ColorUtils.translate(menuConfig.getString("items.previous-page.name", "&ePrevious Page")
@@ -286,8 +244,8 @@ public class NoteManager {
             }
             inv.setItem(menuConfig.getInt("items.previous-page.slot", 48), createItem(VersionUtils.getMaterial(mat, "ARROW"), name, lore));
         }
-        
-        if (page < totalPages - 1 && menuConfig.contains("items.next-page")) {
+
+        if (page < data.totalPages() - 1 && menuConfig.contains("items.next-page")) {
             String mat = menuConfig.getString("items.next-page.material", "ARROW");
             String name = ColorUtils.translate(menuConfig.getString("items.next-page.name", "&eNext Page")
                     .replace("%craftersstaff_next_page%", String.valueOf(page + 2)));
@@ -297,7 +255,7 @@ public class NoteManager {
             }
             inv.setItem(menuConfig.getInt("items.next-page.slot", 50), createItem(VersionUtils.getMaterial(mat, "ARROW"), name, lore));
         }
-        
+
         if (menuConfig.contains("items.close-button")) {
             String mat = menuConfig.getString("items.close-button.material", "ARROW");
             String name = ColorUtils.translate(menuConfig.getString("items.close-button.name", "&cClose"));
@@ -307,7 +265,7 @@ public class NoteManager {
             }
             inv.setItem(menuConfig.getInt("items.close-button.slot", 49), createItem(VersionUtils.getMaterial(mat, "ARROW"), name, lore));
         }
-        
+
         player.openInventory(inv);
     }
 
@@ -321,28 +279,4 @@ public class NoteManager {
         }
         return item;
     }
-
-    private void scheduleBackupTask() {
-        long interval = 24L * 60 * 60 * 20;
-        Bukkit.getScheduler().runTaskTimer(plugin, this::backupNotesFile, interval, interval);
-    }
-
-    private void backupNotesFile() {
-        if (notesFile == null || !notesFile.exists()) {
-            return;
-        }
-        File backupDir = new File(plugin.getDataFolder(), "backups");
-        if (!backupDir.exists()) {
-            backupDir.mkdirs();
-        }
-        String timestamp = new SimpleDateFormat("yyyy-MM-dd_HH-mm-ss").format(new Date());
-        File dest = new File(backupDir, "notes-" + timestamp + ".yml");
-        try {
-            Files.copy(notesFile.toPath(), dest.toPath(), StandardCopyOption.REPLACE_EXISTING);
-            com.craftersstaff.plugin.utils.ConsoleUtil.info(plugin, "Notes backup created: " + dest.getName());
-        } catch (IOException e) {
-            com.craftersstaff.plugin.utils.ConsoleUtil.error(plugin, "Could not backup notes.yml: " + e.getMessage());
-        }
-    }
 }
-

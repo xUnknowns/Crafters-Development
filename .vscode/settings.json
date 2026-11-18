@@ -1,3 +1,15 @@
 {
-    "java.compile.nullAnalysis.mode": "automatic"
+    "java.compile.nullAnalysis.mode": "automatic",
+    // This workspace is a collection of projects, not a Cargo workspace: the manifest lives one
+    // level down. Absolute paths are used because a relative linkedProject is resolved against
+    // the first workspace folder and silently ignored when it does not resolve, which is what made
+    // rust-analyzer report "failed to find any projects in [...]" before.
+    "rust-analyzer.linkedProjects": [
+        "d:/Crafters/Crafters Development Ecosystem/CraftersGate/gate-core-rust/Cargo.toml"
+    ],
+    "rust-analyzer.check.command": "clippy",
+    // The POMs change often (proxy APIs are added and dropped). In "interactive" the language
+    // server keeps the old classpath until the prompt is accepted, which is what made it report
+    // net.md_5.bungee.event and the generated proxy adapters as unresolvable while Maven compiled.
+    "java.configuration.updateBuildConfiguration": "automatic"
 }
