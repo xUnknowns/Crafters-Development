@@ -45,6 +45,8 @@ public final class StaffGate {
     private final AtomicLong sequence = new AtomicLong();
 
     private StaffActuator actuator;
+    /** The string the Rust core answered the handshake with; the startup block prints it. */
+    private String greeting = PLUGIN_NAME;
 
     private StaffGate(Object transport, Method exchange, Logger logger, ConfigManager config,
                       StaffLocalState state) {
@@ -89,8 +91,8 @@ public final class StaffGate {
             Method method = transportType.getMethod("exchange", byte[].class);
             StaffGate bridge = new StaffGate(provider, method, logger, config, state);
 
-            String greeting = bridge.ping(gate);
-            logger.info(PREFIX + "Connected to " + (greeting == null ? PLUGIN_NAME : greeting));
+            String answer = bridge.ping(gate);
+            bridge.greeting = answer == null ? PLUGIN_NAME : answer;
             return bridge;
         } catch (ClassNotFoundException | NoSuchMethodException failure) {
             logger.log(Level.SEVERE, PREFIX + "CraftersGate is present but this build of "
@@ -139,6 +141,11 @@ public final class StaffGate {
 
     public StaffLocalState state() {
         return state;
+    }
+
+    /** The handshake answer produced by gate-core-rust, for the startup block. */
+    public String coreGreeting() {
+        return greeting;
     }
 
     public StaffActuator actuator() {

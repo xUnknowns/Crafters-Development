@@ -88,16 +88,18 @@ public class CraftersStaffPlugin extends JavaPlugin {
     @Override
     public void onEnable() {
         instance = this;
-        
-        // CrÃ©er le dossier de donnÃ©es
+        // Measured from the first line of onEnable, so the Ready row is the real boot cost.
+        long startedAt = System.nanoTime();
+
+        // Data folder first: every bundled YAML ends up here.
         if (!getDataFolder().exists()) {
             getDataFolder().mkdirs();
         }
 
         environmentType = EnvironmentDetector.detect();
 
-        // Inicializar Guice Injector
-        ConsoleUtil.info(this, "Inicializando InyecciÃ³n de Dependencias (Guice)...");
+        // Guice graph: every manager below is a singleton resolved from this injector.
+        ConsoleUtil.phase(this, "Core", "Building the Guice module graph");
         injector = Guice.createInjector(new PluginModule(this));
 
         // Initialize localized messages system
@@ -114,7 +116,7 @@ public class CraftersStaffPlugin extends JavaPlugin {
         // plugin: vanish, freeze and staff mode keep working without a database.
         openRecordsStore();
 
-        // Obtener managers clave inyectados
+        // Optional integrations are probed here, not assumed.
         getUpdateChecker().checkForUpdates();
 
         com.craftersstaff.plugin.utils.PlaceholderHook hook = injector.getInstance(com.craftersstaff.plugin.utils.PlaceholderHook.class);
@@ -141,19 +143,19 @@ public class CraftersStaffPlugin extends JavaPlugin {
         // Fallback for legacy incoming
         getServer().getMessenger().registerIncomingPluginChannel(this, "BungeeCord", staffNetworkMessageListener);
 
-        // Enregistrer les commandes
+        // Commands
         registerCommands();
 
-        // Enregistrer les Ã©vÃ©nements
+        // Listeners
         registerEvents();
 
         // Initialize Network Message Manager
         networkMessageManager = new NetworkMessageManager(this);
-        ConsoleUtil.info(this, "Network Message Manager initialized");
+        ConsoleUtil.phase(this, "Network", "Message manager online");
 
         // Initialize Staff Mode Persistence
         staffModePersistence = new StaffModePersistence(this);
-        ConsoleUtil.info(this, "Staff Mode Persistence initialized");
+        ConsoleUtil.phase(this, "State", "Staff mode persistence restored");
 
         // Start automatic tasks
         startTasks();
@@ -166,29 +168,28 @@ public class CraftersStaffPlugin extends JavaPlugin {
             this,
             org.bukkit.plugin.ServicePriority.Normal
         );
-        ConsoleUtil.info(this, "[Crafters Synergy] API registered and ready.");
+        ConsoleUtil.phase(this, "API", "Crafters Synergy published on the services manager");
 
-        sendStartupBranding();
-        ConsoleUtil.info(this, "CraftersStaff enabled successfully!");
+        sendStartupBranding(startedAt);
     }
 
     @Override
     public void onDisable() {
         if (injector == null) return;
         
-        // Sauvegarder les donnÃ©es
+        // Flush the in-memory staff state before the manager goes away.
         if (getStaffManager() != null) {
             getStaffManager().saveAll();
         }
 
-        // Desregistrar los canales
+        // Release the plugin channels before the plugin is unloaded.
         StaffMessenger messenger = injector.getInstance(StaffMessenger.class);
         if (messenger != null) {
             messenger.unregisterChannels();
         }
 
         staffGate = null;
-        ConsoleUtil.info(this, "CraftersStaff disabled!");
+        ConsoleUtil.info(this, "Disabled - staff state saved and channels released.");
     }
 
     private void registerCommands() {
@@ -435,6 +436,10 @@ public class CraftersStaffPlugin extends JavaPlugin {
         }
         staffGate = gate;
         records = new RecordsClient(this, gate);
+        if (!isBrandingEnabled()) {
+            // The frame below prints the same handshake; without it, log the connection here.
+            ConsoleUtil.phase(this, "Gate", "Connected to " + gate.coreGreeting());
+        }
 
         StaffActuator actuator = new StaffActuator(this, getLogger());
         StaffEffectHandlers.registerAll(actuator, this, getConfigManager());
@@ -469,7 +474,7 @@ public class CraftersStaffPlugin extends JavaPlugin {
         try {
             RecordsWire.Health health = reply.require(
                     com.craftersgate.api.wire.GateWire.RecordsEffect.HEALTH, RecordsWire::health);
-            ConsoleUtil.info(this, "Records store ready: " + health.detail());
+            ConsoleUtil.phase(this, "Store", "Records ready - " + health.detail());
         } catch (RuntimeException malformed) {
             ConsoleUtil.warn(this, "The core opened the store but the answer was unreadable: "
                     + malformed.getMessage());
@@ -694,12 +699,21 @@ public class CraftersStaffPlugin extends JavaPlugin {
         }
     }
 
-    private void sendStartupBranding() {
+    /**
+     * Prints the startup frame.
+     *
+     * <p>Plain ASCII only: the box-drawing banner this replaces arrived as garbage on consoles that
+     * decode the log as latin-1. Every row is a label/value pair, so a restart reads as a checklist
+     * and two boots differ in one column.</p>
+     */
+    private void sendStartupBranding(long startedAt) {
         if (!isBrandingEnabled()) {
+            // The frame would print this handshake; with branding off it is logged here instead.
+            ConsoleUtil.phase(this, "Gate", "Connected to " + staffGate.coreGreeting());
+            ConsoleUtil.info(this, "Enabled - vanish, freeze and staff mode are served by the core.");
             return;
         }
 
-        String version = getDescription().getVersion();
         String envLabel;
         String envColor;
 
@@ -722,30 +736,32 @@ public class CraftersStaffPlugin extends JavaPlugin {
         String dbStatus;
         RecordsClient client = records;
         if (client == null || client.settings() == null) {
-            dbStatus = "&7DATABASE NOT CONFIGURED";
+            dbStatus = "&7not configured";
         } else if (!client.isReady()) {
-            dbStatus = "&cCONNECTION ERROR";
+            dbStatus = "&cunreachable";
         } else {
-            dbStatus = "&aCONNECTED (&f" + client.settings().describe() + "&a)";
+            dbStatus = "&a" + client.settings().describe();
         }
 
         String webMode = EnvironmentDetector.shouldSendWebDirectly() ? "DIRECT" : "PROXY_RELAY";
 
-        org.bukkit.command.ConsoleCommandSender console = org.bukkit.Bukkit.getConsoleSender();
-        console.sendMessage(ColorUtils.translate("&8--------------------------------------------------"));
-        console.sendMessage(ColorUtils.translate("&6  â–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ•— â–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ•—  â–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ•— â–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ•—â–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ•—â–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ•— "));
-        console.sendMessage(ColorUtils.translate("&6  â–ˆâ–ˆâ•”â•â•â–ˆâ–ˆâ•—â–ˆâ–ˆâ•”â•â•â–ˆâ–ˆâ•—â–ˆâ–ˆâ•”â•â•â–ˆâ–ˆâ•—â–ˆâ–ˆâ•”â•â•â•â•â•â•šâ•â•â–ˆâ–ˆâ•”â•â•â•â–ˆâ–ˆâ•”â•â•â–ˆâ–ˆâ•—"));
-        console.sendMessage(ColorUtils.translate("&e  â–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ•”â•â–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ•”â•â–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ•‘â–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ•—   â–ˆâ–ˆâ•‘   â–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ•”â•"));
-        console.sendMessage(ColorUtils.translate("&e  â–ˆâ–ˆâ•”â•â•â•â• â–ˆâ–ˆâ•”â•â•â–ˆâ–ˆâ•—â–ˆâ–ˆâ•”â•â•â–ˆâ–ˆâ•‘â•šâ•â•â•â•â–ˆâ–ˆâ•‘   â–ˆâ–ˆâ•‘   â–ˆâ–ˆâ•”â•â•â–ˆâ–ˆâ•—"));
-        console.sendMessage(ColorUtils.translate("&6  â–ˆâ–ˆâ•‘     â–ˆâ–ˆâ•‘  â–ˆâ–ˆâ•‘â–ˆâ–ˆâ•‘  â–ˆâ–ˆâ•‘â–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ•‘   â–ˆâ–ˆâ•‘   â–ˆâ–ˆâ•‘  â–ˆâ–ˆâ•‘"));
-        console.sendMessage(ColorUtils.translate("&6  â•šâ•â•     â•šâ•â•  â•šâ•â•â•šâ•â•  â•šâ•â•â•šâ•â•â•â•â•â•â•   â•šâ•â•   â•šâ•â•  â•šâ•â•"));
-        console.sendMessage(ColorUtils.translate("&8                  CraftersStaff v" + version));
-        console.sendMessage(ColorUtils.translate("&8--------------------------------------------------"));
-        console.sendMessage(ColorUtils.translate("&7 Environment:&f " + envColor + envLabel));
-        console.sendMessage(ColorUtils.translate("&7 Web Mode:&f " + webMode));
-        console.sendMessage(ColorUtils.translate("&7 Database:&f " + dbStatus));
-        console.sendMessage(ColorUtils.translate("&7 Credits:&f xUnknowns &7- &fThanks for using CraftersStaff"));
-        console.sendMessage(ColorUtils.translate("&8--------------------------------------------------"));
+        ConsoleUtil.rule(this);
+        ConsoleUtil.brand(this, "CRAFTERSSTAFF", getDescription().getVersion());
+        ConsoleUtil.tagline(this, "Moderation suite for the Crafters ecosystem &8- &7by xUnknowns");
+        ConsoleUtil.rule(this);
+        ConsoleUtil.field(this, "Environment", envColor + envLabel
+                + "&7 on &f" + Bukkit.getName() + " " + serverVersion());
+        ConsoleUtil.field(this, "Gate core", "&a" + staffGate.coreGreeting());
+        ConsoleUtil.field(this, "Database", dbStatus);
+        ConsoleUtil.field(this, "Web mode", "&f" + webMode);
+        ConsoleUtil.ready(this, (System.nanoTime() - startedAt) / 1_000_000L + " ms");
+    }
+
+    /** {@code git-Paper-499 (MC: 1.20.4)} -> {@code 1.20.4}: the part an admin compares. */
+    private String serverVersion() {
+        String bukkit = Bukkit.getBukkitVersion();
+        int dash = bukkit.indexOf('-');
+        return dash > 0 ? bukkit.substring(0, dash) : bukkit;
     }
 
     public void sendStatePluginMessage(Player player, String state, boolean enabled) {

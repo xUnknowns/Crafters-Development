@@ -1,5 +1,6 @@
 package com.craftersstaff.plugin.network;
 
+import com.craftersstaff.plugin.utils.ConsoleUtil;
 import com.google.common.io.ByteArrayDataOutput;
 import com.google.common.io.ByteStreams;
 import com.google.inject.Inject;
@@ -55,7 +56,7 @@ public class ModernMessenger implements StaffMessenger {
     @Override
     public void registerChannels() {
         plugin.getServer().getMessenger().registerOutgoingPluginChannel(plugin, MODERN_CHANNEL);
-        plugin.getLogger().info("Modern Channel Registrar (Velocity Namespace) inicializado: " + MODERN_CHANNEL);
+        ConsoleUtil.phase(plugin, "Channels", MODERN_CHANNEL + " registered (Velocity namespace)");
     }
 
     @Override

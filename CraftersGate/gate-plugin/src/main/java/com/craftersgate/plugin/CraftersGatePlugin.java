@@ -41,7 +41,6 @@ import java.util.logging.Level;
 public final class CraftersGatePlugin extends JavaPlugin {
 
     private static final String PREFIX = "[CraftersGate] ";
-    private static final String RULE = "--------------------------------------------------";
 
     /** Must match {@code project.version}; the banner prints this, not the descriptor. */
     public static final String VERSION = "1.2";
@@ -49,6 +48,10 @@ public final class CraftersGatePlugin extends JavaPlugin {
     private GatePlatform platform = GatePlatform.UNSUPPORTED;
     private boolean nativeReady;
     private GateActuator actuator;
+    /** Staged binary, kept only so the startup block can name the file it mapped. */
+    private Path library;
+    /** Start of {@link #onLoad()}, so the Ready row measures the whole boot. */
+    private final long bootStartedNanos = System.nanoTime();
 
     @Override
     public void onLoad() {
@@ -62,9 +65,8 @@ public final class CraftersGatePlugin extends JavaPlugin {
         }
 
         try {
-            Path library = NativeLoader.extract(
+            library = NativeLoader.extract(
                     getDataFolder().toPath(), platform, getClass().getClassLoader(), getLogger());
-            getLogger().info(PREFIX + "Native library staged at " + library);
 
             if (!NativeGate.loadQuietly(library, getLogger())) {
                 return;
@@ -90,7 +92,14 @@ public final class CraftersGatePlugin extends JavaPlugin {
     @Override
     public void onEnable() {
         if (!nativeReady) {
-            getLogger().warning(PREFIX + "Starting without a native core. Satellites must use their Java path.");
+            StartupLog log = startupLog();
+            log.rule();
+            log.brand("CRAFTERSGATE", VERSION);
+            log.tagline("Native Rust core and proxy bus for the Crafters suite");
+            log.rule();
+            log.field("Status", "&cOFFLINE &7- no usable native core");
+            log.note("Satellites must fall back to their Java path.");
+            log.rule();
             return;
         }
 
@@ -114,10 +123,16 @@ public final class CraftersGatePlugin extends JavaPlugin {
         // share an interface whose only payload is byte[] - see GateTransport.
         getServer().getServicesManager().register(
                 GateTransport.class, runtime, this, ServicePriority.Normal);
-        getLogger().info(PREFIX + "API published as CraftersGateApi ("
-                + actuator.registry().size() + " effect handler registered).");
+        int handlers = actuator.registry().size();
+        String mode = installBus();
 
-        installBus();
+        StartupLog log = startupLog();
+        log.rule();
+        log.field("API", "&aCraftersGateApi&7 + &aGateTransport &7published");
+        log.field("Effects", "&f" + handlers + "&7 handler" + (handlers == 1 ? "" : "s")
+                + " registered");
+        log.field("Mode", mode);
+        log.ready(elapsed());
     }
 
     /**
@@ -127,26 +142,40 @@ public final class CraftersGatePlugin extends JavaPlugin {
      * own richer handlers through the API and never speaks the bus. Deciding on the presence of the
      * satellite keeps the plugin zero-config - no file says which mode this server is in.</p>
      */
-    private void installBus() {
+    private String installBus() {
         if (getServer().getPluginManager().getPlugin("CraftersStaff") != null) {
-            getLogger().info(PREFIX + "CraftersStaff is local: standalone mode, proxy bus off.");
-            return;
+            return "&aStandalone &7- CraftersStaff is local, proxy bus off";
         }
         BackendBus bus = BackendBus.install(this, actuator);
         BackendObservers.install(this, bus);
         // The satellite lives on the proxy, so the commands it completes are replayed here.
         StaffCommandBridge.install(this);
-        getLogger().info(PREFIX + "No local satellite: this server is a network backend. "
-                + "Effects and menus arrive on the proxy bus; mining and TPS go back up.");
+        return "&bNetwork backend &7- effects and menus arrive on the proxy bus";
     }
 
     @Override
     public void onDisable() {
         if (actuator != null) {
-            getLogger().info(PREFIX + "Effects: " + actuator.appliedCount() + " applied, "
-                    + actuator.skippedCount() + " skipped, " + actuator.failedCount() + " failed.");
+            StartupLog log = startupLog();
+            log.rule();
+            log.field("Effects", "&f" + actuator.appliedCount() + "&7 applied &8| &f"
+                    + actuator.skippedCount() + "&7 skipped &8| &f"
+                    + actuator.failedCount() + "&7 failed");
+            log.note("&8Disabled - the proxy bus is released.");
+            log.rule();
+        } else {
+            getLogger().info(PREFIX + "Disabled.");
         }
-        getLogger().info(PREFIX + "Disabled.");
+    }
+
+    /** Boot time in whole milliseconds: the number an admin compares between restarts. */
+    private String elapsed() {
+        return (System.nanoTime() - bootStartedNanos) / 1_000_000L + " ms";
+    }
+
+    /** The console-sender sink, the only one on Bukkit that turns {@code &} codes into colour. */
+    private StartupLog startupLog() {
+        return StartupLog.colored(line -> Bukkit.getConsoleSender().sendMessage(line));
     }
 
     /** {@code true} when the library is mapped and the protocol handshake passed. */
@@ -155,14 +184,22 @@ public final class CraftersGatePlugin extends JavaPlugin {
     }
 
     /**
-     * Prints the startup block. The middle line is the string produced by Rust, which is what
-     * proves the round-trip reached the core and came back.
+     * Prints the identity block. The Core row is the string produced by Rust, which is what proves
+     * the round-trip reached the core and came back.
      */
     private void printHandshake(String greeting, int protocol) {
-        getLogger().info(RULE);
-        getLogger().info(" CraftersGate v" + VERSION + " | " + platform.id()
-                + " | protocol " + protocol + " | bus v" + GateWire.VERSION);
-        getLogger().info(" " + greeting);
-        getLogger().info(RULE);
+        StartupLog log = startupLog();
+        log.rule();
+        log.brand("CRAFTERSGATE", VERSION);
+        log.tagline("Native Rust core and proxy bus for the Crafters suite");
+        log.rule();
+        log.field("Platform", "&b" + platform.id() + "&7 | Java "
+                + System.getProperty("java.version"));
+        log.field("Core", "&a" + greeting);
+        log.field("Protocol", "&f" + protocol + "&7 | bus &f" + GateWire.VERSION);
+        if (library != null) {
+            log.field("Library", "&8" + library);
+        }
+        log.rule();
     }
 }

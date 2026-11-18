@@ -2,6 +2,8 @@ package com.craftersgate.proxy.bungee;
 
 import com.craftersgate.api.GatePlatform;
 import com.craftersgate.api.GateVersions;
+import com.craftersgate.api.wire.GateWire;
+import com.craftersgate.plugin.StartupLog;
 import com.craftersgate.plugin.bus.GateBusFrame;
 import com.craftersgate.plugin.natives.NativeGate;
 import com.craftersgate.plugin.natives.NativeLoader;
@@ -45,7 +47,6 @@ public final class CraftersGateBungee extends Plugin {
         try {
             Path library = NativeLoader.extract(getDataFolder().toPath(), platform,
                     getClass().getClassLoader(), getLogger()::fine, getLogger()::warning);
-            getLogger().info(PREFIX + "Native library staged at " + library);
 
             if (!NativeGate.loadQuietly(library, getLogger())) {
                 return;
@@ -67,8 +68,17 @@ public final class CraftersGateBungee extends Plugin {
             getProxy().registerChannel(GateBusFrame.CHANNEL);
             gate.announce(VERSION);
 
-            getLogger().info(PREFIX + "Proxy mode: CraftersStaff runs here, CraftersGate must be on "
-                    + "every backend. No file is created in this folder.");
+            StartupLog log = StartupLog.plain(getLogger()::info);
+            log.rule();
+            log.brand("CRAFTERSGATE", VERSION);
+            log.tagline("Native Rust core and proxy bus for the Crafters suite");
+            log.rule();
+            log.field("Platform", platform.id() + " | Java " + System.getProperty("java.version"));
+            log.field("Core", NativeGate.ping());
+            log.field("Protocol", protocol + " | bus " + GateWire.VERSION);
+            log.field("Library", library.toString());
+            log.field("Mode", "Proxy host - CraftersStaff runs here, one Gate per backend");
+            log.rule();
         } catch (IOException failure) {
             getLogger().severe(PREFIX + "Could not prepare the native core: " + failure);
         }
@@ -79,7 +89,7 @@ public final class CraftersGateBungee extends Plugin {
         if (transport != null) {
             getProxy().unregisterChannel(GateBusFrame.CHANNEL);
         }
-        getLogger().info(PREFIX + "Disabled.");
+        getLogger().info(PREFIX + "Disabled - the proxy bus is released.");
     }
 
     /** The proxy gate, for a satellite that wants to dispatch envelopes. */
