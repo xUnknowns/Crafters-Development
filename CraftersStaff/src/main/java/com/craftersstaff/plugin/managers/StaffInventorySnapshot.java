@@ -23,7 +23,6 @@ import java.util.UUID;
  * next level and the total experience. Without them a staff member returned from duty with a
  * cleared bar, which was the quiet half of the inventory bug.</p>
  */
-@SuppressWarnings("deprecation")
 public final class StaffInventorySnapshot {
 
     /** Folder under the plugin data folder, kept for compatibility with saved files. */

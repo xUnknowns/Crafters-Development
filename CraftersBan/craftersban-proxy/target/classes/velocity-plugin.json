@@ -1,7 +1,0 @@
-{
-  "id": "craftersban",
-  "name": "CraftersBan",
-  "version": "2.1",
-  "authors": ["xUnknown"],
-  "main": "dev.xunknown.craftersban.proxy.velocity.CraftersBanVelocityBootstrap"
-}

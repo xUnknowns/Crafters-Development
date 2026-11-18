@@ -443,7 +443,6 @@ public final class StaffEffectHandlers {
         }
 
         @Override
-        @SuppressWarnings("deprecation")
         public void apply(GateEffectContext context) {
             Player player = context.player();
             if (player == null) {
@@ -510,7 +509,6 @@ public final class StaffEffectHandlers {
         }
 
         @Override
-        @SuppressWarnings("deprecation")
         public void apply(GateEffectContext context) {
             Player player = context.player();
             if (player == null) {

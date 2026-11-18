@@ -20,7 +20,6 @@ import com.google.inject.Singleton;
  * <p>{@link #getCurrentTPS()} stays public because the action bar renders the same number.</p>
  */
 @Singleton
-@SuppressWarnings("deprecation")
 public class TPSManager {
 
     private final CraftersStaffPlugin plugin;

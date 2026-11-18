@@ -27,7 +27,6 @@ import com.craftersstaff.plugin.gate.StoreSettings;
 import com.google.inject.Guice;
 import com.google.inject.Injector;
 import com.craftersstaff.plugin.tasks.ActionBarTask;
-import com.craftersstaff.plugin.utils.ColorUtils;
 import com.craftersstaff.plugin.utils.EnvironmentDetector;
 import com.craftersstaff.plugin.utils.EnvironmentType;
 import com.craftersstaff.plugin.utils.PlaceholderHook;
@@ -50,8 +49,8 @@ import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-@SuppressWarnings("deprecation")
 
+@SuppressWarnings("deprecation")
 public class CraftersStaffPlugin extends JavaPlugin {
     private static CraftersStaffPlugin instance;
     private Injector injector;
