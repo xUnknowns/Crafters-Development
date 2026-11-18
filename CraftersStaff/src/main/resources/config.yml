@@ -1,24 +1,43 @@
-# ========================================
-# 🚀 CraftersStaff v2.7 - Main Configuration
-# Premium Staff Management System
-# ========================================
+# ==========================================================================
+#  CraftersStaff - Main configuration
+# ==========================================================================
+#  Every option below is read by the plugin at runtime. Keys are grouped the
+#  same way the code uses them: settings, storage, network, then one block per
+#  feature.
+#
+#  Rules of the house:
+#    - Colours use '&' codes here; the message files use MiniMessage tags.
+#    - Booleans are true/false. A key you delete falls back to the built-in
+#      default, which is documented in the comment above it.
+#    - Reload with /craftersstaff reload. The editor never rewrites this file,
+#      so your comments and ordering survive an update.
+# ==========================================================================
 
+# --------------------------------------------------------------------------
+#  Identity
+# --------------------------------------------------------------------------
 settings:
+  # Prefix in front of every chat message that is not a menu entry or alert.
   prefix: '&8[&6CraftersStaff&8]'
-  debug: false
-  console-clear-delay: 0
-  startup-branding:
-    enabled: true
+
+  # Name reported to the proxy and shown in network broadcasts.
   server-name: Survival-1
 
-internal:
-  last-version: 2.7
+  # Adds [debug] lines to the console. Keep it off in production.
+  debug: false
 
-# ========================================
-# 💾 Database Configuration
-# ========================================
+  # The startup block printed when the plugin enables.
+  startup-branding:
+    enabled: true
+
+# --------------------------------------------------------------------------
+#  Storage
+# --------------------------------------------------------------------------
 database:
+  # SQLITE  -> plugins/CraftersStaff/database.db (single server)
+  # MYSQL   -> shared reports, notes and activity log across the network
   type: SQLITE
+
   mysql:
     host: localhost
     port: 3306
@@ -27,45 +46,99 @@ database:
     password: ''
     use-ssl: false
 
-# ========================================
-# 🌐 Network / Proxy Configuration
-# ========================================
+# --------------------------------------------------------------------------
+#  Network
+# --------------------------------------------------------------------------
 network:
-  force-standalone: false
+  # true when this server runs behind BungeeCord or Velocity.
+  # It enables cross-server staff chat, alerts and vanish sync.
   proxy-mode: false
 
-# ========================================
-# 🛠️ Features Configuration
-# ========================================
-features:
-  staff-chat:
-    log-to-console: true
+  # true forces the plugin to ignore any proxy handshake, even on a proxy.
+  force-standalone: false
 
+# ==========================================================================
+#  Features
+# ==========================================================================
+features:
+
+  # ------------------------------------------------------------------------
+  #  Staff mode
+  # ------------------------------------------------------------------------
+  staff-mode:
+    # Puts staff in creative while on duty and back in their own game mode on
+    # exit. This is the switch that decides the whole flow: mode, flight and
+    # the inventory swap all follow it.
+    change-to-creative: true
+
+    # Sends staff to spectator instead. Takes precedence over
+    # change-to-creative when both are true.
+    auto-spectator: false
+
+    # Night Vision while on duty; removed on exit.
+    auto-nightvision: true
+
+    # Restores staff mode automatically when the player reconnects.
+    restore-on-rejoin: true
+
+    # Re-applies the configured game mode, flight and night vision after a
+    # respawn, a world switch, or another plugin overriding the game mode.
+    # Disable only if another plugin owns the game mode of your staff.
+    enforce-state: true
+
+    # What an on-duty member may still do in the world.
+    can-break-blocks: false
+    can-damage-entities: false
+    can-open-chests: false
+
+    # Opening a chest without the sound and animation. Requires
+    # can-open-chests to be true to be useful.
+    silent-chest-opening: false
+
+  # ------------------------------------------------------------------------
+  #  Commands allowed while on duty
+  # ------------------------------------------------------------------------
   command-whitelist:
     enabled: true
     allowed-commands:
-    - /staff
-    - /craftersstaff
-    - /mod
-    - /login
-    - /register
+      - /staff
+      - /craftersstaff
+      - /mod
+      - /login
+      - /register
 
-  staff-mode:
-    change-to-creative: true
-    restore-on-rejoin: true
-    auto-nightvision: true
-    auto-spectator: false
-
+  # ------------------------------------------------------------------------
+  #  Vanish
+  # ------------------------------------------------------------------------
   vanish:
+    # Removes vanished staff from the tab list.
     hide-from-tab: true
+
+    # Keeps vanish active after leaving staff mode.
     persist-on-staff-disable: true
+
+    # Turns vanish on automatically when staff mode is turned off.
     auto-enable-on-staff-disable: false
+
+    # Mobs ignore vanished players.
+    invisible-to-mobs: false
+
     effects:
       invisibility:
         enabled: true
         amplifier: 0
 
+  # ------------------------------------------------------------------------
+  #  Freeze
+  # ------------------------------------------------------------------------
   freeze:
+    # A player with the bypass permission cannot be frozen.
+    allow-bypass: true
+    bypass-permission: craftersstaff.freeze.bypass
+
+    # 0 = the frozen player stays frozen until a staff member releases them.
+    freeze-time: 0
+
     effects:
       slowness:
         enabled: true
@@ -73,88 +146,54 @@ features:
       blindness:
         enabled: false
         amplifier: 0
-    allow-bypass: true
-    bypass-permission: craftersstaff.freeze.bypass
-    freeze-time: 0
+
     staff-notifications:
       enabled: true
       alert-staff: true
+
     ban-on-quit:
       enabled: true
-      command: ban %player% 10d Avoiding Sanction
+      command: 'ban %player% 10d Avoiding Sanction'
+
     repetitive-alerts:
       enabled: true
-      interval: 10 # Seconds between alerts
-      max-count: 0 # 0 = infinite
+      interval: 10        # Seconds between reminders.
+      max-count: 0        # 0 = remind until released.
 
+  # ------------------------------------------------------------------------
+  #  Reports
+  # ------------------------------------------------------------------------
   reports:
     categories:
-    - Hacks
-    - Scammer
-    - Griefing
-    - Insults
-    - Spam
-    - Other
+      - Hacks
+      - Scammer
+      - Griefing
+      - Insults
+      - Spam
+      - Other
 
-  discord-webhook:
-    url: none
-    events:
-      freeze: true
-      unfreeze: true
-      clearchat: true
-      mining: true
-      tps: true
-      report: true
-    use-embed: true
-    embed-color: 16711680 # Red
-    urls:
-      freeze: ''
-      unfreeze: ''
-      clearchat: ''
-      mining: ''
-      tps: ''
-      report: ''
-    messages:
-      report:
-        title: New Report
-        description: |-
-          **Reporter:** %craftersstaff_reporter%
-          **Reported:** %craftersstaff_reported%
-          **Category:** %craftersstaff_category%
-          **Reason:** %craftersstaff_reason%
-        content: 🚩 **Report** | New report from **%craftersstaff_reporter%** against **%craftersstaff_reported%** for **%craftersstaff_category%**.
-      freeze:
-        title: Player Frozen
-        description: '**%craftersstaff_target%** has been frozen by **%craftersstaff_staff%**.'
-        content: ❄️ **Freeze** | **%craftersstaff_target%** has been frozen by **%craftersstaff_staff%**.
-      unfreeze:
-        title: Player Unfrozen
-        description: '**%craftersstaff_target%** has been unfrozen by **%craftersstaff_staff%**.'
-        content: ❄️ **Unfreeze** | **%craftersstaff_target%** has been unfrozen by **%craftersstaff_staff%**.
-      clearchat:
-        title: Chat Cleared
-        description: '**%craftersstaff_staff%** has cleared the chat.'
-        content: 🧹 **ClearChat** | Chat has been cleared by **%craftersstaff_staff%**.
-      mining:
-        title: Mining Alert
-        description: '**%player_name%** is mining **%craftersstaff_ore%** excessively. Amount: **%craftersstaff_amount%**'
-        content: '⛏️ **Mining** | **%player_name%** is mining **%craftersstaff_ore%** excessively. Amount: **%craftersstaff_amount%**'
-      tps:
-        title: Low TPS Alert
-        description: Server TPS has dropped to **%craftersstaff_tps%**.
-        content: ⚠️ **TPS** | Server TPS has dropped to **%craftersstaff_tps%**.
+  # ------------------------------------------------------------------------
+  #  Staff chat
+  # ------------------------------------------------------------------------
+  staff-chat:
+    log-to-console: true
 
+  # ------------------------------------------------------------------------
+  #  Alerts: mining and TPS
+  # ------------------------------------------------------------------------
   mining-alerts:
     enabled: true
     alert-staff: true
+    # Seconds between evaluations.
     check-interval: 60
+    # Blocks mined inside the window before an alert is raised.
     threshold: 15
     watched-blocks:
-    - DIAMOND_ORE
-    - DEEPSLATE_DIAMOND_ORE
-    - ANCIENT_DEBRIS
-    - EMERALD_ORE
-    - DEEPSLATE_EMERALD_ORE
+      - DIAMOND_ORE
+      - DEEPSLATE_DIAMOND_ORE
+      - ANCIENT_DEBRIS
+      - EMERALD_ORE
+      - DEEPSLATE_EMERALD_ORE
 
   tps-alerts:
     enabled: true
@@ -162,6 +201,9 @@ features:
     check-interval: 60
     threshold: 18.0
 
+  # ------------------------------------------------------------------------
+  #  Staff tools
+  # ------------------------------------------------------------------------
   random-teleport:
     cooldown: 5
     min-distance: 10
@@ -171,26 +213,90 @@ features:
     enabled: true
     cooldown: 3
 
+  nightvision:
+    enabled: true
+
+  # Extra buttons for the staff inspect menu. Each entry is one item:
+  #   - slot: 21
+  #     material: PAPER
+  #     name: "<#f5b841>Notes"
+  #     lore: ["<gray>Open this player's notes</gray>"]
+  staff-inspect:
+    quick-actions: []
+
+  # ------------------------------------------------------------------------
+  #  Updates
+  # ------------------------------------------------------------------------
   update-checker:
     enabled: true
     notify-admins: true
 
-  nightvision:
-    enabled: true
+  # ------------------------------------------------------------------------
+  #  Discord webhooks
+  # ------------------------------------------------------------------------
+  discord-webhook:
+    # Leave as "none" to disable every webhook.
+    url: none
 
-  staff-inspect:
-    quick-actions: []
+    events:
+      freeze: true
+      unfreeze: true
+      clearchat: true
+      mining: true
+      tps: true
+      report: true
 
-# =========================================================
-# 🔗 CRAFTERS SYNERGY — Inter-Plugin API Security
-# =========================================================
-# Allows trusted Crafters Development plugins (e.g. CraftersLogin)
-# to control Staff Mode and Vanish programmatically.
+    use-embed: true
+    embed-color: 16711680   # Red
+
+    # Optional per-event URL. An empty value falls back to url above.
+    urls:
+      freeze: ''
+      unfreeze: ''
+      clearchat: ''
+      mining: ''
+      tps: ''
+      report: ''
+
+    messages:
+      report:
+        title: New Report
+        description: |-
+          **Reporter:** %craftersstaff_reporter%
+          **Reported:** %craftersstaff_reported%
+          **Category:** %craftersstaff_category%
+          **Reason:** %craftersstaff_reason%
+        content: '🚩 **Report** | New report from **%craftersstaff_reporter%** against **%craftersstaff_reported%** for **%craftersstaff_category%**.'
+      freeze:
+        title: Player Frozen
+        description: '**%craftersstaff_target%** has been frozen by **%craftersstaff_staff%**.'
+        content: '❄ **Freeze** | **%craftersstaff_target%** has been frozen by **%craftersstaff_staff%**.'
+      unfreeze:
+        title: Player Unfrozen
+        description: '**%craftersstaff_target%** has been unfrozen by **%craftersstaff_staff%**.'
+        content: '❄ **Unfreeze** | **%craftersstaff_target%** has been unfrozen by **%craftersstaff_staff%**.'
+      clearchat:
+        title: Chat Cleared
+        description: '**%craftersstaff_staff%** has cleared the chat.'
+        content: '🧹 **ClearChat** | Chat has been cleared by **%craftersstaff_staff%**.'
+      mining:
+        title: Mining Alert
+        description: '**%player_name%** is mining **%craftersstaff_ore%** excessively. Amount: **%craftersstaff_amount%**'
+        content: '⛏ **Mining** | **%player_name%** is mining **%craftersstaff_ore%** excessively. Amount: **%craftersstaff_amount%**'
+      tps:
+        title: Low TPS Alert
+        description: 'Server TPS has dropped to **%craftersstaff_tps%**.'
+        content: '⚠ **TPS** | Server TPS has dropped to **%craftersstaff_tps%**.'
+
+# ==========================================================================
+#  Synergy - inter-plugin API
+# ==========================================================================
+#  Lets other Crafters Development plugins (CraftersLogin, CraftersGate)
+#  toggle Staff Mode and Vanish through the API.
 #
-# The 'secret-key' MUST be identical in the configuration of every
-# plugin that participates in the Synergy API.
-# Change this value before going live — the default key is BLOCKED.
-# =========================================================
+#  The secret key must be identical in every plugin that takes part.
+#  Change it before going live: the shipped value is a placeholder.
+# ==========================================================================
 synergy:
   enabled: true
   secret-key: "CY-a8F9q2L7xK4mP1wV9zN3bT6vY0cS5dH8jR2eM4kQ7uX1pG9zA3cC5vB8nM2kW7e"

@@ -3,6 +3,7 @@ package com.craftersstaff.plugin.gate;
 import com.craftersstaff.plugin.CraftersStaffPlugin;
 import com.craftersstaff.plugin.objects.Note;
 import com.craftersstaff.plugin.objects.Report;
+import com.craftersstaff.plugin.utils.ConsoleUtil;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -39,7 +40,7 @@ public final class RecordsMigrator {
     /** Starts the import. Safe to call when there is nothing to do. */
     public void run() {
         if (!plugin.getRecords().isReady()) {
-            plugin.getLogger().info("Skipping the YAML import: the records store is not ready.");
+            ConsoleUtil.info(plugin, "Records store is not ready yet, so the legacy YAML import is skipped.");
             return;
         }
         importReports(plugin.getDataFolder());
@@ -69,8 +70,8 @@ public final class RecordsMigrator {
                         reportStatus(yaml.getString(path + ".status", "PENDING")),
                         yaml.getString(path + ".staffInCharge", "None")));
             } catch (IllegalArgumentException invalid) {
-                plugin.getLogger().warning("Skipping malformed report key " + key
-                        + " in features.reports.yml");
+                ConsoleUtil.warn(plugin, "Skipping the malformed report key " + key
+                        + " in features.reports.yml.");
             }
         }
 
@@ -85,11 +86,11 @@ public final class RecordsMigrator {
         }
         CompletableFuture.allOf(writes.toArray(new CompletableFuture[0]))
                 .thenRun(() -> {
-                    plugin.getLogger().info("Imported " + rows.size() + " report(s) from features.reports.yml.");
+                    ConsoleUtil.info(plugin, "Imported " + rows.size() + " report(s) from features.reports.yml.");
                     archive(source);
                 })
                 .exceptionally(failure -> {
-                    plugin.getLogger().warning("Report import stopped, the file was kept: "
+                    ConsoleUtil.warn(plugin, "Report import stopped early and the file was kept for the next start: "
                             + failure.getMessage());
                     return null;
                 });
@@ -117,7 +118,7 @@ public final class RecordsMigrator {
                         noteStatus(yaml.getString(path + ".status", "PENDING")),
                         yaml.getLong(path + ".completedAt", 0L)));
             } catch (IllegalArgumentException invalid) {
-                plugin.getLogger().warning("Skipping malformed note key " + key + " in notes.yml");
+                ConsoleUtil.warn(plugin, "Skipping the malformed note key " + key + " in notes.yml.");
             }
         }
 
@@ -132,11 +133,11 @@ public final class RecordsMigrator {
         }
         CompletableFuture.allOf(writes.toArray(new CompletableFuture[0]))
                 .thenRun(() -> {
-                    plugin.getLogger().info("Imported " + rows.size() + " note(s) from notes.yml.");
+                    ConsoleUtil.info(plugin, "Imported " + rows.size() + " note(s) from notes.yml.");
                     archive(source);
                 })
                 .exceptionally(failure -> {
-                    plugin.getLogger().warning("Note import stopped, the file was kept: "
+                    ConsoleUtil.warn(plugin, "Note import stopped early and the file was kept for the next start: "
                             + failure.getMessage());
                     return null;
                 });

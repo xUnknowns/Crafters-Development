@@ -37,6 +37,9 @@ import java.util.Map;
 )
 public class CraftersStaffVelocity {
 
+    /** Same prefix on every proxy line, so the bridge is easy to grep in a shared log. */
+    private static final String PREFIX = "[CraftersStaff] ";
+
     private static final MinecraftChannelIdentifier CHANNEL =
             MinecraftChannelIdentifier.create("craftersstaff", "main");
 
@@ -63,15 +66,15 @@ public class CraftersStaffVelocity {
         VelocityCommands.register(server, this,
                 new ProxyCommandBridge(new VelocityNetwork(server, logger, CHANNEL)));
 
-        logger.info("CraftersStaff Proxy Bridge enabled (Velocity)");
-        logger.info("Storage type: " + getConfigString("storage.type", "LOCAL"));
-        logger.info("State sync: " + (stateManager.isSyncEnabled() ? "ENABLED" : "DISABLED"));
+        logger.info(PREFIX + "Proxy bridge online on Velocity.");
+        logger.info(PREFIX + "Storage   " + getConfigString("storage.type", "LOCAL")
+                + " | State sync   " + (stateManager.isSyncEnabled() ? "on" : "off"));
     }
 
     @Subscribe
     public void onProxyShutdown(ProxyShutdownEvent event) {
         server.getChannelRegistrar().unregister(CHANNEL);
-        logger.info("CraftersStaff Proxy Bridge disabled");
+        logger.info(PREFIX + "Proxy bridge offline, the staff channel was released.");
     }
 
     @Subscribe
@@ -122,7 +125,7 @@ public class CraftersStaffVelocity {
         }
 
         if (stateManager.isDebug()) {
-            logger.info("[Debug] Received " + subChannel + " from " + originServerName);
+            logger.info(PREFIX + "[debug] Received " + subChannel + " from " + originServerName + ".");
         }
 
         // Forward to all other servers
@@ -153,7 +156,7 @@ public class CraftersStaffVelocity {
                 player.getCurrentServer().ifPresent(conn -> {
                     conn.getServer().sendPluginMessage(CHANNEL, stateData);
                     if (stateManager.isDebug()) {
-                        logger.info("[Debug] Sent state to " + targetServer + " for " + player.getUsername());
+                        logger.info(PREFIX + "[debug] State forwarded to " + targetServer + " for " + player.getUsername() + ".");
                     }
                 });
             }).schedule();
@@ -181,7 +184,7 @@ public class CraftersStaffVelocity {
                 try (InputStream in = getClass().getClassLoader().getResourceAsStream("proxy-config.yml")) {
                     if (in != null) {
                         Files.copy(in, configFile);
-                        logger.info("Created default config.yml");
+                        logger.info(PREFIX + "config.yml created with the defaults.");
                     }
                 }
             }
@@ -197,7 +200,9 @@ public class CraftersStaffVelocity {
             stateManager.configure(syncEnabled, syncStaff, syncVanish, syncFreeze, debug);
 
         } catch (IOException e) {
-            logger.error("Failed to load config: " + e.getMessage());
+            // Parsing never runs, so the getters have to read from an empty map instead of a null one.
+            config = new HashMap<>();
+            logger.error(PREFIX + "[x] Could not read config.yml, running on defaults: " + e.getMessage());
         }
     }
 

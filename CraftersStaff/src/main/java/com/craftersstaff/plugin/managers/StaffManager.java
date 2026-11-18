@@ -7,15 +7,19 @@ import com.craftersstaff.plugin.gate.StaffEnvelopes;
 import com.craftersstaff.plugin.gate.StaffGate;
 import com.craftersstaff.plugin.gate.StaffLocalState;
 import com.craftersstaff.plugin.utils.ColorUtils;
+import com.craftersstaff.plugin.utils.ConsoleUtil;
 import com.craftersstaff.plugin.utils.VersionUtils;
 import com.craftersgate.api.wire.GateEnvelope;
 import com.google.inject.Inject;
 import com.google.inject.Singleton;
 
+import org.bukkit.GameMode;
 import org.bukkit.Material;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.potion.PotionEffectType;
 
 
 import java.util.*;
@@ -32,7 +36,7 @@ public class StaffManager {
     private final Map<UUID, Integer> freezeAlertCounts = new ConcurrentHashMap<>();
     private final Map<UUID, UUID> watching;
 
-    // Items definition ├óÔé¼ÔÇ£ keyed by item id (compass, freeze, vanish, etc.)
+    // Items definition - keyed by item id (compass, freeze, vanish, etc.)
     private final java.util.Map<String, ItemStack> staffItems = new java.util.LinkedHashMap<>();
     private final java.util.Map<String, Integer> itemSlots = new java.util.LinkedHashMap<>();
 
@@ -182,6 +186,55 @@ public class StaffManager {
                 loadout())));
     }
 
+    /**
+     * The game mode staff mode should apply, or {@code null} when the server asked for none.
+     *
+     * <p>{@code auto-spectator} wins over {@code change-to-creative}, which is the same precedence
+     * the core uses. Reading it here as well keeps the Java guard and the core from disagreeing
+     * after a reload.</p>
+     */
+    public GameMode staffGameMode() {
+        FileConfiguration config = plugin.getConfigManager().getConfig("config");
+        if (config.getBoolean("features.staff-mode.auto-spectator", false)) {
+            return GameMode.SPECTATOR;
+        }
+        if (config.getBoolean("features.staff-mode.change-to-creative", true)) {
+            return GameMode.CREATIVE;
+        }
+        return null;
+    }
+
+    /**
+     * Re-asserts the configured staff state outside a mode change.
+     *
+     * <p>Several things can undo what the core applied: a respawn, a world switch handled by an
+     * inventory plugin, a protection plugin that reverts a game mode it did not expect, or another
+     * staff plugin forcing survival. This method is the single place that puts the configured state
+     * back, and it only acts while the player is actually on duty.</p>
+     */
+    public void enforceStaffState(Player player) {
+        if (player == null || !player.isOnline() || !isInStaffMode(player)) {
+            return;
+        }
+        FileConfiguration config = plugin.getConfigManager().getConfig("config");
+        if (!config.getBoolean("features.staff-mode.enforce-state", true)) {
+            return;
+        }
+
+        GameMode expected = staffGameMode();
+        if (expected != null && player.getGameMode() != expected) {
+            player.setGameMode(expected);
+        }
+        if (player.getGameMode() == GameMode.CREATIVE || player.getGameMode() == GameMode.SPECTATOR) {
+            player.setAllowFlight(true);
+        }
+        if (config.getBoolean("features.staff-mode.auto-nightvision", true)
+                && !player.hasPotionEffect(PotionEffectType.NIGHT_VISION)) {
+            player.addPotionEffect(new PotionEffect(
+                    PotionEffectType.NIGHT_VISION, Integer.MAX_VALUE, 0, false, false));
+        }
+    }
+
     /** The loadout in {@code id:slot} form, in {@code items.yml} order. */
     public List<String> loadout() {
         List<String> entries = new ArrayList<>(staffItems.size());
@@ -256,7 +309,7 @@ public class StaffManager {
                 config.getInt("features.mining-alerts.threshold", 15),
                 config.getInt("features.mining-alerts.check-interval", 60) * 1000,
                 config.getBoolean("features.mining-alerts.alert-staff", true),
-                config.getBoolean("proxy.enabled", false),
+                config.getBoolean("network.proxy-mode", false),
                 primary || secondary,
                 (int) Math.round(threshold * 100.0D),
                 intervalSeconds * 1000,
@@ -304,6 +357,11 @@ public class StaffManager {
         dispatch(StaffEnvelopes.modeSet(player.getUniqueId(), flags(player), true, false,
                 System.currentTimeMillis(), player.getName()));
         VersionUtils.sendActionBar(player, "§aStaff Mode: ON");
+
+        // The effects are applied synchronously, but another plugin listening on MONITOR can still
+        // cancel or revert the game mode switch during this same tick. One check on the next tick
+        // catches that case without polling for the rest of the session.
+        org.bukkit.Bukkit.getScheduler().runTask(plugin, () -> enforceStaffState(player));
     }
 
     /** Takes the player off duty. The core restores the snapshot and decides about vanish. */
@@ -380,7 +438,7 @@ public class StaffManager {
                 .replace("%craftersstaff_rank_prefix%", "")
                 .replace("%craftersstaff_prefix%", plugin.getConfigManager().getConfig("config").getString("settings.prefix", ""))
                 .replace("%craftersstaff_message%", message)
-                .replace("&", "├é┬º");
+                .replace("&", "\u00a7");
 
         if (originServer != null && !originServer.isEmpty()) {
             finalMessage = "[" + originServer + "] " + finalMessage;
@@ -535,8 +593,8 @@ public class StaffManager {
                 if (state.freeze()) setFrozen(player, true);
             });
         }).exceptionally(failure -> {
-            plugin.getLogger().warning("Could not load the persisted state of " + uuid + ": "
-                    + failure.getMessage());
+            ConsoleUtil.warn(plugin, "Could not read the saved state of " + uuid
+                    + ", the player starts clean: " + failure.getMessage());
             return null;
         });
     }
@@ -554,8 +612,8 @@ public class StaffManager {
         }
         client.saveState(uuid, staff, vanish, freeze, server == null ? "" : server)
                 .exceptionally(failure -> {
-                    plugin.getLogger().warning("Could not persist the state of " + uuid + ": "
-                            + failure.getMessage());
+                    ConsoleUtil.warn(plugin, "Could not save the state of " + uuid
+                            + ", it will be rebuilt from the next session: " + failure.getMessage());
                     return null;
                 });
     }

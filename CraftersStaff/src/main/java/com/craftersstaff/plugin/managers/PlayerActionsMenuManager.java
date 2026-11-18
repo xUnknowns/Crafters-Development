@@ -2,6 +2,7 @@ package com.craftersstaff.plugin.managers;
 
 import com.craftersstaff.plugin.CraftersStaffPlugin;
 import com.craftersstaff.plugin.utils.ColorUtils;
+import com.craftersstaff.plugin.utils.ConsoleUtil;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.configuration.ConfigurationSection;
@@ -52,8 +53,8 @@ public class PlayerActionsMenuManager implements Listener {
 
         Inventory inv = Bukkit.createInventory(null, size, title);
 
-        // Fill decoration
-        ConfigurationSection decorationSection = menuConfig.getConfigurationSection("decoration");
+        // Frame: items.filler keeps the same key name used by every other menu.
+        ConfigurationSection decorationSection = menuConfig.getConfigurationSection("items.filler");
         if (decorationSection != null) {
             String matName = decorationSection.getString("material", "BLACK_STAINED_GLASS_PANE");
             Material decorationMaterial;
@@ -81,7 +82,7 @@ public class PlayerActionsMenuManager implements Listener {
         if (itemsSection != null) {
             for (String key : itemsSection.getKeys(false)) {
                 ConfigurationSection itemSection = itemsSection.getConfigurationSection(key);
-                if (itemSection == null) continue;
+                if (itemSection == null || !itemSection.contains("slot")) continue; // filler has "slots", not "slot"
                 Material material;
                 try {
                     material = Material.valueOf(itemSection.getString("material", "STONE"));
@@ -131,7 +132,7 @@ public class PlayerActionsMenuManager implements Listener {
 
         if (!isOurMenu(event.getView().getTitle())) return;
 
-        // Always cancel â€” no items can be taken out
+        // Always cancelled: no item can be taken out of the menu.
         event.setCancelled(true);
 
         ItemStack clicked = event.getCurrentItem();
@@ -212,7 +213,7 @@ public class PlayerActionsMenuManager implements Listener {
             staff.sendMessage(plugin.getConfigManager().getMessage("menu-actions.ban-success")
                     .replace("%craftersstaff_target%", targetName));
         } else {
-            plugin.getLogger().warning("No ban plugin detected! Cannot ban player " + targetName);
+            ConsoleUtil.warn(plugin, "No ban plugin is installed, so " + targetName + " was not banned.");
             staff.sendMessage(plugin.getConfigManager().getMessage("menu-actions.ban-no-plugin"));
         }
     }

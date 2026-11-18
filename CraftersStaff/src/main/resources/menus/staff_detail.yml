@@ -1,54 +1,80 @@
-# 🚀 CraftersStaff - Staff Detail Menu
-menu-title: "<#f5b841><b>Details of %player_name%</b>"
+# ==========================================================================
+#  CraftersStaff - Member details menu
+# ==========================================================================
+#  Opened from the staff roster. 27 slots: the top row is the frame with the
+#  head in the middle, the middle row holds the three actions, the bottom row
+#  closes the menu.
+#
+#        0  1  2  3  [4]  5  6  7  8
+#        9 10 [11] 12 [13] 14 [15] 16 17
+#       18 19 20 21 [22] 23 24 25 26
+#
+#  Placeholders: %player_name%  %craftersstaff_world%
+#                %craftersstaff_vanish_status%  %craftersstaff_staff_mode_status%
+#                %craftersstaff_freeze_status%
+# ==========================================================================
+
+menu-title: "<#f5b841><b>%player_name%</b>"
+
 size: 27
 
 items:
+
+  # Frame. Anything you leave out stays empty.
   filler:
     material: "BLUE_STAINED_GLASS_PANE"
     name: " "
-    slots: [0, 1, 2, 3, 5, 6, 7, 8, 9, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26]
+    slots: [0, 1, 2, 3, 5, 6, 7, 8, 9, 10, 12, 14, 16, 17, 18, 19, 20, 21, 23, 24, 25, 26]
 
+  # The head itself: name, vanish, duty and world.
   info-head:
-    name: "<#f5b841><b>Information</b>"
+    name: "<#f5b841><b>%player_name%</b>"
     lore:
-      - "<gray>Name: <white>%player_name%</white></gray>"
-      - "<gray>Vanish: %craftersstaff_vanish_status%</gray>"
-      - "<gray>Staff Mode: %craftersstaff_staff_mode_status%</gray>"
-      - "<gray>World: <white>%craftersstaff_world%</white></gray>"
+      - "<gray>World <#f5b841>»</#f5b841> <white>%craftersstaff_world%</white>"
+      - "<gray>Staff mode <#f5b841>»</#f5b841> %craftersstaff_staff_mode_status%"
+      - "<gray>Vanish <#f5b841>»</#f5b841> %craftersstaff_vanish_status%"
     slot: 4
 
   actions:
+
     freeze:
       material: "PACKED_ICE"
-      name: "<#55ffff><b>Freeze / Unfreeze</b>"
+      name: "<#55ffff><b>Freeze</b>"
       lore:
-        - "<gray>Status: %craftersstaff_freeze_status%</gray>"
+        - "<gray>Hold the player in place while</gray>"
+        - "<gray>you review the evidence.</gray>"
         - ""
-        - "<#f5b841><b>Click</b> <gray>»</gray> <white>Toggle Freeze</white>"
+        - "<gray>Status <#f5b841>»</#f5b841> %craftersstaff_freeze_status%"
+        - ""
+        - "<#f5b841>Click <gray>»</gray> <white>Toggle freeze</white>"
       slot: 11
-      
+
     teleport:
       material: "ENDER_PEARL"
-      name: "<#d555ff><b>Teleport</b>"
+      name: "<#f5b841><b>Teleport</b>"
       lore:
-        - "<gray>Teleport to <white>%player_name%</white></gray>"
+        - "<gray>Move to their location.</gray>"
+        - ""
+        - "<#f5b841>Click <gray>»</gray> <white>Teleport to %player_name%</white>"
       slot: 13
-      
+
     inventory:
       material: "CHEST"
-      name: "<#f5b841><b>View Inventory</b>"
+      name: "<#f5b841><b>Inventory</b>"
       lore:
-        - "<gray>Open <white>%player_name%</white>'s inventory</gray>"
+        - "<gray>See what they carry.</gray>"
+        - ""
+        - "<#f5b841>Click <gray>»</gray> <white>Open inventory</white>"
       slot: 15
 
   back-button:
     material: "ARROW"
     name: "<#ff5555><b>Back</b>"
     lore:
-      - "<gray>Back to staff list</gray>"
+      - "<gray>Return to the roster.</gray>"
     slot: 22
 
+# On/off icons used by the head and the freeze button.
 status-labels:
   active: "<#55ff55>✔"
   inactive: "<#ff5555>✘"
-

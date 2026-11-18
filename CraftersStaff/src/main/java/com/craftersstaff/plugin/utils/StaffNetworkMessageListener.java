@@ -107,7 +107,7 @@ public class StaffNetworkMessageListener implements PluginMessageListener {
     private void transmit(byte[] payload) {
         Player carrier = Bukkit.getOnlinePlayers().stream().findFirst().orElse(null);
         if (carrier == null) {
-            plugin.getLogger().warning("[StaffNetwork] No online player to send network message.");
+            ConsoleUtil.warn(plugin, "Network message dropped: nobody is online to carry it to the proxy.");
             return;
         }
         carrier.sendPluginMessage(plugin, CHANNEL, payload);

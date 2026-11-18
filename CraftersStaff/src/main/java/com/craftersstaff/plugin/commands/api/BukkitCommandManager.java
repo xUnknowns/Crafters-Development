@@ -1,6 +1,7 @@
 package com.craftersstaff.plugin.commands.api;
 
 import com.craftersstaff.plugin.CraftersStaffPlugin;
+import com.craftersstaff.plugin.utils.ConsoleUtil;
 import com.google.inject.Inject;
 import com.google.inject.Singleton;
 import org.bukkit.command.CommandExecutor;
@@ -25,9 +26,9 @@ public class BukkitCommandManager implements CommandManager {
             if (command instanceof TabCompleter) {
                 pluginCommand.setTabCompleter((TabCompleter) command);
             }
-            plugin.getLogger().info("Registrado comando inyectado: /" + name);
+            ConsoleUtil.debug(plugin, "Wired /" + name + " to its command class.");
         } else {
-            plugin.getLogger().warning("No se pudo registrar el comando /" + name + " (Asegurate de que este en el plugin.yml)");
+            ConsoleUtil.warn(plugin, "/" + name + " could not be registered: it is missing from plugin.yml.");
         }
     }
 }

@@ -109,9 +109,9 @@ public class FreezeCommand implements CommandExecutor {
         CraftersStaffPlugin craftersStaff = (CraftersStaffPlugin) plugin;
 
         // Local notification (current server)
-        String localKey = frozen ? "features.freeze.staff-notify-freeze" : "features.freeze.staff-notify-unfreeze";
+        String localKey = frozen ? "freeze.staff-notify-freeze" : "freeze.staff-notify-unfreeze";
         String localTemplate = configManager.getMessage(localKey);
-        if (localTemplate != null && !localTemplate.startsWith("Message not found")) {
+        if (!ConfigManager.isMissing(localTemplate)) {
             String localMsg = ColorUtils.translate(localTemplate
                     .replace("%player_name%", target.getName())
                     .replace("%craftersstaff_staff%", sender.getName())
@@ -121,9 +121,9 @@ public class FreezeCommand implements CommandExecutor {
 
         // Network notification (other servers via proxy)
         if (craftersStaff.getStaffNetworkMessageListener() != null) {
-            String networkKey = frozen ? "features.freeze.staff-notify-freeze-network" : "features.freeze.staff-notify-unfreeze-network";
+            String networkKey = frozen ? "freeze.staff-notify-freeze-network" : "freeze.staff-notify-unfreeze-network";
             String networkTemplate = configManager.getMessage(networkKey);
-            if (networkTemplate != null && !networkTemplate.startsWith("Message not found")) {
+            if (!ConfigManager.isMissing(networkTemplate)) {
                 String networkMsg = ColorUtils.translate(networkTemplate
                         .replace("%player_name%", target.getName())
                         .replace("%craftersstaff_staff%", sender.getName())

@@ -4,6 +4,7 @@ import com.craftersstaff.plugin.CraftersStaffPlugin;
 import com.craftersstaff.plugin.gate.RecordsException;
 import com.craftersstaff.plugin.objects.Report;
 import com.craftersstaff.plugin.utils.ColorUtils;
+import com.craftersstaff.plugin.utils.ConsoleUtil;
 import com.craftersstaff.plugin.utils.VersionUtils;
 import org.bukkit.Bukkit;
 import org.bukkit.command.Command;
@@ -137,7 +138,7 @@ public class ReportCommand implements CommandExecutor, TabCompleter, Listener {
     public void onMenuClick(InventoryClickEvent event) {
         org.bukkit.configuration.file.FileConfiguration cfg = plugin.getConfigManager().getConfig("menus/reports");
         String base = cfg.getString("menu-title", "&8Reports Manager - Page %page%");
-        String prefix = base.split("%craftersstaff_page%")[0].replace("&", "Â§");
+        String prefix = base.split("%craftersstaff_page%")[0].replace("&", "§");
         if (!event.getView().getTitle().startsWith(ColorUtils.translate(prefix))) return;
 
         event.setCancelled(true);
@@ -303,7 +304,7 @@ public class ReportCommand implements CommandExecutor, TabCompleter, Listener {
             }
         }
         Throwable causeForLog = cause == null ? failure : cause;
-        plugin.getLogger().warning("Report operation failed: " + causeForLog.getMessage());
+        ConsoleUtil.warn(plugin, "A report operation failed: " + causeForLog.getMessage());
         player.sendMessage(ColorUtils.translate("&cThe reports database is not available right now."));
     }
     

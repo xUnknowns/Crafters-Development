@@ -2,6 +2,7 @@ package com.craftersstaff.plugin.managers;
 
 import com.craftersstaff.plugin.CraftersStaffPlugin;
 import com.craftersstaff.plugin.managers.vault.IVaultHook;
+import com.craftersstaff.plugin.utils.ConsoleUtil;
 import com.google.inject.Inject;
 import com.google.inject.Singleton;
 
@@ -29,7 +30,8 @@ public class DependencyManager {
             // as long as Vault is present, the classloader won't throw NoClassDefFoundError
             vaultHook = new com.craftersstaff.plugin.managers.vault.VaultHookImpl();
         } catch (Throwable t) {
-            plugin.getLogger().warning("Failed to hook into Vault: " + t.getMessage());
+            ConsoleUtil.warn(plugin, "Vault is installed but could not be hooked, so economy features stay off: "
+                    + t.getMessage());
             hasVault = false;
         }
     }

@@ -31,26 +31,15 @@ public class StaffMenuBuilder {
         int size = menuConfig.getInt("size", 54);
         
         Inventory inv = Bukkit.createInventory(null, size, title);
-        
-        // Fill items from config (filler)
-        if (menuConfig.contains("items.filler")) {
-            String materialName = menuConfig.getString("items.filler.material", "GRAY_STAINED_GLASS_PANE");
-            String displayName = menuConfig.getString("items.filler.name", " ");
-            Material material = VersionUtils.getMaterial(materialName, "STAINED_GLASS_PANE");
-            ItemStack filler = new ItemStack(material);
-            if (VersionUtils.isLegacy() && materialName.contains("GLASS_PANE")) VersionUtils.setDurability(filler, (short) 7);
-            ItemMeta meta = filler.getItemMeta();
-            if (meta != null) {
-                meta.setDisplayName(ColorUtils.translate(displayName));
-                filler.setItemMeta(meta);
-            }
-            
-            for (int slot : menuConfig.getIntegerList("items.filler.slots")) {
-                if (slot >= 0 && slot < size) inv.setItem(slot, filler);
-            }
-        }
-        
-        List<Integer> validSlots = getInnerSlots(size);
+
+        // The frame comes from items.yml; whatever it paints is skipped by the head layout, so a
+        // custom border never hides a player.
+        Set<Integer> reserved = new HashSet<>();
+        reserved.addAll(paintFiller(inv, menuConfig, size, "GRAY_STAINED_GLASS_PANE"));
+        reserved.addAll(paintHeader(inv, menuConfig, size, Bukkit.getOnlinePlayers().size()));
+        reserved.add(menuConfig.getInt("items.back-button.slot", 49));
+
+        List<Integer> validSlots = innerSlots(menuConfig, size, reserved);
         int slotIndex = 0;
         
         String staffLabel = ColorUtils.translate(menuConfig.getString("labels.status.staff", "&c[Staff] "));
@@ -123,18 +112,140 @@ public class StaffMenuBuilder {
         }
     }
 
-    private List<Integer> getInnerSlots(int size) {
+    /**
+     * Paints the frame declared in {@code items.filler} and returns the slots it used.
+     *
+     * <p>A border is decoration, never a fixed layout: every menu file owns its own pane material,
+     * name and slot list, which is what makes a menu fully customisable without touching code.</p>
+     */
+    private Set<Integer> paintFiller(Inventory inv, FileConfiguration menuConfig, int size, String defaultMaterial) {
+        Set<Integer> used = new HashSet<>();
+        if (!menuConfig.contains("items.filler")) {
+            return used;
+        }
+
+        String materialName = menuConfig.getString("items.filler.material", defaultMaterial);
+        String displayName = menuConfig.getString("items.filler.name", " ");
+        Material material = VersionUtils.getMaterial(materialName, "STAINED_GLASS_PANE");
+        ItemStack filler = new ItemStack(material);
+        if (VersionUtils.isLegacy() && materialName.contains("GLASS_PANE")) {
+            VersionUtils.setDurability(filler, (short) 7);
+        }
+
+        ItemMeta meta = filler.getItemMeta();
+        if (meta != null) {
+            meta.setDisplayName(ColorUtils.translate(displayName));
+            List<String> lore = new ArrayList<>();
+            for (String line : menuConfig.getStringList("items.filler.lore")) {
+                lore.add(ColorUtils.translate(line));
+            }
+            if (!lore.isEmpty()) {
+                meta.setLore(lore);
+            }
+            filler.setItemMeta(meta);
+        }
+
+        for (int slot : menuConfig.getIntegerList("items.filler.slots")) {
+            if (slot >= 0 && slot < size) {
+                inv.setItem(slot, filler);
+                used.add(slot);
+            }
+        }
+        return used;
+    }
+
+    /**
+     * Paints the optional header strip: the item that names the menu and its live count.
+     *
+     * <p>{@code %craftersstaff_total%} is the only placeholder it fills, so the line reads as a
+     * summary rather than as decoration an admin has to update by hand.</p>
+     */
+    private Set<Integer> paintHeader(Inventory inv, FileConfiguration menuConfig, int size, int count) {
+        Set<Integer> used = new HashSet<>();
+        if (!menuConfig.contains("items.header")) {
+            return used;
+        }
+
+        int slot = menuConfig.getInt("items.header.slot", 4);
+        if (slot < 0 || slot >= size) {
+            return used;
+        }
+
+        Material material = VersionUtils.getMaterial(
+                menuConfig.getString("items.header.material", "BOOK"), "BOOK");
+        ItemStack item = new ItemStack(material);
+        ItemMeta meta = item.getItemMeta();
+        if (meta != null) {
+            meta.setDisplayName(ColorUtils.translate(fillHeader(
+                    menuConfig.getString("items.header.name", "&6&lOnline"), count)));
+            List<String> lore = new ArrayList<>();
+            for (String line : menuConfig.getStringList("items.header.lore")) {
+                lore.add(ColorUtils.translate(fillHeader(line, count)));
+            }
+            if (!lore.isEmpty()) {
+                meta.setLore(lore);
+            }
+            item.setItemMeta(meta);
+        }
+
+        inv.setItem(slot, item);
+        used.add(slot);
+        return used;
+    }
+
+    private String fillHeader(String line, int count) {
+        return line.replace("%craftersstaff_total%", String.valueOf(count));
+    }
+
+    /**
+     * Content slots of an inventory, in reading order.
+     *
+     * <p>{@code content-slots} in the file wins, so a custom layout never needs a code change.
+     * Without it the rows between the top and bottom frames are used: slots already painted by
+     * the frame, the header or a button are skipped, so a head never overwrites them however the
+     * file is laid out.</p>
+     */
+    private List<Integer> innerSlots(FileConfiguration menuConfig, int size, Set<Integer> reserved) {
         List<Integer> slots = new ArrayList<>();
-        if (size == 54) {
-            for (int row = 1; row <= 4; row++) {
+
+        List<Integer> configured = menuConfig.getIntegerList("content-slots");
+        if (!configured.isEmpty()) {
+            for (int slot : configured) {
+                if (slot >= 0 && slot < size && !reserved.contains(slot)) {
+                    slots.add(slot);
+                }
+            }
+            return slots;
+        }
+
+        int rows = size / 9;
+        if (size >= 27 && size % 9 == 0) {
+            for (int row = 1; row < rows - 1; row++) {
                 for (int col = 1; col <= 7; col++) {
-                    slots.add(row * 9 + col);
+                    int slot = row * 9 + col;
+                    if (!reserved.contains(slot)) {
+                        slots.add(slot);
+                    }
                 }
             }
         } else {
-            for (int i = 0; i < size; i++) slots.add(i);
+            for (int slot = 0; slot < size; slot++) {
+                if (!reserved.contains(slot)) {
+                    slots.add(slot);
+                }
+            }
         }
         return slots;
+    }
+
+    private int onlineStaffCount() {
+        int count = 0;
+        for (Player online : Bukkit.getOnlinePlayers()) {
+            if (online.hasPermission("craftersstaff.use")) {
+                count++;
+            }
+        }
+        return count;
     }
     
     public Inventory createStaffDetailMenu(Player target) {
@@ -145,25 +256,10 @@ public class StaffMenuBuilder {
         Inventory inv = Bukkit.createInventory(null, size, title);
         
         // Fill items from config (filler)
-        if (menuConfig.contains("items.filler")) {
-            String materialName = menuConfig.getString("items.filler.material", "BLUE_STAINED_GLASS_PANE");
-            String displayName = menuConfig.getString("items.filler.name", " ");
-            Material material = VersionUtils.getMaterial(materialName, "STAINED_GLASS_PANE");
-            ItemStack filler = new ItemStack(material);
-            if (VersionUtils.isLegacy() && materialName.contains("GLASS_PANE")) VersionUtils.setDurability(filler, (short) 11);
-            ItemMeta meta = filler.getItemMeta();
-            if (meta != null) {
-                meta.setDisplayName(ColorUtils.translate(displayName));
-                filler.setItemMeta(meta);
-            }
-            
-            for (int slot : menuConfig.getIntegerList("items.filler.slots")) {
-                if (slot >= 0 && slot < size) inv.setItem(slot, filler);
-            }
-        }
+        paintFiller(inv, menuConfig, size, "BLUE_STAINED_GLASS_PANE");
         
-        String active = menuConfig.getString("status-labels.active", "&aâœ”");
-        String inactive = menuConfig.getString("status-labels.inactive", "&câœ˜");
+        String active = menuConfig.getString("status-labels.active", "&a✔");
+        String inactive = menuConfig.getString("status-labels.inactive", "&c✘");
 
         // Info Head
         if (menuConfig.contains("items.info-head")) {
@@ -277,12 +373,16 @@ public class StaffMenuBuilder {
         String title = ColorUtils.translate(config.getString("menu-title", "&6&lStaff Online"));
         int size = config.getInt("size", 54);
         Inventory inv = Bukkit.createInventory(null, size, title);
-        fillBorders(inv);
+
+        Set<Integer> reserved = new HashSet<>();
+        reserved.addAll(paintFiller(inv, config, size, "GRAY_STAINED_GLASS_PANE"));
+        reserved.addAll(paintHeader(inv, config, size, onlineStaffCount()));
+        reserved.add(config.getInt("items.back-button.slot", 49));
         
-        String enabled = ColorUtils.translate(config.getString("placeholders.enabled", "&aâœ” Activo"));
-        String disabled = ColorUtils.translate(config.getString("placeholders.disabled", "&câœ˜ Desactivado"));
+        String enabled = ColorUtils.translate(config.getString("placeholders.enabled", "&a✔"));
+        String disabled = ColorUtils.translate(config.getString("placeholders.disabled", "&c✘"));
         
-        List<Integer> validSlots = getInnerSlots(size);
+        List<Integer> validSlots = innerSlots(config, size, reserved);
         int slotIndex = 0;
         
         for (Player online : Bukkit.getOnlinePlayers()) {
@@ -302,11 +402,12 @@ public class StaffMenuBuilder {
             for (String line : configLore) {
                 String rank = plugin.getDependencyManager().getRank(online.getName());
                 // Strip prefix from rank if present
-                String prefix = plugin.getConfigManager().getConfig("config").getString("settings.prefix", "&8[&6CraftersStaff&8]").replace("&", "Â§");
-                String strippedPrefix = prefix.replaceAll("(?i)Â§[0-9a-fk-or]", "");
+                String prefix = ColorUtils.translate(plugin.getConfigManager().getConfig("config")
+                        .getString("settings.prefix", "&8[&6CraftersStaff&8]"));
+                String strippedPrefix = prefix.replaceAll("(?i)§[0-9a-fk-or]", "");
                 
                 // Clean rank string
-                rank = rank.replaceAll("(?i)Â§[0-9a-fk-or]", "");
+                rank = rank.replaceAll("(?i)§[0-9a-fk-or]", "");
                 rank = rank.replace("[CraftersStaff]", "").trim();
                 
                 if (rank.startsWith(strippedPrefix)) {
@@ -354,34 +455,6 @@ public class StaffMenuBuilder {
         return inv;
     }
     
-    private void fillBorders(Inventory inv) {
-        Material filler = VersionUtils.getMaterial("GRAY_STAINED_GLASS_PANE", "STAINED_GLASS_PANE");
-        ItemStack pane = createItem(filler, " ", new String[]{});
-        if (VersionUtils.isLegacy() && filler.toString().contains("STAINED")) {
-             VersionUtils.setDurability(pane, (short) 7); // Gray
-        }
-        
-        // Full border frame (54 slots)
-        // Top: 0-8
-        // Bottom: 45-53 (skip 49 usually, but here we just fill, and overwrite 49 later if needed)
-        // Left: 9, 18, 27, 36
-        // Right: 17, 26, 35, 44
-        int[] borderSlots = {
-            0,1,2,3,4,5,6,7,8, 
-            9,17, 
-            18,26, 
-            27,35, 
-            36,44, 
-            45,46,47,48,50,51,52,53 // Skip 49
-        };
-        
-        for (int slot : borderSlots) {
-            inv.setItem(slot, pane);
-        }
-    }
-    
-    // Removed unused legacy method getInnerSlots()
-
     private ItemStack createItem(Material material, String name, String... lore) {
         ItemStack item = new ItemStack(material);
         ItemMeta meta = item.getItemMeta();

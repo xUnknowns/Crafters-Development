@@ -1,5 +1,6 @@
 package com.craftersgate.plugin.menu;
 
+import com.craftersgate.plugin.GateConsole;
 import com.craftersgate.plugin.bus.GateBusFrame;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
@@ -24,7 +25,6 @@ import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiConsumer;
-import java.util.logging.Level;
 import java.util.logging.Logger;
 
 /**
@@ -162,8 +162,8 @@ public final class MenuService implements Listener {
         try {
             outbound.accept(player, GateBusFrame.menuClick(menuId, slot, click));
         } catch (RuntimeException failure) {
-            logger.log(Level.WARNING, "[CraftersGate] Could not report a menu click: "
-                    + failure.getMessage());
+            GateConsole.warn(logger, "Could not report a menu click on '" + menuId
+                    + "': " + failure.getMessage());
         }
     }
 }

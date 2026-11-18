@@ -26,6 +26,9 @@ import java.util.concurrent.TimeUnit;
  */
 public class CraftersStaffBungee extends Plugin implements Listener {
 
+    /** Same prefix on every proxy line, so the bridge is easy to grep in a shared log. */
+    private static final String PREFIX = "[CraftersStaff] ";
+
     private static final String CHANNEL = "craftersstaff:main";
     private final StaffStateManager stateManager = new StaffStateManager();
     private Configuration config;
@@ -39,15 +42,15 @@ public class CraftersStaffBungee extends Plugin implements Listener {
         // Same catalogue as Velocity: the proxy resolves the players, the backend runs the command.
         BungeeCommands.register(this, new ProxyCommandBridge(new BungeeNetwork(getProxy(), getLogger(), CHANNEL)));
 
-        getLogger().info("CraftersStaff Proxy Bridge enabled (BungeeCord/Waterfall)");
-        getLogger().info("Storage type: " + config.getString("storage.type", "LOCAL"));
-        getLogger().info("State sync: " + (stateManager.isSyncEnabled() ? "ENABLED" : "DISABLED"));
+        getLogger().info(PREFIX + "Proxy bridge online on BungeeCord/Waterfall.");
+        getLogger().info(PREFIX + "Storage   " + config.getString("storage.type", "LOCAL")
+                + " | State sync   " + (stateManager.isSyncEnabled() ? "on" : "off"));
     }
 
     @Override
     public void onDisable() {
         getProxy().unregisterChannel(CHANNEL);
-        getLogger().info("CraftersStaff Proxy Bridge disabled");
+        getLogger().info(PREFIX + "Proxy bridge offline, the staff channel was released.");
     }
 
     @EventHandler
@@ -101,7 +104,7 @@ public class CraftersStaffBungee extends Plugin implements Listener {
         }
 
         if (stateManager.isDebug()) {
-            getLogger().info("[Debug] Received " + subChannel + " from " + originName);
+            getLogger().info(PREFIX + "[debug] Received " + subChannel + " from " + originName + ".");
         }
 
         // Forward to all other servers
@@ -134,7 +137,7 @@ public class CraftersStaffBungee extends Plugin implements Listener {
                 if (player.isConnected() && player.getServer() != null) {
                     player.getServer().sendData(CHANNEL, stateData);
                     if (stateManager.isDebug()) {
-                        getLogger().info("[Debug] Sent state to " + targetServer + " for " + player.getName());
+                        getLogger().info(PREFIX + "[debug] State forwarded to " + targetServer + " for " + player.getName() + ".");
                     }
                 }
             }, 500, TimeUnit.MILLISECONDS);
@@ -163,7 +166,7 @@ public class CraftersStaffBungee extends Plugin implements Listener {
                 try (InputStream in = getResourceAsStream("proxy-config.yml")) {
                     if (in != null) {
                         Files.copy(in, configFile.toPath());
-                        getLogger().info("Created default config.yml");
+                        getLogger().info(PREFIX + "config.yml created with the defaults.");
                     }
                 }
             }
@@ -179,7 +182,9 @@ public class CraftersStaffBungee extends Plugin implements Listener {
             stateManager.configure(syncEnabled, syncStaff, syncVanish, syncFreeze, debug);
 
         } catch (IOException e) {
-            getLogger().severe("Failed to load config: " + e.getMessage());
+            // Without a file the bridge still needs an object to read from, so it boots on defaults.
+            config = new Configuration();
+            getLogger().severe(PREFIX + "[x] Could not read config.yml, running on defaults: " + e.getMessage());
         }
     }
 }

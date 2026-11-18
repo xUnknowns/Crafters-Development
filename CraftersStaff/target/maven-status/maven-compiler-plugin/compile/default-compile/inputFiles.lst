@@ -53,6 +53,7 @@ D:\Crafters\Crafters Development Ecosystem\CraftersStaff\src\main\java\com\craft
 D:\Crafters\Crafters Development Ecosystem\CraftersStaff\src\main\java\com\craftersstaff\plugin\gate\StaffEnvelopes.java
 D:\Crafters\Crafters Development Ecosystem\CraftersStaff\src\main\java\com\craftersstaff\plugin\utils\ColorUtils.java
 D:\Crafters\Crafters Development Ecosystem\CraftersStaff\src\main\java\com\craftersstaff\api\events\StaffModeToggleEvent.java
+D:\Crafters\Crafters Development Ecosystem\CraftersStaff\src\main\java\com\craftersstaff\plugin\listeners\StaffGuardListener.java
 D:\Crafters\Crafters Development Ecosystem\CraftersStaff\src\main\java\com\craftersstaff\proxy\shared\NetworkMessageManager.java
 D:\Crafters\Crafters Development Ecosystem\CraftersStaff\src\main\java\com\craftersstaff\proxy\shared\ProxyNetwork.java
 D:\Crafters\Crafters Development Ecosystem\CraftersStaff\src\main\java\com\craftersstaff\api\events\PlayerFreezeEvent.java

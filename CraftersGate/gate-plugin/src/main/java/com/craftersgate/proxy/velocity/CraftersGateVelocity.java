@@ -62,8 +62,10 @@ public final class CraftersGateVelocity {
     public void onProxyInitialize(ProxyInitializeEvent event) {
         GatePlatform platform = GatePlatform.current();
         if (!platform.isSupported()) {
-            logger.error(PREFIX + "No native binary is packaged for {} / {} (arch must be x86_64).",
-                    System.getProperty("os.name"), System.getProperty("os.arch"));
+            // Velocity hands out an slf4j logger, so the shared GateConsole sink does not apply here.
+            logger.error(PREFIX + "[x] No native binary is packaged for "
+                    + System.getProperty("os.name") + " / " + System.getProperty("os.arch")
+                    + " (the arch must be x86_64). CraftersGate stays offline.");
             return;
         }
 
@@ -78,9 +80,9 @@ public final class CraftersGateVelocity {
 
             int protocol = NativeGate.protocolVersion();
             if (protocol != GateVersions.PROTOCOL_VERSION) {
-                logger.error(PREFIX + "Protocol mismatch: binary speaks v{} but the plugin expects "
-                        + "v{}. The JAR and the native library must ship together.",
-                        protocol, GateVersions.PROTOCOL_VERSION);
+                logger.error(PREFIX + "[x] Protocol mismatch: the binary speaks v" + protocol
+                        + " but this plugin expects v" + GateVersions.PROTOCOL_VERSION
+                        + ". The JAR and the native library have to ship together.");
                 return;
             }
 
@@ -104,7 +106,7 @@ public final class CraftersGateVelocity {
             log.field("Mode", "Proxy host - CraftersStaff runs here, one Gate per backend");
             log.rule();
         } catch (IOException failure) {
-            logger.error(PREFIX + "Could not prepare the native core", failure);
+            logger.error(PREFIX + "[x] Could not prepare the native core: " + failure.getMessage());
         }
     }
 

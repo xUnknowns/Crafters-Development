@@ -42,7 +42,10 @@ import com.craftersstaff.utils.MessageUtils;
 
 import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
+import java.io.File;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -374,6 +377,7 @@ public class CraftersStaffPlugin extends JavaPlugin {
         getServer().getPluginManager().registerEvents(new VanishListener(this), this);
         getServer().getPluginManager().registerEvents(new StaffMenuListener(this), this);
         getServer().getPluginManager().registerEvents(new StaffModeListener(this), this);
+        getServer().getPluginManager().registerEvents(new StaffGuardListener(this), this);
         getServer().getPluginManager().registerEvents(new ChatListener(this), this);
         getServer().getPluginManager().registerEvents(new MiningListener(this), this);
         getServer().getPluginManager().registerEvents(new PlayerActionsListener(this), this);
@@ -606,15 +610,45 @@ public class CraftersStaffPlugin extends JavaPlugin {
         return serverStaffCounts.getOrDefault(serverName.toLowerCase(Locale.ROOT), 0);
     }
 
+    /**
+     * Records the version this server last started with.
+     *
+     * <p>The marker lives in its own file on purpose. Writing it back into {@code config.yml}
+     * forced a {@code saveConfig()}, and Bukkit serialises the whole file on save: every comment,
+     * every blank line and the section order were lost on first start, which is why older builds
+     * ended up with a flattened configuration.</p>
+     */
     private void runMigrations() {
         String currentVersion = getDescription().getVersion();
-        String previousVersion = getConfig().getString("internal.last-version", "0.0.0");
+        String previousVersion = readVersionMarker();
 
         if (!currentVersion.equalsIgnoreCase(previousVersion)) {
             ConsoleUtil.debug(this, "Running migrations from " + previousVersion + " to " + currentVersion);
+            writeVersionMarker(currentVersion);
+        }
+    }
 
-            getConfig().set("internal.last-version", currentVersion);
-            saveConfig();
+    private String readVersionMarker() {
+        File marker = new File(getDataFolder(), "version.txt");
+        if (!marker.isFile()) {
+            return "0.0.0";
+        }
+        try {
+            return Files.readString(marker.toPath(), StandardCharsets.UTF_8).trim();
+        } catch (IOException unreadable) {
+            return "0.0.0";
+        }
+    }
+
+    private void writeVersionMarker(String version) {
+        File marker = new File(getDataFolder(), "version.txt");
+        try {
+            if (!getDataFolder().exists() && !getDataFolder().mkdirs()) {
+                return;
+            }
+            Files.writeString(marker.toPath(), version, StandardCharsets.UTF_8);
+        } catch (IOException unwritable) {
+            ConsoleUtil.warn(this, "Could not write version.txt: " + unwritable.getMessage());
         }
     }
 
@@ -628,7 +662,7 @@ public class CraftersStaffPlugin extends JavaPlugin {
 
     private boolean isBrandingEnabled() {
         try {
-            return getConfigManager() != null && getConfigManager().getConfig("config").getBoolean("general.startup-branding.enabled", true);
+            return getConfigManager() != null && getConfigManager().getConfig("config").getBoolean("settings.startup-branding.enabled", true);
         } catch (Exception e) {
             return true;
         }

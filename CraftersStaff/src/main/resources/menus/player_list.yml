@@ -1,38 +1,66 @@
-# 🚀 CraftersStaff - Player List Menu
+# ==========================================================================
+#  CraftersStaff - Online players menu
+# ==========================================================================
+#  Opened with /stafflist or the inspect item. Heads fill the inner 4x7 grid;
+#  the frame, the header and the back button keep their own slots and a head
+#  never overwrites them, whatever you put in items.filler.slots.
+#
+#  Placeholders inside items.player-head:
+#    %player_name%            %craftersstaff_rank%     %craftersstaff_money%
+#    %craftersstaff_world%    %craftersstaff_ping%     %craftersstaff_status%
+#  Placeholders inside items.header:
+#    %craftersstaff_total%    -> players online (or staff online in staff_list)
+# ==========================================================================
+
 menu-title: "<#f5b841><b>Online Players</b>"
+
 size: 54
 
+# Optional: pin the heads to exact slots, in reading order. Without this key
+# the order is the four inner rows, left to right, top to bottom.
+# content-slots: [10, 11, 12, 13, 14, 15, 16, 19, 20]
+
 items:
+
+  # Frame. Remove this block for a borderless menu; the heads reflow on their own.
   filler:
-    material: "BLACK_STAINED_GLASS_PANE"
+    material: "GRAY_STAINED_GLASS_PANE"
     name: " "
-    slots: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 17, 18, 26, 27, 35, 36, 44, 45, 46, 47, 48, 50, 51, 52, 53]
-    
+    slots: [0, 1, 2, 3, 5, 6, 7, 8, 9, 17, 18, 26, 27, 35, 36, 44, 45, 46, 47, 48, 50, 51, 52, 53]
+
+  # Summary strip across the top. Delete it and the frame closes the gap.
+  header:
+    material: "PLAYER_HEAD"
+    name: "<#f5b841><b>Players</b> <gray>-</gray> <white>%craftersstaff_total% online</white>"
+    lore:
+      - "<gray>Left click a head to open the actions.</gray>"
+      - "<gray>Right click to teleport.</gray>"
+    slot: 4
+
   player-head:
     name: "<#55ff55><b>%player_name%</b>"
     lore:
-      - "<gray>Rank: <white>%craftersstaff_rank%</white></gray>"
-      - "<gray>Money: <#55ff55>$%craftersstaff_money%</#55ff55></gray>"
-      - "<gray>World: <white>%craftersstaff_world%</white></gray>"
-      - "<gray>Ping: <white>%craftersstaff_ping%ms</white></gray>"
-      - "<gray>Status: %craftersstaff_status%</gray>"
+      - "<gray>Rank <#f5b841>»</#f5b841> <white>%craftersstaff_rank%</white>"
+      - "<gray>World <#f5b841>»</#f5b841> <white>%craftersstaff_world%</white>"
+      - "<gray>Ping <#f5b841>»</#f5b841> <white>%craftersstaff_ping%ms</white>"
+      - "<gray>Status <#f5b841>»</#f5b841> %craftersstaff_status%"
       - ""
-      - "<#f5b841><b>Left Click</b> <gray>»</gray> <white>Freeze/Unfreeze</white>"
-      - "<#f5b841><b>Right Click</b> <gray>»</gray> <white>Teleport</white>"
-      - "<#ff5555><b>Shift+Right Click</b> <gray>»</gray> <white>Ban</white>"
-      - "<#f5b841><b>Shift+Left Click</b> <gray>»</gray> <white>View Inventory</white>"
+      - "<#f5b841>Left click <gray>»</gray> <white>Player actions</white>"
+      - "<#f5b841>Right click <gray>»</gray> <white>Teleport to them</white>"
+      - "<#f5b841>Shift + left <gray>»</gray> <white>Open inventory</white>"
+      - "<#ff5555>Shift + right <gray>»</gray> <white>Ban</white>"
 
   back-button:
     material: "ARROW"
-    name: "<#ff5555><b>Back</b>"
+    name: "<#ff5555><b>Close</b>"
     lore:
-      - "<gray>Close menu</gray>"
+      - "<gray>Close the menu.</gray>"
     slot: 49
 
+# Status chips shown inside the head lore.
 labels:
   status:
-    staff: "<#ff5555><b>[Staff]</b> "
-    vanish: "<#d555ff><b>[Vanish]</b> "
-    freeze: "<#55ffff><b>[Freeze]</b> "
+    staff: "<#55ffff><b>ON DUTY</b>"
+    vanish: "<#f5b841><b>VANISHED</b>"
+    freeze: "<#55ffff><b>FROZEN</b>"
     normal: "<#55ff55>Normal"
-

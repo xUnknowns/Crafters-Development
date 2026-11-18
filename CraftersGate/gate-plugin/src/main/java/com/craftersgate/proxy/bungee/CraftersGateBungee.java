@@ -3,6 +3,7 @@ package com.craftersgate.proxy.bungee;
 import com.craftersgate.api.GatePlatform;
 import com.craftersgate.api.GateVersions;
 import com.craftersgate.api.wire.GateWire;
+import com.craftersgate.plugin.GateConsole;
 import com.craftersgate.plugin.StartupLog;
 import com.craftersgate.plugin.bus.GateBusFrame;
 import com.craftersgate.plugin.natives.NativeGate;
@@ -29,8 +30,6 @@ public final class CraftersGateBungee extends Plugin {
     /** Must match {@code project.version}; a plugin.yml cannot carry Maven properties here. */
     public static final String VERSION = "1.2";
 
-    private static final String PREFIX = "[CraftersGate] ";
-
     private ProxyGate gate;
     private BungeeTransport transport;
 
@@ -38,9 +37,9 @@ public final class CraftersGateBungee extends Plugin {
     public void onEnable() {
         GatePlatform platform = GatePlatform.current();
         if (!platform.isSupported()) {
-            getLogger().severe(PREFIX + "No native binary is packaged for "
+            GateConsole.error(getLogger(), "No native binary is packaged for "
                     + System.getProperty("os.name") + " / " + System.getProperty("os.arch")
-                    + " (arch must be x86_64). CraftersGate will stay offline.");
+                    + " (the arch must be x86_64). CraftersGate stays offline.");
             return;
         }
 
@@ -54,9 +53,9 @@ public final class CraftersGateBungee extends Plugin {
 
             int protocol = NativeGate.protocolVersion();
             if (protocol != GateVersions.PROTOCOL_VERSION) {
-                getLogger().severe(PREFIX + "Protocol mismatch: binary speaks v" + protocol
-                        + " but the plugin expects v" + GateVersions.PROTOCOL_VERSION
-                        + ". The JAR and the native library must ship together.");
+                GateConsole.error(getLogger(), "Protocol mismatch: the binary speaks v" + protocol
+                        + " but this plugin expects v" + GateVersions.PROTOCOL_VERSION
+                        + ". The JAR and the native library have to ship together.");
                 return;
             }
 
@@ -80,7 +79,7 @@ public final class CraftersGateBungee extends Plugin {
             log.field("Mode", "Proxy host - CraftersStaff runs here, one Gate per backend");
             log.rule();
         } catch (IOException failure) {
-            getLogger().severe(PREFIX + "Could not prepare the native core: " + failure);
+            GateConsole.error(getLogger(), "Could not prepare the native core: " + failure.getMessage());
         }
     }
 
@@ -89,7 +88,7 @@ public final class CraftersGateBungee extends Plugin {
         if (transport != null) {
             getProxy().unregisterChannel(GateBusFrame.CHANNEL);
         }
-        getLogger().info(PREFIX + "Disabled - the proxy bus is released.");
+        GateConsole.info(getLogger(), "Disabled - the proxy bus is released.");
     }
 
     /** The proxy gate, for a satellite that wants to dispatch envelopes. */

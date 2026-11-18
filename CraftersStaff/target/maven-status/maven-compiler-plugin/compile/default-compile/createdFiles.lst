@@ -122,6 +122,7 @@ com\craftersstaff\plugin\commands\FreezeCommand.class
 com\craftersstaff\plugin\objects\Note.class
 com\craftersstaff\proxy\shared\StaffState.class
 com\craftersstaff\plugin\gate\StaffReasons.class
+com\craftersstaff\plugin\listeners\StaffGuardListener.class
 com\craftersstaff\plugin\commands\api\BukkitCommandManager.class
 com\craftersstaff\plugin\utils\PlaceholderHook.class
 com\craftersstaff\plugin\managers\StaffManager.class

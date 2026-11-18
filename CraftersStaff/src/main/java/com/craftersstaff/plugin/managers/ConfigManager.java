@@ -150,9 +150,15 @@ public class ConfigManager {
         }
         
         if (changed && appended.length() > 0) {
-            try (FileWriter writer = new FileWriter(file, true)) {
+            try (FileWriter writer = new FileWriter(file, StandardCharsets.UTF_8, true)) {
                 writer.write("\n");
-                writer.write("# --- CraftersStaff: new options were added automatically ---\n");
+                writer.write("# ==========================================================================\n");
+                writer.write("#  New options added by CraftersStaff " + plugin.getDescription().getVersion() + "\n");
+                writer.write("# --------------------------------------------------------------------------\n");
+                writer.write("#  These keys were missing from your copy and took their default value.\n");
+                writer.write("#  They work from here, but feel free to move them into the section they\n");
+                writer.write("#  belong to above: the file is read as a whole, order does not matter.\n");
+                writer.write("# ==========================================================================\n");
                 writer.write(appended.toString());
             } catch (IOException e) {
                 com.craftersstaff.plugin.utils.ConsoleUtil.error(plugin, "Error merging/updating " + fileName + ": " + e.getMessage());
@@ -180,7 +186,7 @@ public class ConfigManager {
         if (messages != null && messages.contains(path)) {
             return getMessage(path);
         }
-        return def.replace("&", "Â§");
+        return def == null ? "" : def.replace('&', '\u00a7');
     }
 
     public String getMessage(String path) {
@@ -209,7 +215,20 @@ public class ConfigManager {
             String prefix = rawPrefix.isEmpty() ? "" : com.craftersstaff.utils.MessageUtils.formatColors(rawPrefix);
             return prefix.isEmpty() ? formattedMessage : prefix + " " + formattedMessage;
         }
-        return "Â§cMessage not found: " + path;
+        return "§c" + MISSING_MARKER + ": " + path;
+    }
+
+    /** Prefix of the text returned when a key does not exist. */
+    public static final String MISSING_MARKER = "Message not found";
+
+    /**
+     * Tells a real message from the placeholder printed for an unknown key.
+     *
+     * <p>Every caller that falls back to a hardcoded default needs this test: the returned text is
+     * colourised, so comparing it against the bare marker never matched.</p>
+     */
+    public static boolean isMissing(String message) {
+        return message == null || message.contains(MISSING_MARKER);
     }
 
     /**

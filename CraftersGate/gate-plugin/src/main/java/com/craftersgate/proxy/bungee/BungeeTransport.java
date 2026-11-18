@@ -1,5 +1,6 @@
 package com.craftersgate.proxy.bungee;
 
+import com.craftersgate.plugin.GateConsole;
 import com.craftersgate.plugin.bus.GateBusFrame;
 import com.craftersgate.proxy.ProxyGate;
 import com.craftersgate.proxy.ProxyTransport;
@@ -104,8 +105,8 @@ final class BungeeTransport implements ProxyTransport, Listener {
         }
         Server server = online.getServer();
         if (server == null) {
-            plugin.getLogger().fine("[CraftersGate] " + online.getName()
-                    + " has no backend yet; frame not sent.");
+            GateConsole.debug(plugin.getLogger(), online.getName()
+                    + " has no backend yet, so the frame was not sent.");
             return;
         }
         server.sendData(GateBusFrame.CHANNEL, frame);

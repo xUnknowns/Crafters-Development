@@ -63,7 +63,7 @@ public class UnfreezeCommand implements CommandExecutor {
 
             // Local notification
             String localTemplate = configManager.getMessage("freeze.staff-notify-unfreeze");
-            if (localTemplate != null && !localTemplate.startsWith("Message not found")) {
+            if (!ConfigManager.isMissing(localTemplate)) {
                 String localMsg = com.craftersstaff.plugin.utils.ColorUtils.translate(localTemplate
                         .replace("%player_name%", target.getName())
                         .replace("%craftersstaff_staff%", sender.getName())
@@ -74,7 +74,7 @@ public class UnfreezeCommand implements CommandExecutor {
             // Network notification
             if (craftersStaff.getStaffNetworkMessageListener() != null) {
                 String networkTemplate = configManager.getMessage("freeze.staff-notify-unfreeze-network");
-                if (networkTemplate != null && !networkTemplate.startsWith("Message not found")) {
+                if (!ConfigManager.isMissing(networkTemplate)) {
                     String networkMsg = com.craftersstaff.plugin.utils.ColorUtils.translate(networkTemplate
                             .replace("%player_name%", target.getName())
                             .replace("%craftersstaff_staff%", sender.getName())

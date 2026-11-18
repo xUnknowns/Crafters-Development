@@ -42,6 +42,14 @@ import com.google.inject.Singleton;
 @SuppressWarnings("deprecation")
 public class NoteManager {
 
+    /** Four inner rows, the layout the shipped menu file draws. Override with content-slots. */
+    private static final int[] DEFAULT_NOTE_SLOTS = {
+            10, 11, 12, 13, 14, 15, 16,
+            19, 20, 21, 22, 23, 24, 25,
+            28, 29, 30, 31, 32, 33, 34,
+            37, 38, 39, 40, 41, 42, 43
+    };
+
     private final CraftersStaffPlugin plugin;
 
     /** A player asked to close a note and is waiting for the confirmation. */
@@ -182,12 +190,29 @@ public class NoteManager {
             }
         }
 
-        int[] noteSlots = {10,11,12,13,14,15,16, 19,20,21,22,23,24,25, 28,29,30,31,32,33,34, 37,38,39,40,41,42,43};
+        // Optional header panel: shows the totals so staff know how much is queued.
+        if (menuConfig.contains("items.header")) {
+            String mat = menuConfig.getString("items.header.material", "WRITABLE_BOOK");
+            String name = ColorUtils.translate(menuConfig.getString("items.header.name", "<#f5b841><b>Notes</b>"))
+                    .replace("%craftersstaff_total%", String.valueOf(data.totalItems()))
+                    .replace("%craftersstaff_page%", String.valueOf(page + 1))
+                    .replace("%craftersstaff_pages%", String.valueOf(Math.max(1, data.totalPages())));
+            List<String> lore = new ArrayList<>();
+            for (String line : menuConfig.getStringList("items.header.lore")) {
+                lore.add(ColorUtils.translate(line)
+                        .replace("%craftersstaff_total%", String.valueOf(data.totalItems()))
+                        .replace("%craftersstaff_page%", String.valueOf(page + 1))
+                        .replace("%craftersstaff_pages%", String.valueOf(Math.max(1, data.totalPages()))));
+            }
+            inv.setItem(menuConfig.getInt("items.header.slot", 4), createItem(VersionUtils.getMaterial(mat, "PAPER"), name, lore));
+        }
+
+        int[] noteSlots = contentSlots(menuConfig, DEFAULT_NOTE_SLOTS);
         int slotIdx = 0;
 
-        String pendingLabel = ColorUtils.translate(menuConfig.getString("status-labels.pending", "&aâœ” PENDING"));
-        String progressLabel = ColorUtils.translate(menuConfig.getString("status-labels.in_progress", "&6âš  IN PROGRESS"));
-        String resolvedLabel = ColorUtils.translate(menuConfig.getString("status-labels.resolved", "&2âœ” RESOLVED"));
+        String pendingLabel = ColorUtils.translate(menuConfig.getString("status-labels.pending", "&a✔ PENDING"));
+        String progressLabel = ColorUtils.translate(menuConfig.getString("status-labels.in_progress", "&6⚠ IN PROGRESS"));
+        String resolvedLabel = ColorUtils.translate(menuConfig.getString("status-labels.resolved", "&2✔ RESOLVED"));
 
         SimpleDateFormat sdf = new SimpleDateFormat("dd/MM/yyyy HH:mm");
 
@@ -278,5 +303,23 @@ public class NoteManager {
             item.setItemMeta(meta);
         }
         return item;
+    }
+
+    /**
+     * Slots the notes are laid out on, in reading order.
+     *
+     * <p>{@code content-slots} in the menu file wins so the layout stays configurable; the default
+     * is the four inner rows the shipped file documents.</p>
+     */
+    private static int[] contentSlots(FileConfiguration menuConfig, int[] fallback) {
+        List<Integer> configured = menuConfig.getIntegerList("content-slots");
+        if (configured.isEmpty()) {
+            return fallback;
+        }
+        int[] slots = new int[configured.size()];
+        for (int index = 0; index < slots.length; index++) {
+            slots[index] = configured.get(index);
+        }
+        return slots;
     }
 }

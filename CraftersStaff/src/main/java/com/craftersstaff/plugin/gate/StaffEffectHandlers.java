@@ -10,6 +10,7 @@ import com.craftersstaff.api.events.PlayerUnfreezeEvent;
 import com.craftersstaff.plugin.CraftersStaffPlugin;
 import com.craftersstaff.plugin.managers.ConfigManager;
 import com.craftersstaff.plugin.managers.StaffInventorySnapshot;
+import com.craftersstaff.plugin.utils.ConsoleUtil;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.command.CommandSender;
@@ -23,7 +24,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.logging.Level;
 
 /**
  * Every effect the Staff domain understands.
@@ -342,7 +342,7 @@ public final class StaffEffectHandlers {
             }
 
             if (config.getConfig("config").getBoolean("features.staff-chat.log-to-console", true)) {
-                plugin.getLogger().info("[SC] " + name + ": " + message);
+                ConsoleUtil.info(plugin, "Staff chat | " + name + ": " + message);
             }
         }
     }
@@ -380,8 +380,8 @@ public final class StaffEffectHandlers {
                 StaffInventorySnapshot.save(plugin.getDataFolder(), player.getUniqueId(),
                         StaffInventorySnapshot.Payload.of(player));
             } catch (IOException failure) {
-                plugin.getLogger().log(Level.WARNING, "[CraftersStaff] Could not save the inventory of "
-                        + player.getName() + "; leaving staff mode will keep whatever it holds.", failure);
+                ConsoleUtil.error(plugin, "Could not save the inventory of " + player.getName()
+                        + ", so leaving staff mode will keep whatever the player holds: " + failure.getMessage());
             }
         }
     }
@@ -418,8 +418,7 @@ public final class StaffEffectHandlers {
             }
             StaffInventorySnapshot.restore(player, leftover);
             StaffInventorySnapshot.delete(plugin.getDataFolder(), player.getUniqueId());
-            plugin.getLogger().info("[CraftersStaff] Recovered a staff-mode snapshot left behind for "
-                    + player.getName() + ".");
+            ConsoleUtil.info(plugin, "Recovered a staff-mode snapshot left behind by " + player.getName() + ".");
         }
     }
 
@@ -452,19 +451,26 @@ public final class StaffEffectHandlers {
             }
             GateEffect effect = context.effect();
 
+            // The game mode is set before anything else touches the inventory. Doing it the other
+            // way round meant a cancelled switch left the player on survival with no items, which
+            // is exactly the symptom this order removes.
+            GameMode mode = gamemode(number(effect, 0));
+            if (mode != null) {
+                applyGameMode(player, mode);
+            }
+
             player.getInventory().clear();
             player.getInventory().setArmorContents(null);
 
-            GameMode mode = gamemode(number(effect, 0));
-            if (mode != null) {
-                player.setGameMode(mode);
-            }
-            if (number(effect, 1) != 0) {
+            boolean flight = number(effect, 1) != 0;
+            if (flight) {
                 player.setAllowFlight(true);
             }
             if (number(effect, 2) != 0) {
-                player.addPotionEffect(new PotionEffect(
-                        PotionEffectType.NIGHT_VISION, Integer.MAX_VALUE, 0, false, false));
+                if (!player.hasPotionEffect(PotionEffectType.NIGHT_VISION)) {
+                    player.addPotionEffect(new PotionEffect(
+                            PotionEffectType.NIGHT_VISION, Integer.MAX_VALUE, 0, false, false));
+                }
             } else {
                 player.removePotionEffect(PotionEffectType.NIGHT_VISION);
             }
@@ -474,6 +480,12 @@ public final class StaffEffectHandlers {
                 applyLoadoutEntry(player, manager, text(effect, index));
             }
             player.updateInventory();
+
+            // A protection plugin may veto PlayerGameModeChangeEvent on this same tick, which leaves
+            // the player on their previous mode. One retry on the next tick settles it.
+            if (mode != null) {
+                Bukkit.getScheduler().runTask(plugin, () -> verifyGameMode(player, mode, flight));
+            }
         }
     }
 
@@ -509,8 +521,8 @@ public final class StaffEffectHandlers {
             StaffInventorySnapshot.Payload payload = StaffInventorySnapshot.load(plugin.getDataFolder(), subject);
             if (payload == null) {
                 stripStaffItems(plugin, player);
-                plugin.getLogger().warning("[CraftersStaff] No inventory snapshot for " + player.getName()
-                        + "; only the staff loadout was removed.");
+                ConsoleUtil.warn(plugin, "No inventory snapshot for " + player.getName()
+                        + ", so only the staff loadout was removed.");
             } else {
                 StaffInventorySnapshot.restore(player, payload);
                 StaffInventorySnapshot.delete(plugin.getDataFolder(), subject);
@@ -545,6 +557,33 @@ public final class StaffEffectHandlers {
             return;
         }
         player.getInventory().setItem(slot, template);
+    }
+
+    /**
+     * Switches the game mode, keeping flight in sync.
+     *
+     * <p>Survival and adventure drop flight; creative and spectator keep it. Setting it here means
+     * the mode and the flight flag never disagree, whatever the order of the effects.</p>
+     */
+    private static void applyGameMode(Player player, GameMode mode) {
+        if (player.getGameMode() == mode) {
+            return;
+        }
+        player.setGameMode(mode);
+        if (mode == GameMode.CREATIVE || mode == GameMode.SPECTATOR) {
+            player.setAllowFlight(true);
+        }
+    }
+
+    /** Re-applies the mode once, when another plugin reverted the switch during the same tick. */
+    private static void verifyGameMode(Player player, GameMode mode, boolean flight) {
+        if (!player.isOnline() || player.getGameMode() == mode) {
+            return;
+        }
+        player.setGameMode(mode);
+        if (flight || mode == GameMode.CREATIVE || mode == GameMode.SPECTATOR) {
+            player.setAllowFlight(true);
+        }
     }
 
     /** Removes only what this plugin tagged as staff gear, leaving everything else untouched. */
@@ -662,7 +701,7 @@ public final class StaffEffectHandlers {
                 return;
             }
             Bukkit.dispatchCommand(Bukkit.getConsoleSender(), command);
-            plugin.getLogger().info("Executed console command for a frozen player: " + command);
+            ConsoleUtil.info(plugin, "Console command run for a frozen player: " + command);
         }
     }
 
@@ -675,8 +714,8 @@ public final class StaffEffectHandlers {
         List<String> lines = config.getMessageList(key);
         if (lines.isEmpty()) {
             String single = config.getMessage(key);
-            if (single == null || single.startsWith("Message not found")) {
-                plugin.getLogger().warning("Missing message key: " + key);
+            if (ConfigManager.isMissing(single)) {
+                ConsoleUtil.warn(plugin, "Missing message key: " + key);
                 return;
             }
             lines = List.of(single);

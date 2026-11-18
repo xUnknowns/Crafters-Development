@@ -237,7 +237,7 @@ public final class StaffGate {
      */
     public void configure() {
         FileConfiguration configuration = config.getConfig("config");
-        boolean invisibleToMobs = configuration.getBoolean("vanish-mode.invisible-to-mobs", false);
+        boolean invisibleToMobs = configuration.getBoolean("features.vanish.invisible-to-mobs", false);
         boolean banOnQuit = configuration.getBoolean("features.freeze.ban-on-quit.enabled", true);
         String banCommand = configuration.getString("features.freeze.ban-on-quit.command",
                 "ban %player% 10d Avoiding Sanction");

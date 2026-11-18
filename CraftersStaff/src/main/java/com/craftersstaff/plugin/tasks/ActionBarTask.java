@@ -1,6 +1,7 @@
 package com.craftersstaff.plugin.tasks;
 
 import com.craftersstaff.plugin.CraftersStaffPlugin;
+import com.craftersstaff.plugin.managers.ConfigManager;
 import com.craftersstaff.plugin.utils.VersionUtils;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
@@ -35,7 +36,7 @@ public class ActionBarTask extends BukkitRunnable {
         String tpsColor = tps > 18.0 ? "&a" : (tps > 15.0 ? "&e" : "&c");
 
         String format = plugin.getConfigManager().getMessage("action-bar.format");
-        if (format.startsWith("§cMessage non trouvé") || format.startsWith("§cMessage not found")) {
+        if (ConfigManager.isMissing(format)) {
             format = "&fInvisibility: &7(%craftersstaff_vanish%&7) &fStaff Chat: &7(%craftersstaff_chat%&7) TPS: %craftersstaff_tps_color%%craftersstaff_tps%";
         }
         String message = format

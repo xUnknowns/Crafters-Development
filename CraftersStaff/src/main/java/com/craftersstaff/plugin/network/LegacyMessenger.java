@@ -1,5 +1,6 @@
 package com.craftersstaff.plugin.network;
 
+import com.craftersstaff.plugin.utils.ConsoleUtil;
 import com.google.common.io.ByteArrayDataOutput;
 import com.google.common.io.ByteStreams;
 import com.google.inject.Inject;
@@ -69,7 +70,7 @@ public class LegacyMessenger implements StaffMessenger {
     @Override
     public void registerChannels() {
         plugin.getServer().getMessenger().registerOutgoingPluginChannel(plugin, LEGACY_CHANNEL);
-        plugin.getLogger().info("Legacy Channel Registrar (BungeeCord) inicializado.");
+        ConsoleUtil.info(plugin, "Legacy BungeeCord channel open for staff broadcasts.");
     }
 
     @Override

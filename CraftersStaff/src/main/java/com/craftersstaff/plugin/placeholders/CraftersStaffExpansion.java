@@ -63,16 +63,16 @@ public class CraftersStaffExpansion extends PlaceholderExpansion {
             case "mode":
                 // Estado del Staff Mode del jugador
                 if (player == null) {
-                    return "&câœ˜";
+                    return "&c✘";
                 }
-                return staffManager.isInStaffMode(player) ? "&aâœ”" : "&câœ˜";
+                return staffManager.isInStaffMode(player) ? "&a✔" : "&c✘";
 
             case "vanish_status":
                 // Estado de vanish del jugador
                 if (player == null) {
-                    return "&câœ˜";
+                    return "&c✘";
                 }
-                return staffManager.isVanished(player) ? "&aâœ”" : "&câœ˜";
+                return staffManager.isVanished(player) ? "&a✔" : "&c✘";
 
             case "proxy_count":
                 // Total de staff conectados en toda la red

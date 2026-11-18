@@ -1,53 +1,91 @@
-# 🚀 CraftersStaff - Reports Menu
-menu-title: "<#ff5555><b>Reports Manager</b> <gray>-</gray> Page %craftersstaff_page%"
+# ==========================================================================
+#  CraftersStaff - Reports menu (/reports, /staff reports)
+# ==========================================================================
+#  54 slots, four inner rows of reports and a clean frame around them:
+#
+#        0  1  2  3 [4] 5  6  7  8      row 0  frame + header panel
+#        9 [10][11][12][13][14][15][16] 17     report row 1
+#       18 [19][20][21][22][23][24][25] 26     report row 2
+#       27 [28][29][30][31][32][33][34] 35     report row 3
+#       36 [37][38][39][40][41][42][43] 44     report row 4
+#       45 46 47 [48] [49] [50] 51 52 53     row 5  prev / close / next
+#
+#  Bracketed slots hold content, the rest is the filler frame. 28 reports fit
+#  per page; extra pages are reached with the arrows.
+#
+#  Placeholders on every report: %craftersstaff_id%, %craftersstaff_reporter%,
+#  %craftersstaff_reported%, %craftersstaff_category%, %craftersstaff_date%,
+#  %craftersstaff_status%, %craftersstaff_staff%, %craftersstaff_explanation%.
+#  Header adds %craftersstaff_total%, %craftersstaff_page%, %craftersstaff_pages%.
+# ==========================================================================
+
+menu-title: "<#ff5555><b>Reports</b> <gray>-</gray> <white>Page %craftersstaff_page%</white>"
+
 size: 54
 
+# Slots the reports fill, in reading order. Delete the list to fall back to
+# the layout documented above.
+content-slots: [10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25, 28, 29, 30, 31, 32, 33, 34, 37, 38, 39, 40, 41, 42, 43]
+
 items:
+
+  # Frame. Any slot listed here that is not used by an item stays as a pane.
   filler:
     material: "BLACK_STAINED_GLASS_PANE"
     name: " "
-    slots: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 17, 18, 26, 27, 35, 36, 44, 45, 46, 47, 48, 50, 51, 52, 53]
-    
+    slots: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 17, 18, 26, 27, 35, 36, 44, 45, 46, 47, 51, 52, 53]
+
+  # Header panel painted over the frame, top centre.
+  header:
+    slot: 4
+    material: "BOOK"
+    name: "<#ff5555><b>Report queue</b>"
+    lore:
+      - "<gray>Open reports <white>%craftersstaff_total%</white>"
+      - "<gray>Page <white>%craftersstaff_page%</white> of <white>%craftersstaff_pages%</white>"
+      - ""
+      - "<gray>Right-click one to claim it."
+
   report-item:
     material: "PAPER"
     name: "<#f5b841><b>Report #%craftersstaff_id%</b>"
     lore:
-      - "<gray>Reporter: <white>%craftersstaff_reporter%</white></gray>"
-      - "<gray>Reported: <#ff5555>%craftersstaff_reported%</#ff5555></gray>"
-      - "<gray>Category: <#f5b841>%craftersstaff_category%</#f5b841></gray>"
-      - "<gray>Date: <white>%craftersstaff_date%</white></gray>"
-      - "<gray>Status: %craftersstaff_status%</gray>"
-      - "<gray>Staff in charge: <#55ffff>%craftersstaff_staff%</#55ffff></gray>"
+      - "<gray>Reporter  <white>%craftersstaff_reporter%</white>"
+      - "<gray>Accused  <#ff5555>%craftersstaff_reported%</#ff5555>"
+      - "<gray>Category  <#f5b841>%craftersstaff_category%</#f5b841>"
+      - "<gray>Filed  <white>%craftersstaff_date%</white>"
+      - "<gray>Status  %craftersstaff_status%"
+      - "<gray>Handled by  <#55ffff>%craftersstaff_staff%</#55ffff>"
       - ""
-      - "<gray>Explanation:</gray>"
+      - "<gray>Statement"
       - "<white>%craftersstaff_explanation%</white>"
       - ""
-      - "<#ff5555><b>Left-Click</b> <gray>»</gray> <white>Delete Report</white>"
-      - "<#55ff55><b>Right-Click</b> <gray>»</gray> <white>Take Charge</white>"
+      - "<#ff5555><b>Left-Click</b> <gray>»</gray> <white>Delete</white>"
+      - "<#55ff55><b>Right-Click</b> <gray>»</gray> <white>Claim</white>"
 
   previous-page:
-    material: "ARROW"
-    name: "<#f5b841><b>Previous Page</b>"
-    lore:
-      - "<gray>Go to page <white>%craftersstaff_prev_page%</white></gray>"
     slot: 48
-
-  next-page:
     material: "ARROW"
-    name: "<#f5b841><b>Next Page</b>"
+    name: "<#f5b841><b>Previous page</b>"
     lore:
-      - "<gray>Go to page <white>%craftersstaff_next_page%</white></gray>"
-    slot: 50
+      - "<gray>Back to page <white>%craftersstaff_prev_page%</white>"
 
   close-button:
-    material: "ARROW"
+    slot: 49
+    material: "BARRIER"
     name: "<#ff5555><b>Close</b>"
     lore:
-      - "<gray>Close menu</gray>"
-    slot: 49
+      - "<gray>Leave the reports menu."
 
+  next-page:
+    slot: 50
+    material: "ARROW"
+    name: "<#f5b841><b>Next page</b>"
+    lore:
+      - "<gray>On to page <white>%craftersstaff_next_page%</white>"
+
+# Status text injected into %craftersstaff_status%.
 status-labels:
-  pending: "<#55ff55><b>✔ PENDING</b>"
-  investigating: "<#f5b841><b>⚠ INVESTIGATING</b>"
-  resolved: "<#55ff55><b>✔ RESOLVED</b>"
-
+  pending: "<#55ff55><b>PENDING</b>"
+  investigating: "<#f5b841><b>INVESTIGATING</b>"
+  resolved: "<gray><b>RESOLVED</b>"

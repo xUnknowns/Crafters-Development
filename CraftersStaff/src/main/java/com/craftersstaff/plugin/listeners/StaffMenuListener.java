@@ -161,7 +161,8 @@ public class StaffMenuListener implements Listener {
         }
         
         String title = event.getView().getTitle();
-        String prefixConfig = plugin.getConfigManager().getConfig("config").getString("settings.prefix", "&8[&6CraftersStaff&8]").replace("&", "Â§");
+        String prefixConfig = com.craftersstaff.plugin.utils.ColorUtils.translate(
+                plugin.getConfigManager().getConfig("config").getString("settings.prefix", "&8[&6CraftersStaff&8]"));
 
         String format = plugin.getConfigManager().getConfig("menus/staff_detail").getString("menu-title", "&6&lDetails of %player%");
         String[] parts = format.split("%player_name%");

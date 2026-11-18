@@ -1,6 +1,7 @@
 package com.craftersgate.plugin.bus;
 
 import com.craftersgate.api.wire.GateEnvelope;
+import com.craftersgate.plugin.GateConsole;
 import com.craftersgate.plugin.actuator.GateActuator;
 import com.craftersgate.plugin.menu.MenuService;
 import org.bukkit.Bukkit;
@@ -16,7 +17,6 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.logging.Level;
 import java.util.logging.Logger;
 
 /**
@@ -37,8 +37,6 @@ import java.util.logging.Logger;
  * channel or a malformed body is logged and dropped; it never disables the server.</p>
  */
 public final class BackendBus implements Listener, PluginMessageListener {
-
-    private static final String PREFIX = "[CraftersGate] ";
 
     /** One line per distinct server name, so a proxy sees the topology without log spam. */
     private final Set<String> seenServers = ConcurrentHashMap.newKeySet();
@@ -71,8 +69,8 @@ public final class BackendBus implements Listener, PluginMessageListener {
         PluginMessageListenerRegistration registration =
                 Bukkit.getMessenger().registerIncomingPluginChannel(plugin, GateBusFrame.CHANNEL, bus);
         if (!registration.isValid()) {
-            plugin.getLogger().warning(PREFIX + "Channel " + GateBusFrame.CHANNEL
-                    + " is already registered; the proxy link may not work until a restart.");
+            GateConsole.warn(plugin.getLogger(), "Channel " + GateBusFrame.CHANNEL
+                    + " was already registered; the proxy link stays down until the next restart.");
         }
 
         Bukkit.getPluginManager().registerEvents(bus, plugin);
@@ -128,7 +126,7 @@ public final class BackendBus implements Listener, PluginMessageListener {
                 }
                 case GateBusFrame.MENU_OPEN -> menus.open(player, GateBusFrame.menuBody(frame));
                 case GateBusFrame.HELLO -> hello(GateBusFrame.helloBody(frame));
-                default -> logger.fine(PREFIX + "Ignoring bus frame type " + frame.type()
+                default -> GateConsole.debug(logger, "Ignoring bus frame type " + frame.type()
                         + " on a backend.");
             }
         } catch (IllegalArgumentException | com.craftersgate.api.wire.GateCodecException malformed) {
@@ -140,8 +138,8 @@ public final class BackendBus implements Listener, PluginMessageListener {
         if (!seenServers.add(hello.serverName())) {
             return;
         }
-        logger.info(PREFIX + "Proxy link up: backend '" + hello.serverName()
-                + "' is speaking bus protocol " + hello.protocol() + ".");
+        GateConsole.info(logger, "Proxy link up: backend '" + hello.serverName()
+                + "' speaking bus protocol " + hello.protocol() + ".");
     }
 
     // -----------------------------------------------------------------------------------------
@@ -165,8 +163,8 @@ public final class BackendBus implements Listener, PluginMessageListener {
         try {
             player.sendPluginMessage(plugin, GateBusFrame.CHANNEL, payload);
         } catch (RuntimeException failure) {
-            logger.log(Level.FINE, PREFIX + "Could not send a bus frame on "
-                    + player.getName() + "'s connection.", failure);
+            GateConsole.debug(logger, "Could not send a bus frame on "
+                    + player.getName() + "'s connection: " + failure.getMessage());
         }
     }
 
@@ -179,7 +177,7 @@ public final class BackendBus implements Listener, PluginMessageListener {
         // One line every fifty frames: a foreign plugin on our channel would otherwise fill the
         // console for as long as it keeps talking.
         if (badFrames.incrementAndGet() % 50 == 1) {
-            logger.warning(PREFIX + "Discarded a malformed bus frame (" + failure.getMessage()
+            GateConsole.warn(logger, "Discarded a malformed bus frame (" + failure.getMessage()
                     + "); " + badFrames.get() + " so far.");
         }
     }

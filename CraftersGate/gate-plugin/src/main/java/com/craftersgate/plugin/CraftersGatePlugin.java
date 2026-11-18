@@ -21,7 +21,6 @@ import org.bukkit.plugin.java.JavaPlugin;
 
 import java.io.IOException;
 import java.nio.file.Path;
-import java.util.logging.Level;
 
 /**
  * CraftersGate: the translation layer between Minecraft and the native Rust core.
@@ -40,8 +39,6 @@ import java.util.logging.Level;
  */
 public final class CraftersGatePlugin extends JavaPlugin {
 
-    private static final String PREFIX = "[CraftersGate] ";
-
     /** Must match {@code project.version}; the banner prints this, not the descriptor. */
     public static final String VERSION = "1.2";
 
@@ -58,9 +55,9 @@ public final class CraftersGatePlugin extends JavaPlugin {
         platform = GatePlatform.current();
 
         if (!platform.isSupported()) {
-            getLogger().severe(PREFIX + "No native binary is packaged for "
+            GateConsole.error(getLogger(), "No native binary is packaged for "
                     + System.getProperty("os.name") + " / " + System.getProperty("os.arch")
-                    + " (arch must be x86_64). CraftersGate will stay offline.");
+                    + " (the arch must be x86_64). CraftersGate stays offline.");
             return;
         }
 
@@ -76,16 +73,16 @@ public final class CraftersGatePlugin extends JavaPlugin {
             int protocol = NativeGate.protocolVersion();
 
             if (protocol != GateVersions.PROTOCOL_VERSION) {
-                getLogger().severe(PREFIX + "Protocol mismatch: binary speaks v" + protocol
-                        + " but the plugin expects v" + GateVersions.PROTOCOL_VERSION
-                        + ". The JAR and the native library must ship together.");
+                GateConsole.error(getLogger(), "Protocol mismatch: the binary speaks v" + protocol
+                        + " but this plugin expects v" + GateVersions.PROTOCOL_VERSION
+                        + ". The JAR and the native library have to ship together.");
                 return;
             }
 
             nativeReady = true;
             printHandshake(greeting, protocol);
         } catch (IOException failure) {
-            getLogger().log(Level.SEVERE, PREFIX + "Could not prepare the native core", failure);
+            GateConsole.error(getLogger(), "Could not prepare the native core.", failure);
         }
     }
 
@@ -164,7 +161,7 @@ public final class CraftersGatePlugin extends JavaPlugin {
             log.note("&8Disabled - the proxy bus is released.");
             log.rule();
         } else {
-            getLogger().info(PREFIX + "Disabled.");
+            GateConsole.info(getLogger(), "Disabled.");
         }
     }
 

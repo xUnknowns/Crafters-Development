@@ -1,5 +1,6 @@
 package com.craftersgate.plugin.bus;
 
+import com.craftersgate.plugin.GateConsole;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
@@ -61,7 +62,7 @@ public final class StaffCommandBridge implements PluginMessageListener {
     public static void install(Plugin plugin) {
         StaffCommandBridge bridge = new StaffCommandBridge(plugin, plugin.getLogger());
         plugin.getServer().getMessenger().registerIncomingPluginChannel(plugin, CHANNEL, bridge);
-        plugin.getLogger().info("[Gate] Staff command bridge listening on " + CHANNEL + ".");
+        GateConsole.info(plugin.getLogger(), "Staff command bridge listening on " + CHANNEL + ".");
     }
 
     @Override
@@ -81,14 +82,14 @@ public final class StaffCommandBridge implements PluginMessageListener {
         } catch (IOException | RuntimeException malformed) {
             rejected++;
             if (rejected % REPORT_EVERY == 1) {
-                logger.fine("[Gate] Discarded " + rejected + " malformed staff frames: " + malformed);
+                GateConsole.debug(logger, "Discarded " + rejected + " malformed staff frames: " + malformed);
             }
         }
     }
 
     private void execute(String executorId, String executorName, String line) {
         if (!allowed(line)) {
-            logger.fine("[Gate] Refused forwarded command: " + line);
+            GateConsole.debug(logger, "Refused a forwarded command: " + line);
             return;
         }
         Bukkit.getScheduler().runTask(plugin, () -> {
@@ -99,7 +100,7 @@ public final class StaffCommandBridge implements PluginMessageListener {
             }
             // The staff member is on another backend: the command still has to act on this one.
             Bukkit.dispatchCommand(Bukkit.getConsoleSender(), line);
-            logger.fine("[Gate] Ran /" + line + " for " + executorName + " (remote executor)");
+            GateConsole.debug(logger, "Ran /" + line + " for " + executorName + " (remote executor).");
         });
     }
 

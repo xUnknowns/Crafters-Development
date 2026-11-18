@@ -1,53 +1,91 @@
+# ==========================================================================
+#  CraftersStaff - Commands
+# ==========================================================================
+#  Every command the plugin registers, one block each.
+#
+#    enabled: false  -> the command is not registered at all
+#    name:           -> the literal the player types
+#    aliases:        -> extra names, [] when there are none
+#
+#  Renaming a command needs a server restart: Bukkit reads the plugin.yml
+#  fallback at boot and only then lets the plugin replace it.
+#
+#  Permissions are not configured here; they are documented in the plugin
+#  description and checked per subcommand.
+# ==========================================================================
+
 commands:
+
+  # ------------------------------------------------------------------------
+  #  Staff mode and staff tools
+  # ------------------------------------------------------------------------
   staff-mode:
     enabled: true
     name: "staff"
     aliases: ["s", "mod"]
-  freeze:
-    enabled: true
-    name: "freeze"
-    aliases: []
-  unfreeze:
-    enabled: true
-    name: "unfreeze"
-    aliases: []
-  vanish:
-    enabled: true
-    name: "vanish"
-    aliases: ["v"]
-  clearchat:
-    enabled: true
-    name: "clearchat"
-    aliases: ["clear", "cc"]
-  inspect:
-    enabled: true
-    name: "inspect"
-    aliases: []
-  invsee:
-    enabled: true
-    name: "invsee"
-    aliases: []
-  note:
-    enabled: true
-    name: "note"
-    aliases: []
-  craftersstaff:
-    enabled: true
-    name: "craftersstaff"
-    aliases: ["cs"]
-  report:
-    enabled: true
-    name: "report"
-    aliases: []
-  stafflist:
-    enabled: true
-    name: "stafflist"
-    aliases: ["slist"]
+
   staffchat:
     enabled: true
     name: "staffchat"
     aliases: ["sc"]
+
+  stafflist:
+    enabled: true
+    name: "stafflist"
+    aliases: ["slist"]
+
+  vanish:
+    enabled: true
+    name: "vanish"
+    aliases: ["v"]
+
+  inspect:
+    enabled: true
+    name: "inspect"
+    aliases: []
+
+  invsee:
+    enabled: true
+    name: "invsee"
+    aliases: []
+
+  # ------------------------------------------------------------------------
+  #  Moderation
+  # ------------------------------------------------------------------------
+  freeze:
+    enabled: true
+    name: "freeze"
+    aliases: []
+
+  unfreeze:
+    enabled: true
+    name: "unfreeze"
+    aliases: []
+
   freezerchat:
     enabled: true
     name: "freezerchat"
     aliases: []
+
+  clearchat:
+    enabled: true
+    name: "clearchat"
+    aliases: ["clear", "cc"]
+
+  report:
+    enabled: true
+    name: "report"
+    aliases: []
+
+  note:
+    enabled: true
+    name: "note"
+    aliases: []
+
+  # ------------------------------------------------------------------------
+  #  Administration
+  # ------------------------------------------------------------------------
+  craftersstaff:
+    enabled: true
+    name: "craftersstaff"
+    aliases: ["cs"]

@@ -6,6 +6,7 @@ import com.craftersstaff.plugin.gate.RecordsException;
 import com.craftersstaff.plugin.managers.NoteManager;
 import com.craftersstaff.plugin.objects.Note;
 import com.craftersstaff.plugin.utils.ColorUtils;
+import com.craftersstaff.plugin.utils.ConsoleUtil;
 import org.bukkit.Bukkit;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
@@ -227,8 +228,8 @@ public class NoteCommand implements CommandExecutor, Listener, TabCompleter {
                             int page = data.page();
                             int totalPages = Math.max(1, data.totalPages());
 
-                            player.sendMessage(ColorUtils.translate("&8Â§m----------------------------------------"));
-                            player.sendMessage(ColorUtils.translate("&6Staff &7Â» &fUser Notes &7for &e" + targetInfo + " &7(Page " + (page + 1) + "/" + totalPages + ")"));
+                            player.sendMessage(ColorUtils.translate("&8§m----------------------------------------"));
+                            player.sendMessage(ColorUtils.translate("&6Staff &7» &fUser Notes &7for &e" + targetInfo + " &7(Page " + (page + 1) + "/" + totalPages + ")"));
 
                             SimpleDateFormat sdf = new SimpleDateFormat("dd/MM/yyyy HH:mm");
 
@@ -236,10 +237,10 @@ public class NoteCommand implements CommandExecutor, Listener, TabCompleter {
                                 long completedAt = n.getCompletedAt() > 0 ? n.getCompletedAt() : n.getTimestamp();
                                 String dateStr = sdf.format(new Date(completedAt));
 
-                                player.sendMessage(ColorUtils.translate("&7â†— &fUser Note &e#" + n.getNumericId() + " &7for &e" + targetInfo));
-                                player.sendMessage(ColorUtils.translate("&7â†— &fCompleted: &e" + dateStr));
-                                player.sendMessage(ColorUtils.translate("&7â†— &fStaff: &b" + n.getStaffName()));
-                                player.sendMessage(ColorUtils.translate("&7â†— &fNote: &f" + n.getContent()));
+                                player.sendMessage(ColorUtils.translate("&7» &fUser Note &e#" + n.getNumericId() + " &7for &e" + targetInfo));
+                                player.sendMessage(ColorUtils.translate("&7» &fCompleted: &e" + dateStr));
+                                player.sendMessage(ColorUtils.translate("&7» &fStaff: &b" + n.getStaffName()));
+                                player.sendMessage(ColorUtils.translate("&7» &fNote: &f" + n.getContent()));
                                 player.sendMessage(" ");
                             }
 
@@ -257,7 +258,7 @@ public class NoteCommand implements CommandExecutor, Listener, TabCompleter {
                             if (nav.getExtra() != null && !nav.getExtra().isEmpty()) {
                                 player.spigot().sendMessage(nav);
                             }
-                            player.sendMessage(ColorUtils.translate("&8Â§m----------------------------------------"));
+                            player.sendMessage(ColorUtils.translate("&8§m----------------------------------------"));
                             log(player, "NOTE_INFO", "Viewed completed notes for " + targetInfo + " page " + (page + 1));
                         }));
                 break;
@@ -299,7 +300,7 @@ public class NoteCommand implements CommandExecutor, Listener, TabCompleter {
     public void onMenuClick(InventoryClickEvent event) {
         org.bukkit.configuration.file.FileConfiguration cfg = plugin.getConfigManager().getConfig("menus/notes");
         String base = cfg.getString("menu-title", "&8Notes Manager - Page %page%");
-        String prefix = base.split("%craftersstaff_page%")[0].replace("&", "Â§");
+        String prefix = base.split("%craftersstaff_page%")[0].replace("&", "§");
         if (!event.getView().getTitle().startsWith(ColorUtils.translate(prefix))) return;
         
         event.setCancelled(true);
@@ -357,7 +358,7 @@ public class NoteCommand implements CommandExecutor, Listener, TabCompleter {
                     // Search for hidden id in lore
                     for (String line : lore) {
                         if (line.contains("id:")) {
-                            idStr = line.replaceAll("(?i)Â§[0-9a-fk-or]", "").replace("id:", "").trim();
+                            idStr = line.replaceAll("(?i)§[0-9a-fk-or]", "").replace("id:", "").trim();
                             break;
                         }
                     }
@@ -593,14 +594,14 @@ public class NoteCommand implements CommandExecutor, Listener, TabCompleter {
             }
         }
         Throwable causeForLog = cause == null ? failure : cause;
-        plugin.getLogger().warning("Note operation failed: " + causeForLog.getMessage());
+        ConsoleUtil.warn(plugin, "A note operation failed: " + causeForLog.getMessage());
         player.sendMessage(ColorUtils.translate("&cThe notes database is not available right now."));
     }
 
 
     private int getPageFromTitle(String title) {
         try {
-            String clean = title.replaceAll("(?i)Â§[0-9a-fk-or]", "");
+            String clean = title.replaceAll("(?i)§[0-9a-fk-or]", "");
             String[] parts = clean.split("Page ");
             if (parts.length > 1) {
                 return Integer.parseInt(parts[1].trim()) - 1;

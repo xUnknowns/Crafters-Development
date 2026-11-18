@@ -1,66 +1,109 @@
-# ========================================
-# 🚀 CraftersStaff - Staff Mode Items
-# ========================================
-# Configure each staff item: material, hotbar slot, display name, lore and whether it is enabled.
-# Slots: 0 (leftmost) → 8 (rightmost)
+# ==========================================================================
+#  CraftersStaff - Staff mode hotbar
+# ==========================================================================
+#  These items replace the inventory while a member is on duty. Every stack is
+#  tagged, so the plugin always knows what it is even after a rename.
+#
+#    enabled: false  -> the item is left out of the loadout entirely
+#    slot: 0..8      -> hotbar position, 0 is the leftmost key
+#    name / lore     -> MiniMessage, same palette as messages.yml
+#
+#  Layout used below (slots 2 and 6 are free for your own tools):
+#
+#    0 Random TP   1 Freeze   3 Ender chest   4 Vanish
+#    5 Inspector   7 Night Vision   8 Teleport
+# ==========================================================================
 
 items:
-  compass:
-    enabled: true
-    material: COMPASS
-    slot: 8
-    name: "<#f5b841><b>Teleport</b>"
-    lore:
-      - "<gray>Right click to teleport</gray>"
-      - "<gray>Left click to pass through walls</gray>"
 
+  # ------------------------------------------------------------------------
+  #  Slot 0 - Random TP
+  # ------------------------------------------------------------------------
+  random-tp:
+    enabled: true
+    material: ENDER_PEARL
+    slot: 0
+    name: "<#f5b841><b>Random Teleport</b>"
+    lore:
+      - "<gray>Jump to a random player.</gray>"
+      - ""
+      - "<#f5b841>Right click <gray>to teleport</gray>"
+
+  # ------------------------------------------------------------------------
+  #  Slot 1 - Freeze
+  # ------------------------------------------------------------------------
   freeze:
     enabled: true
     material: BLAZE_ROD
     slot: 1
     name: "<#55ffff><b>Freeze</b>"
     lore:
-      - "<gray>Right click a player</gray>"
-      - "<gray>to freeze them</gray>"
+      - "<gray>Lock a player in place.</gray>"
+      - ""
+      - "<#f5b841>Right click a player <gray>to freeze</gray>"
 
+  # ------------------------------------------------------------------------
+  #  Slot 3 - Ender chest
+  # ------------------------------------------------------------------------
+  enderchest:
+    enabled: true
+    material: ENDER_CHEST
+    slot: 3
+    name: "<#f5b841><b>Ender Chest</b>"
+    lore:
+      - "<gray>Inspect what they are storing.</gray>"
+      - ""
+      - "<#f5b841>Right click a player <gray>to open</gray>"
+
+  # ------------------------------------------------------------------------
+  #  Slot 4 - Vanish
+  # ------------------------------------------------------------------------
   vanish:
     enabled: true
     material: ENDER_EYE
     slot: 4
     name: "<white><b>Vanish</b>"
     lore:
-      - "<gray>Right click to toggle</gray>"
+      - "<gray>Disappear from the world.</gray>"
+      - ""
+      - "<#f5b841>Right click <gray>to toggle</gray>"
 
+  # ------------------------------------------------------------------------
+  #  Slot 5 - Inspector
+  # ------------------------------------------------------------------------
   inspector:
     enabled: true
     material: CHEST
     slot: 5
     name: "<#f5b841><b>Inspector</b>"
     lore:
-      - "<gray>Right click a player</gray>"
-      - "<gray>to view inventory</gray>"
+      - "<gray>Open their inventory.</gray>"
+      - ""
+      - "<#f5b841>Right click a player <gray>to inspect</gray>"
 
-  random-tp:
-    enabled: true
-    material: ENDER_PEARL
-    slot: 0
-    name: "<#d555ff><b>Random TP</b>"
-    lore:
-      - "<gray>Right click to teleport</gray>"
-
-  enderchest:
-    enabled: true
-    material: ENDER_CHEST
-    slot: 3
-    name: "<#d555ff><b>Ender Chest</b>"
-    lore:
-      - "<gray>Right click a player</gray>"
-      - "<gray>to view enderchest</gray>"
-
+  # ------------------------------------------------------------------------
+  #  Slot 7 - Night Vision
+  # ------------------------------------------------------------------------
   nightvision:
     enabled: true
     material: POTION
     slot: 7
     name: "<#5555ff><b>Night Vision</b>"
     lore:
-      - "<gray>Right click to toggle</gray>"
+      - "<gray>See in the dark.</gray>"
+      - ""
+      - "<#f5b841>Right click <gray>to toggle</gray>"
+
+  # ------------------------------------------------------------------------
+  #  Slot 8 - Teleport tool
+  # ------------------------------------------------------------------------
+  compass:
+    enabled: true
+    material: COMPASS
+    slot: 8
+    name: "<#f5b841><b>Teleport</b>"
+    lore:
+      - "<gray>Move through the world fast.</gray>"
+      - ""
+      - "<#f5b841>Right click <gray>to the block you look at</gray>"
+      - "<#f5b841>Left click <gray>to step forward</gray>"
