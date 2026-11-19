@@ -13,6 +13,7 @@
 
 * **Staff Mode** 🛡️
  * creativo o espectador al entrar, y tu modo de juego real vuelve al salir
+ * **nuevo**: `stay-in-creative-on-exit` deja al miembro en creativo al desactivar el modo, para quien sigue construyendo después de la sesión; con la opción apagada se restaura el modo que tenía antes de entrar
  * night vision automática, restauración al reconectar y `enforce-state` tras respawn o cambio de mundo
  * loadout propio en `items.yml`: random teleport, freeze, ender chest, vanish, inspector, night vision y brújula
  * instantáneas de inventario: el inventario real se guarda al entrar y vuelve intacto al salir

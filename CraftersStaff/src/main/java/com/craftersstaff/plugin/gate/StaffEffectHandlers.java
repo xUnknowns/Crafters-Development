@@ -528,12 +528,26 @@ public final class StaffEffectHandlers {
 
             player.removePotionEffect(PotionEffectType.NIGHT_VISION);
 
+            // Restoring the snapshot hands back the mode the member had before duty. Some teams
+            // keep building after a session, so the exit mode can be pinned to creative instead.
+            if (staysInCreative()) {
+                applyGameMode(player, GameMode.CREATIVE);
+                // A protection plugin may veto the switch on this same tick, exactly as on entry.
+                Bukkit.getScheduler().runTask(plugin, () -> verifyGameMode(player, GameMode.CREATIVE, true));
+            }
+
             GameMode mode = player.getGameMode();
             if (mode != GameMode.CREATIVE && mode != GameMode.SPECTATOR) {
                 player.setAllowFlight(false);
                 player.setFlying(false);
             }
             player.updateInventory();
+        }
+
+        /** {@code features.staff-mode.stay-in-creative-on-exit}: pin creative after duty. */
+        private boolean staysInCreative() {
+            return plugin.getConfigManager().getConfig("config")
+                    .getBoolean("features.staff-mode.stay-in-creative-on-exit", false);
         }
     }
 

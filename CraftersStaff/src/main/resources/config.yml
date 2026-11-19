@@ -75,6 +75,12 @@ features:
     # change-to-creative when both are true.
     auto-spectator: false
 
+    # Leaves the member in creative when they turn staff mode off, instead of
+    # returning them to the game mode they had before. Useful for teams that
+    # keep building right after a session; with it off the real game mode is
+    # restored, which is what most servers want.
+    stay-in-creative-on-exit: false
+
     # Night Vision while on duty; removed on exit.
     auto-nightvision: true
 
