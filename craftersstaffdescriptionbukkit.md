@@ -1,5 +1,5 @@
 CraftersStaff
-Moderation for Paper and Spigot, with one source of truth.
+Moderation for Paper and its forks, with one source of truth.
 
 CraftersStaff is the staff-facing half of the Crafters suite. It gives your team a
 single place to work: staff mode, vanish, freeze, notes, reports and the menus that
@@ -21,7 +21,7 @@ WHY TEAMS KEEP IT INSTALLED
 
 - Staff mode that respects the player. Inventory, armour and experience are saved to
   disk on entry and restored on exit. Nothing is duplicated, nothing disappears.
-- One JAR, three entry points. The same file runs on Paper/Spigot, on Velocity and on
+- One JAR, three entry points. The same file runs on Paper, on Velocity and on
   BungeeCord.
 - State that does not drift. A frozen player, a vanished moderator or an open report
   is decided once, in the core, not in a per-server cache.
@@ -215,7 +215,9 @@ INSTALL
 REQUIREMENTS
 
 - Java 17
-- Paper or Spigot 1.16.5 - 1.21.x
+- Paper 1.16.5 - 1.21.x (Purpur and other Paper forks included)
+- Spigot and CraftBukkit are not supported: CraftersGate is a hard dependency and it
+  binds to the server's Adventure API
 - CraftersGate 1.2
 - Optional: PlaceholderAPI (expansion identifier cstaff), LuckPerms or Vault
 

@@ -87,7 +87,8 @@ A staff plugin normally keeps its state in memory, per server. The moment there 
 
 - Java 17 or newer
 - x86_64 architecture
-- Backends: Paper or Spigot 1.16.5 – 1.21.x
+- Backends: Paper 1.16.5 – 1.21.x (Purpur and other Paper forks included)
+- Spigot and CraftBukkit are not supported: the core binds to the server's Adventure API
 - Proxies: Velocity 3.x or BungeeCord/Waterfall
 - A satellite such as CraftersStaff 3.0 — on its own, Gate has nothing to show
 

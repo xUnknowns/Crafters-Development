@@ -1,7 +1,7 @@
 [CENTER][IMG]https://i.imgur.com/gWjEyC8.png[/IMG][/CENTER]
 
 [SIZE=6][COLOR=#f5b841][B]CraftersStaff[/B][/COLOR][/SIZE]
-[SIZE=4][COLOR=#aaaaaa]Moderation for Paper and Spigot, with one source of truth.[/COLOR][/SIZE]
+[SIZE=4][COLOR=#aaaaaa]Moderation for Paper and its forks, with one source of truth.[/COLOR][/SIZE]
 
 CraftersStaff is the staff-facing half of the Crafters suite. It gives your team a single place to work: staff mode, vanish, freeze, notes, reports and the menus that connect them. The decisions and the stored data live in [COLOR=#00bfff][B]CraftersGate[/B][/COLOR], the Rust core; CraftersStaff executes them on the server and keeps the experience identical on one server or across a whole network.
 
@@ -15,7 +15,7 @@ It is not a bundle of thirty commands glued together. Every feature answers the 
 [B]Why teams keep it installed[/B][/COLOR][/SIZE]
 [LIST]
 [*][COLOR=#00bfff][B]Staff mode that respects the player.[/B][/COLOR] Inventory, armour and experience are saved to disk on entry and restored on exit. Nothing is duplicated, nothing disappears.
-[*][COLOR=#00bfff][B]One JAR, three entry points.[/B][/COLOR] The same file runs on Paper/Spigot, on Velocity and on BungeeCord.
+[*][COLOR=#00bfff][B]One JAR, three entry points.[/B][/COLOR] The same file runs on Paper, on Velocity and on BungeeCord.
 [*][COLOR=#00bfff][B]State that does not drift.[/B][/COLOR] A frozen player, a vanished moderator or an open report is decided once, in the core, not in a per-server cache.
 [*][COLOR=#00bfff][B]Configuration that survives updates.[/B][/COLOR] New options are appended with their comments; anything you already tuned stays as it is.
 [/LIST]
@@ -162,7 +162,8 @@ Fine-grained nodes used by the features:
 [B]Requirements[/B][/COLOR][/SIZE]
 [LIST]
 [*]Java 17
-[*]Paper or Spigot 1.16.5 – 1.21.x
+[*]Paper 1.16.5 – 1.21.x (Purpur and other Paper forks included)
+[*]Spigot and CraftBukkit are not supported: CraftersGate is a hard dependency and it binds to the server's Adventure API
 [*]CraftersGate 1.2
 [*]Optional: PlaceholderAPI (expansion identifier [ICODE]cstaff[/ICODE]), LuckPerms or Vault
 [/LIST]
