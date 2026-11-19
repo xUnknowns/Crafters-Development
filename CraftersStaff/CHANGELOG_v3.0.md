@@ -41,11 +41,15 @@
  * si la base cae, el servidor sigue: sólo reportes, notas y auditoría quedan fuera, con aviso
 
 * **Menús** 🧭
- * seis menús 100% YAML: staff list, player list, staff detail, player actions, reports y notes
+ * cinco menús 100% YAML: staff list, player list, staff detail, reports y notes
+ * **nuevo**: estructura común — las acciones de página viven en una columna a la izquierda y cerrar en la esquina inferior derecha; todo lo demás va rodeado de cristal
+ * la cabecera ocupa el slot 4 y el contenido conserva sus 28 slots (10-16, 19-25, 28-34 y 37-43), así que ningún menú pierde capacidad
  * slots, materiales, nombres y lore en MiniMessage; el clic lee el archivo, no el código
- * **nuevo**: cada menú se identifica por un holder propio, nunca por el título
- * quick-actions configurables en el detalle del jugador
- * acciones rápidas: freeze, teleport, inventory, kill y ban
+ * cada menú se identifica por un holder propio, nunca por el título
+ * las tres acciones del detalle (freeze, teleport e inventory) se configuran en `menus/staff_detail.yml`
+ * **nuevo**: `player_actions.yml` ya no existe; el menú de acciones y su manager se eliminaron y ningún menú lo consulta
+ * **nuevo**: la lista de jugadores es de sólo lectura — las cabezas dicen quién está conectado y no llevan acciones; el único clic es el de cerrar
+ * **nuevo**: la línea de estado distingue `ON DUTY` de `OFF DUTY` según el staff mode real del jugador
 
 * **Herramientas** 🧰
  * random teleport, night vision, ender chest, inspector y brújula de teletransporte desde el loadout
@@ -56,6 +60,16 @@
  * TPS por debajo del umbral y minería por encima del conteo, con bloques vigilados a elección
  * webhook de Discord con embeds, color, plantillas por evento y URL distinta por evento
  * freeze, unfreeze, clearchat, minería, TPS y reportes
+
+* **Actualizaciones** 🔄
+ * **nuevo**: la comparación es contra `version.txt` (`Plugins version:` y `version: 3.0`), es decir contra lo que hay instalado, no contra lo que el JAR declaró al compilarse
+ * el marcador acepta también el formato antiguo de una sola línea y, si falta, se usa la versión de `plugin.yml`
+ * **nuevo**: la versión remota sale de Modrinth (`UAUjFHnX`) y es la más alta publicada, no la primera de la lista
+ * aviso en consola y en el chat de los operadores y de los portadores de `craftersstaff.update.notify`, declarado en `plugin.yml`
+ * la segunda línea es un botón clickable que abre la página de descarga; si el servidor no trae el módulo de chat, cae a texto plano con la URL
+ * si el permiso no estuviera declarado, el arranque lo advierte una vez para que no quede invisible en el editor de permisos
+ * **nuevo**: CraftersGate repite el aviso en el resto de la red y salta el servidor que lo encontró, así nadie lo lee dos veces
+ * sin conexión, Modrinth lento o respuesta inesperada dejan una línea de debug: nunca un error de arranque
 
 * **Red y proxy** 🌐
  * un JAR, tres puntos de entrada: Paper, Velocity y BungeeCord
@@ -72,7 +86,10 @@
 
 * **Correcciones** 🐛
  * crash `ArrayIndexOutOfBoundsException` al dividir el título del menú: eliminado todo el parseo del título
- * el manager de acciones se creaba en cada clic y registraba el listener otra vez; ahora hay una sola instancia
+ * el aviso de actualización se enviaba a cualquiera que estuviera conectado; ahora sólo a operadores y al permiso
+ * el botón de descarga repetía el prefijo del chat: la línea superior ya lo lleva
+ * un servidor sin el módulo de chat ve el aviso igual, en texto plano y con la URL
+ * dos backends comparten `getName()`, así que la identidad del servidor incluye el puerto
  * el título del detalle vuelve a resolver `%player_name%` cuando falta el placeholder nuevo
  * canal de entrada corregido en Paper, donde el registro devuelve un objeto y no un `boolean`
  * comandos normalizados con `Locale.ROOT` para que ningún idioma altere la clave
@@ -82,6 +99,8 @@
  * `config.yml` reorganizado por bloques y con cada opción comentada
  * `messages.yml` en MiniMessage, con placeholders hex y prefijo unificado
  * `items.yml` para el loadout y `menus/*.yml` para cada interfaz
+ * **nuevo**: `features.update-checker` con `enabled`, `notify-admins`, `permission` y `relay-through-gate`
+ * **nuevo**: cada menú guarda `layout-version`; si el archivo instalado es de una estructura anterior se escribe uno nuevo y el viejo queda como `<nombre>.old.yml`, nunca se borra
  * fusionador no destructivo: sólo añade las claves nuevas al final, con su bloque de comentarios y sin tocar tus valores
  * `/craftersstaff reload` recarga todo y vuelve a empujar la configuración al motor
 
@@ -90,12 +109,17 @@
  * 52 tests: RecordsEnvelopes, RecordsWire, StaffEnvelopes, StaffInventorySnapshot y ColorUtils
  * uber JAR con `gate-api` dentro y Kyori/Guice relocalizados para no chocar con otros plugins
  * `mvn clean package` es obligatorio tras cambiar `gate-api`, porque el desempaquetado se cachea
+ * **nuevo**: la identidad del plugin se lee en un solo sitio (`PluginInfo`), que consulta `getPluginMeta()` por reflexión y cae al accesor clásico en los servidores que aún no lo traen
+ * **nuevo**: todo el chat clickable vive en `ChatNotice`; el resto del código no toca la API de BungeeCord
+ * **nuevo**: las llamadas que Paper marcó como obsoletas (`broadcastMessage`, `getLore`, `parseReader`) se sustituyeron o quedaron aisladas, y `mvn compile` no emite ningún aviso de deprecación
+ * **nuevo**: `plugin.yml`, `bungee.yml` y `velocity-plugin.json` declaran a Crafters Development como autor
 
 * **Instalación** 📦
  * instalar CraftersGate 1.2 antes que CraftersStaff; sin él, Staff se deshabilita con un mensaje claro
  * standalone: Gate + Staff en el mismo servidor, y Gate no abre el bus
  * red: Gate en el proxy y en **todos** los backends, Staff en el proxy
  * apuntar `config.yml` a MySQL/MariaDB o dejar SQLite; el primer arranque crea las tablas e importa lo viejo
+ * `plugins/CraftersStaff/version.txt` se reescribe al cambiar de versión; el aviso de actualización lo lee de ahí
 
 * **Limitaciones conocidas** ⚠️
  * permisos en el proxy: sin un proveedor que resuelva `craftersstaff.*`, los comandos de allí se deniegan

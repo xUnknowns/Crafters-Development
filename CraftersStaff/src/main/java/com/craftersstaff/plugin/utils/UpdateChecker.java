@@ -263,13 +263,11 @@ public final class UpdateChecker {
         player.sendMessage(message);
 
         // The button is the point of the feature: it hands the operator the exact page to download
-        // from instead of a URL they would have to retype out of chat.
+        // from instead of a URL they would have to retype out of chat. ChatNotice owns the chat
+        // component call and degrades to plain text on a server without the chat module.
         String label = plugin.getConfigManager().getMessage("general.update-available-button", DEFAULT_BUTTON)
                 .replace("%craftersstaff_url%", DOWNLOAD_URL);
 
-        // The button is the point of the feature: it hands the operator the exact page to download
-        // from instead of a URL they would have to retype out of chat. ChatNotice owns the chat
-        // component call and degrades to plain text on a server without the chat module.
         ChatNotice.sendOpenUrl(player, label, ColorUtils.translate(DEFAULT_HOVER), DOWNLOAD_URL);
     }
 

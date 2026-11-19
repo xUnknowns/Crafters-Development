@@ -39,6 +39,14 @@
  * `BackendBus` aplica efectos y `BackendObservers` devuelve minería y TPS
  * `StaffCommandBridge` ejecuta los comandos de CraftersStaff como último salto, con lista blanca y rechazos agrupados
 
+* **Aviso de actualización** 🔄
+ * **nuevo**: CraftersStaff publica un marco `UPDATE_NOTICE` en `craftersstaff:main` y el puente de Gate lo repite a los operadores de cada backend, que es el único componente presente en todos
+ * el marco lleva cinco textos: servidor de origen, permiso, versión instalada, versión nueva y URL de descarga
+ * **nuevo**: el origen se salta por identidad `nombre#puerto`, porque dos backends comparten `getName()` y sin el puerto el aviso se repetiría en la misma máquina
+ * sólo lo recibe quien es OP o tiene el permiso que trae el marco; nunca toda la sala
+ * el envío ocurre en el hilo principal y con los textos de `gate-messages.yml` (`update.available` y `update.download`): Gate no habla por CraftersStaff
+ * un marco mal formado se descarta con contador y línea de debug, sin llegar al chat
+
 * **Persistencia** 🗄️
  * un pool `sqlx` sobre MySQL/MariaDB o un SQLite local, según lo que reenvíe el satélite
  * SQLite con `journal_mode = WAL`, `busy_timeout = 5000` y `foreign_keys = ON`; MySQL hasta diez conexiones
@@ -76,6 +84,7 @@
  * Maven multi-módulo (`gate-api`, `gate-plugin`) con la compilación del núcleo Rust enlazada al ciclo de vida
  * dependencias de plataforma `provided`: `paper-api 1.20.4`, `velocity-api 3.1.0`, `bungeecord-api 1.21-R0.3` y `slf4j-api 1.7.30`
  * artefactos: `CraftersGate-v1.2.jar`, `libcrafters_gate.so` y `crafters_gate.dll`
+ * **nuevo**: `plugin.yml`, `bungee.yml` y `velocity-plugin.json` declaran a Crafters Development como autor
  * CircleCI con cross-compilation a Windows (`x86_64-pc-windows-gnu`) y GitHub Actions con `fmt`, `clippy -D warnings`, tests y empaquetado
 
 * **Pruebas** 🧪
