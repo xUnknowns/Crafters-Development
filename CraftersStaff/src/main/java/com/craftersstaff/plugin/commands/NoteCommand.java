@@ -5,6 +5,7 @@ import com.craftersstaff.plugin.gate.RecordsClient;
 import com.craftersstaff.plugin.gate.RecordsException;
 import com.craftersstaff.plugin.managers.NoteManager;
 import com.craftersstaff.plugin.objects.Note;
+import com.craftersstaff.plugin.utils.ChatNotice;
 import com.craftersstaff.plugin.utils.ColorUtils;
 import com.craftersstaff.plugin.utils.ConsoleUtil;
 import com.craftersstaff.plugin.utils.StaffMenuHolder;
@@ -27,10 +28,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletionException;
-
-import net.md_5.bungee.api.chat.ClickEvent;
-import net.md_5.bungee.api.chat.TextComponent;
-@SuppressWarnings("deprecation")
 
 public class NoteCommand implements CommandExecutor, Listener, TabCompleter {
 
@@ -303,20 +300,15 @@ public class NoteCommand implements CommandExecutor, Listener, TabCompleter {
                     }
 
                     if (sender instanceof Player viewer) {
-                        TextComponent nav = new TextComponent("");
-                        if (page > 0) {
-                            TextComponent prev = new TextComponent(ColorUtils.translate("&a[Anterior] "));
-                            prev.setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/note info " + targetInfo + " " + page));
-                            nav.addExtra(prev);
-                        }
-                        if (page + 1 < totalPages) {
-                            TextComponent next = new TextComponent(ColorUtils.translate("&a[Siguiente]"));
-                            next.setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/note info " + targetInfo + " " + (page + 2)));
-                            nav.addExtra(next);
-                        }
-                        if (nav.getExtra() != null && !nav.getExtra().isEmpty()) {
-                            viewer.spigot().sendMessage(nav);
-                        }
+                        // A paged listing ends with the two links. ChatNotice owns the chat
+                        // component, so this class keeps using plain strings only.
+                        boolean hasPrevious = page > 0;
+                        boolean hasNext = page + 1 < totalPages;
+                        ChatNotice.sendNavigation(viewer,
+                                hasPrevious ? ColorUtils.translate("&a[Anterior] ") : null,
+                                hasPrevious ? "/note info " + targetInfo + " " + page : null,
+                                hasNext ? ColorUtils.translate("&a[Siguiente]") : null,
+                                hasNext ? "/note info " + targetInfo + " " + (page + 2) : null);
                     } else {
                         sender.sendMessage(ColorUtils.translate("&7Pages: /note info " + targetInfo + " <page>"));
                     }
@@ -346,9 +338,9 @@ public class NoteCommand implements CommandExecutor, Listener, TabCompleter {
         if (item == null || !item.hasItemMeta()) return;
         
         org.bukkit.configuration.file.FileConfiguration menuConfig = plugin.getConfigManager().getConfig("menus/notes");
-        int prevSlot = menuConfig.getInt("items.previous-page.slot", 48);
-        int nextSlot = menuConfig.getInt("items.next-page.slot", 50);
-        int closeSlot = menuConfig.getInt("items.close-button.slot", 49);
+        int prevSlot = menuConfig.getInt("items.previous-page.slot", 18);
+        int nextSlot = menuConfig.getInt("items.next-page.slot", 27);
+        int closeSlot = menuConfig.getInt("items.close-button.slot", 53);
         
         org.bukkit.Material prevMat = com.craftersstaff.plugin.utils.VersionUtils.getMaterial(menuConfig.getString("items.previous-page.material", "ARROW"), "ARROW");
         org.bukkit.Material nextMat = com.craftersstaff.plugin.utils.VersionUtils.getMaterial(menuConfig.getString("items.next-page.material", "ARROW"), "ARROW");
@@ -385,16 +377,7 @@ public class NoteCommand implements CommandExecutor, Listener, TabCompleter {
             
             // Fallback to lore
             if (idStr == null && meta.hasLore()) {
-                java.util.List<String> lore = meta.getLore();
-                if (lore != null && !lore.isEmpty()) {
-                    // Search for hidden id in lore
-                    for (String line : lore) {
-                        if (line.contains("id:")) {
-                            idStr = line.replaceAll("(?i)§[0-9a-fk-or]", "").replace("id:", "").trim();
-                            break;
-                        }
-                    }
-                }
+                idStr = noteIdFromLore(meta);
             }
             
             if (idStr == null) {
@@ -434,6 +417,29 @@ public class NoteCommand implements CommandExecutor, Listener, TabCompleter {
                         }
                     }));
         }
+    }
+
+    /**
+     * Reads the note id written into an item's lore.
+     *
+     * <p>Only items built before the plugin started storing the id in the persistent data
+     * container reach this path. Paper deprecated {@code ItemMeta#getLore()} in favour of
+     * Adventure, which this plugin cannot call because {@code net.kyori} is shaded and relocated,
+     * so the legacy accessor is the only one available from 1.16 onwards.</p>
+     */
+    @SuppressWarnings("deprecation")
+    private String noteIdFromLore(org.bukkit.inventory.meta.ItemMeta meta) {
+        java.util.List<String> lore = meta.getLore();
+        if (lore == null) {
+            return null;
+        }
+
+        for (String line : lore) {
+            if (line.contains("id:")) {
+                return line.replaceAll("(?i)§[0-9a-fk-or]", "").replace("id:", "").trim();
+            }
+        }
+        return null;
     }
 
     /** Left click removes, shift-left completes after a second click that confirms it. */

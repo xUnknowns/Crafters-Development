@@ -1,4 +1,19 @@
 updates:
+  3.0:
+    date: 18/11/2026
+    title: "NEW MENU LAYOUT & NETWORK UPDATE NOTICE"
+    description:
+      - "NEW: every menu now uses the Crafters layout - action buttons in a vertical bar on the left, close button in the bottom-right corner."
+      - "The free columns and rows around the content are filled with glass, so items sit inside a frame."
+      - "Removed menus/player_actions.yml and the whole quick actions menu; no menu reads it anymore."
+      - "Player list heads are read-only now: no click action, no ban shortcut, no teleport shortcut."
+      - "FIXED: the player list no longer prints ON DUTY for staff who are simply holding the permission; they read OFF DUTY."
+      - "NEW: the update check reads the local version from version.txt, which now stores a Plugins version block."
+      - "NEW: version compared against Modrinth project UAUjFHnX and announced to operators and craftersstaff.update.notify holders."
+      - "NEW: CraftersGate repeats the update notice across the network through the shared plugin channel."
+      - "Removed the old menu-actions messages that only the deleted quick actions menu used."
+      - "CraftersStaff and CraftersGate now carry Crafters Development intellectual property."
+
   2.0:
     date: 19/06/2026
     title: "PUBLIC API, PROXY PLACEHOLDERS & EVENTS"

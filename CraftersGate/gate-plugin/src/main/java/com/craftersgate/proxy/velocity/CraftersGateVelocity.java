@@ -34,8 +34,8 @@ import java.nio.file.Path;
         id = "craftersgate",
         name = "CraftersGate",
         version = CraftersGateVelocity.VERSION,
-        description = "Native Rust core and proxy bus for the Crafters satellite plugins",
-        authors = {"xUnknowns"},
+        description = "Native Rust core and proxy bus for the Crafters satellite plugins - Crafters Development intellectual property",
+        authors = {"Crafters Development"},
         url = "https://craftersdevelopment.pages.dev/")
 public final class CraftersGateVelocity {
 

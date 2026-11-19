@@ -1,8 +1,8 @@
 name: CraftersStaff
 version: '${project.version}'
 main: com.craftersstaff.plugin.CraftersStaffPlugin
-author: xUnknowns
-description: Staff management plugin with StaffLog Dashboard
+author: Crafters Development
+description: Moderation suite for the Crafters ecosystem - Crafters Development intellectual property
 website: https://craftersdevelopment.pages.dev/
 api-version: 1.16
 
@@ -43,9 +43,11 @@ permissions:
   craftersstaff.freezerchat:
     description: "Freeze chat"
     default: op
-
-  craftersstaff.players.actions:
-    description: "Open quick actions menu on players"
+  craftersstaff.list:
+    description: "Open the staff list menu"
+    default: op
+  craftersstaff.update.notify:
+    description: "Receive the chat notice when a newer CraftersStaff build is published"
     default: op
 
 depend: [CraftersGate]

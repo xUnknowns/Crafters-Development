@@ -5,7 +5,7 @@
   "description": "Native Rust core and proxy bus for the Crafters satellite plugins",
   "url": "https://craftersdevelopment.pages.dev/",
   "authors": [
-    "xUnknowns"
+    "Crafters Development"
   ],
   "dependencies": []
 }

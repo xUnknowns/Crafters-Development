@@ -39,12 +39,13 @@ public class StaffMenuBuilder {
         Set<Integer> reserved = new HashSet<>();
         reserved.addAll(paintFiller(inv, menuConfig, size, "GRAY_STAINED_GLASS_PANE"));
         reserved.addAll(paintHeader(inv, menuConfig, size, Bukkit.getOnlinePlayers().size()));
-        reserved.add(menuConfig.getInt("items.back-button.slot", 49));
+        reserved.add(menuConfig.getInt("items.back-button.slot", 53));
 
         List<Integer> validSlots = innerSlots(menuConfig, size, reserved);
         int slotIndex = 0;
         
         String staffLabel = ColorUtils.translate(menuConfig.getString("labels.status.staff", "&c[Staff] "));
+        String offDutyLabel = ColorUtils.translate(menuConfig.getString("labels.status.off-duty", "&e[Off duty] "));
         String vanishLabel = ColorUtils.translate(menuConfig.getString("labels.status.vanish", "&5[Vanish] "));
         String freezeLabel = ColorUtils.translate(menuConfig.getString("labels.status.freeze", "&b[Freeze] "));
         String normalLabel = ColorUtils.translate(menuConfig.getString("labels.status.normal", "&aNormal"));
@@ -64,7 +65,11 @@ public class StaffMenuBuilder {
                 String status = normalLabel;
                 if (staffManager.isFrozen(online)) status = freezeLabel;
                 else if (staffManager.isVanished(online)) status = vanishLabel;
-                else if (online.hasPermission("craftersstaff.use")) status = staffLabel;
+                else if (online.hasPermission("craftersstaff.use")) {
+                    // Two different situations used to read as one: a staff member on duty and one
+                    // merely holding the permission both printed "ON DUTY".
+                    status = staffManager.isInStaffMode(online) ? staffLabel : offDutyLabel;
+                }
 
                 line = line.replace("%craftersstaff_rank%", getRank(online))
                            .replace("%craftersstaff_money%", getMoney(online))
@@ -87,7 +92,7 @@ public class StaffMenuBuilder {
             for (String line : menuConfig.getStringList("items.back-button.lore")) {
                 lore.add(ColorUtils.translate(line));
             }
-            int slot = menuConfig.getInt("items.back-button.slot", 49);
+            int slot = menuConfig.getInt("items.back-button.slot", 53);
             inv.setItem(slot, createItem(VersionUtils.getMaterial(materialName, "ARROW"), name, lore));
         }
         
@@ -383,7 +388,7 @@ public class StaffMenuBuilder {
         Set<Integer> reserved = new HashSet<>();
         reserved.addAll(paintFiller(inv, config, size, "GRAY_STAINED_GLASS_PANE"));
         reserved.addAll(paintHeader(inv, config, size, onlineStaffCount()));
-        reserved.add(config.getInt("items.back-button.slot", 49));
+        reserved.add(config.getInt("items.back-button.slot", 53));
         
         String enabled = ColorUtils.translate(config.getString("placeholders.enabled", "&a✔"));
         String disabled = ColorUtils.translate(config.getString("placeholders.disabled", "&c✘"));
@@ -455,7 +460,7 @@ public class StaffMenuBuilder {
             backItem = createItem(backMat, backName, backLore.toArray(new String[0]));
         }
         
-        int backSlot = config.getInt("items.back-button.slot", 49);
+        int backSlot = config.getInt("items.back-button.slot", 53);
         inv.setItem(backSlot, backItem);
         
         return inv;

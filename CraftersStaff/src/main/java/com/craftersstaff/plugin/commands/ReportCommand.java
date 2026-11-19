@@ -159,9 +159,9 @@ public class ReportCommand implements CommandExecutor, TabCompleter, Listener {
         if (item == null || !item.hasItemMeta()) return;
 
         org.bukkit.configuration.file.FileConfiguration menuConfig = plugin.getConfigManager().getConfig("menus/reports");
-        int prevSlot = menuConfig.getInt("items.previous-page.slot", 48);
-        int nextSlot = menuConfig.getInt("items.next-page.slot", 50);
-        int closeSlot = menuConfig.getInt("items.close-button.slot", 49);
+        int prevSlot = menuConfig.getInt("items.previous-page.slot", 18);
+        int nextSlot = menuConfig.getInt("items.next-page.slot", 27);
+        int closeSlot = menuConfig.getInt("items.close-button.slot", 53);
 
         org.bukkit.Material prevMat = com.craftersstaff.plugin.utils.VersionUtils.getMaterial(menuConfig.getString("items.previous-page.material", "ARROW"), "ARROW");
         org.bukkit.Material nextMat = com.craftersstaff.plugin.utils.VersionUtils.getMaterial(menuConfig.getString("items.next-page.material", "ARROW"), "ARROW");

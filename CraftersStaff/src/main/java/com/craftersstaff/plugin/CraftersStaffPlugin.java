@@ -32,6 +32,7 @@ import com.craftersstaff.plugin.utils.EnvironmentType;
 import com.craftersstaff.plugin.utils.PlaceholderHook;
 import com.craftersstaff.plugin.utils.StaffNetworkMessageListener;
 import com.craftersstaff.plugin.utils.UpdateChecker;
+import com.craftersstaff.plugin.utils.PluginInfo;
 import com.craftersstaff.plugin.utils.ConsoleUtil;
 
 
@@ -50,7 +51,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-@SuppressWarnings("deprecation")
 public class CraftersStaffPlugin extends JavaPlugin {
     private static CraftersStaffPlugin instance;
     private Injector injector;
@@ -67,7 +67,6 @@ public class CraftersStaffPlugin extends JavaPlugin {
     private StaffGate staffGate;
     private RecordsClient records;
     private final StaffLocalState localState = new StaffLocalState();
-    private PlayerActionsMenuManager playerActionsMenuManager;
 
     public Injector getInjector() {
         return injector;
@@ -249,7 +248,7 @@ public class CraftersStaffPlugin extends JavaPlugin {
             pluginCommand.setAliases(allAliases);
 
             initialCommandNames.put(key, name.toLowerCase());
-            commandMap.register(getDescription().getName().toLowerCase(), pluginCommand);
+            commandMap.register(PluginInfo.name(this).toLowerCase(), pluginCommand);
             createdCommands.put(key, pluginCommand);
         }
 
@@ -323,7 +322,7 @@ public class CraftersStaffPlugin extends JavaPlugin {
                 }
                 case "craftersstaff": {
                     java.util.function.Consumer<org.bukkit.command.CommandSender> nameChangeNotifier = sender -> checkCommandNameChanges(sender);
-                    String version = getDescription().getVersion();
+                    String version = PluginInfo.version(this);
                     CraftersStaffCommand craftersStaffCommand = new CraftersStaffCommand(getConfigManager(), getStaffManager(), nameChangeNotifier, version);
                     pluginCommand.setExecutor(craftersStaffCommand);
                     pluginCommand.setTabCompleter(craftersStaffCommand);
@@ -345,7 +344,7 @@ public class CraftersStaffPlugin extends JavaPlugin {
 
             String name = getConfigManager().getConfig("commands").getString(key + ".name", key);
             initialCommandNames.put(key, name.toLowerCase());
-            commandMap.register(getDescription().getName().toLowerCase(), pluginCommand);
+            commandMap.register(PluginInfo.name(this).toLowerCase(), pluginCommand);
         }
     }
 
@@ -380,12 +379,7 @@ public class CraftersStaffPlugin extends JavaPlugin {
         getServer().getPluginManager().registerEvents(new StaffGuardListener(this), this);
         getServer().getPluginManager().registerEvents(new ChatListener(this), this);
         getServer().getPluginManager().registerEvents(new MiningListener(this), this);
-        // One manager for the whole plugin: it is a listener, so creating it per interaction used
-        // to register the same handler again and again.
-        playerActionsMenuManager = new PlayerActionsMenuManager(this);
-        getServer().getPluginManager().registerEvents(playerActionsMenuManager, this);
-        getServer().getPluginManager().registerEvents(new PlayerActionsListener(this), this);
-        
+
         // Inyectar y registrar MultiverseListener (NookureStaff DI)
         getServer().getPluginManager().registerEvents(injector.getInstance(MultiverseListener.class), this);
     }
@@ -550,10 +544,6 @@ public class CraftersStaffPlugin extends JavaPlugin {
         return injector.getInstance(ReportManager.class);
     }
 
-    public PlayerActionsMenuManager getPlayerActionsMenuManager() {
-        return playerActionsMenuManager;
-    }
-
     public UpdateChecker getUpdateChecker() {
         return injector.getInstance(UpdateChecker.class);
     }
@@ -627,7 +617,7 @@ public class CraftersStaffPlugin extends JavaPlugin {
      * ended up with a flattened configuration.</p>
      */
     private void runMigrations() {
-        String currentVersion = getDescription().getVersion();
+        String currentVersion = PluginInfo.version(this);
         String previousVersion = readVersionMarker();
 
         if (!currentVersion.equalsIgnoreCase(previousVersion)) {
@@ -636,16 +626,59 @@ public class CraftersStaffPlugin extends JavaPlugin {
         }
     }
 
+    /** Value used when {@code version.txt} is absent or unreadable. */
+    private static final String UNKNOWN_VERSION = "0.0.0";
+
+    /**
+     * Reads the version recorded in {@code version.txt}.
+     *
+     * <p>The file is a small keyed block rather than a bare number, so it can grow siblings
+     * later without a grammar change:</p>
+     *
+     * <pre>
+     * Plugins version:
+     * version: 3.0
+     * </pre>
+     *
+     * <p>The bare {@code 3.0} written by older builds is still understood: without that fallback
+     * every server that upgrades would read an empty marker and re-run its migrations.</p>
+     */
     private String readVersionMarker() {
         File marker = new File(getDataFolder(), "version.txt");
         if (!marker.isFile()) {
-            return "0.0.0";
+            return UNKNOWN_VERSION;
         }
         try {
-            return Files.readString(marker.toPath(), StandardCharsets.UTF_8).trim();
+            return parseVersionMarker(Files.readString(marker.toPath(), StandardCharsets.UTF_8));
         } catch (IOException unreadable) {
-            return "0.0.0";
+            return UNKNOWN_VERSION;
         }
+    }
+
+    /** Extracts the version from either the keyed block or the legacy bare value. */
+    private static String parseVersionMarker(String content) {
+        if (content == null || content.isBlank()) {
+            return UNKNOWN_VERSION;
+        }
+
+        for (String line : content.split("\\R")) {
+            String trimmed = line.trim();
+            int colon = trimmed.indexOf(':');
+            if (colon <= 0) {
+                continue;
+            }
+            if (!"version".equalsIgnoreCase(trimmed.substring(0, colon).trim())) {
+                continue;
+            }
+            String value = trimmed.substring(colon + 1).trim();
+            if (!value.isEmpty()) {
+                return value;
+            }
+        }
+
+        // Legacy marker: the file held nothing but the version string.
+        String bare = content.trim();
+        return bare.isEmpty() || bare.contains(":") ? UNKNOWN_VERSION : bare;
     }
 
     private void writeVersionMarker(String version) {
@@ -654,10 +687,24 @@ public class CraftersStaffPlugin extends JavaPlugin {
             if (!getDataFolder().exists() && !getDataFolder().mkdirs()) {
                 return;
             }
-            Files.writeString(marker.toPath(), version, StandardCharsets.UTF_8);
+            String content = "Plugins version:" + System.lineSeparator()
+                    + "version: " + version + System.lineSeparator();
+            Files.writeString(marker.toPath(), content, StandardCharsets.UTF_8);
         } catch (IOException unwritable) {
             ConsoleUtil.warn(this, "Could not write version.txt: " + unwritable.getMessage());
         }
+    }
+
+    /**
+     * The version this installation reports, read from {@code version.txt}.
+     *
+     * <p>The update checker compares against this value on purpose: the marker is what the
+     * operator sees on disk, so an admin who edits it is asking for a re-check, while
+     * {@code plugin.yml} only ever carries what the JAR was built with.</p>
+     */
+    public String getLocalVersion() {
+        String recorded = readVersionMarker();
+        return UNKNOWN_VERSION.equals(recorded) ? PluginInfo.version(this) : recorded;
     }
 
     private boolean isDebugEnabled() {
@@ -788,8 +835,8 @@ public class CraftersStaffPlugin extends JavaPlugin {
         String webMode = EnvironmentDetector.shouldSendWebDirectly() ? "DIRECT" : "PROXY_RELAY";
 
         ConsoleUtil.rule(this);
-        ConsoleUtil.brand(this, "CRAFTERSSTAFF", getDescription().getVersion());
-        ConsoleUtil.tagline(this, "Moderation suite for the Crafters ecosystem &8- &7by xUnknowns");
+        ConsoleUtil.brand(this, "CRAFTERSSTAFF", PluginInfo.version(this));
+        ConsoleUtil.tagline(this, "Moderation suite for the Crafters ecosystem &8- &7Crafters Development Intellectual Property");
         ConsoleUtil.rule(this);
         ConsoleUtil.field(this, "Environment", envColor + envLabel
                 + "&7 on &f" + Bukkit.getName() + " " + serverVersion());

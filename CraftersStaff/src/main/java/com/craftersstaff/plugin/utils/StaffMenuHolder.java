@@ -20,7 +20,6 @@ public final class StaffMenuHolder implements InventoryHolder {
         PLAYER_LIST,
         STAFF_LIST,
         STAFF_DETAIL,
-        PLAYER_ACTIONS,
         REPORTS,
         NOTES
     }

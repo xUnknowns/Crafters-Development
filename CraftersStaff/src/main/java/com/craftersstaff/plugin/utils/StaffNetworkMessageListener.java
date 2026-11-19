@@ -13,7 +13,6 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-@SuppressWarnings("deprecation")
 
 public class StaffNetworkMessageListener implements PluginMessageListener {
     public static final String CHANNEL = "craftersstaff:main";
@@ -301,7 +300,7 @@ public class StaffNetworkMessageListener implements PluginMessageListener {
              DataOutputStream out = new DataOutputStream(byteOut)) {
             out.writeUTF("BACKEND_HELLO");
             out.writeUTF(getServerName());
-            out.writeUTF(plugin.getDescription().getVersion());
+            out.writeUTF(PluginInfo.version(plugin));
             transmit(byteOut.toByteArray());
         } catch (IOException ignored) {}
     }

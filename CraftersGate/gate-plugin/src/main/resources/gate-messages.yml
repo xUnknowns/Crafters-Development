@@ -20,3 +20,18 @@ gate:
     interaction_locked: '&cYou cannot modify the world right now.'
     # Sent when a chat envelope arrives with the CHAT_LOCKED flag set.
     chat_locked: '&cYou cannot speak right now.'
+
+# --------------------------------------------------------------------------
+#  Update relay
+# --------------------------------------------------------------------------
+# CraftersStaff finds a new build on one server and pushes a frame onto the
+# 'craftersstaff:main' channel; the proxy forwards it and every other backend
+# repeats it to its own operators through these two lines. The origin server
+# is skipped, because CraftersStaff already told its own players.
+#
+# The tag is part of the text: the notice must read as CraftersStaff speaking,
+# not as CraftersGate speaking about CraftersStaff.
+update:
+  available: '&8[&6CraftersStaff&8] &eA newer build is out: &a%new% &7- this network runs &f%current%&7.'
+  download: '&8[&b&lDownload&8] &7%url%'
+

@@ -10,7 +10,7 @@
     <packaging>jar</packaging>
 
     <name>CraftersStaff</name>
-    <description>Plugin de manejo de staff</description>
+    <description>Moderation suite for the Crafters ecosystem - Crafters Development intellectual property</description>
 
     <properties>
         <java.version>17</java.version>

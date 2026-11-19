@@ -58,7 +58,7 @@ public class StaffMenuListener implements Listener {
         if (item == null) return;
         
         // Back Button by slot or name/material (supports basehead)
-        int backSlot = plugin.getConfigManager().getConfig("menus/staff_list").getInt("items.back-button.slot", 49);
+        int backSlot = plugin.getConfigManager().getConfig("menus/staff_list").getInt("items.back-button.slot", 53);
         if (event.getSlot() == backSlot) {
             player.closeInventory();
             return;
@@ -177,50 +177,11 @@ public class StaffMenuListener implements Listener {
     }
 
     private void handlePlayerListClick(InventoryClickEvent event, Player player) {
-        ItemStack item = event.getCurrentItem();
-        if (item == null) return;
-
-        // Back Button for player list by slot
-        int backSlot = plugin.getConfigManager().getConfig("menus/player_list").getInt("items.back-button.slot", 49);
+        // The player list is read-only on purpose: the heads show who is online and carry no
+        // actions at all. Only the close button in the bottom-right corner does anything.
+        int backSlot = plugin.getConfigManager().getConfig("menus/player_list").getInt("items.back-button.slot", 53);
         if (event.getSlot() == backSlot) {
             player.closeInventory();
-            return;
-        }
-
-        Material headMat = VersionUtils.getMaterial("PLAYER_HEAD", "SKULL_ITEM");
-        if (item.getType() == headMat) {
-            SkullMeta meta = (SkullMeta) item.getItemMeta();
-            if (meta == null) return;
-            
-            String playerName = null;
-            if (!VersionUtils.isLegacy()) {
-                 org.bukkit.OfflinePlayer op = meta.getOwningPlayer();
-                 if (op != null) playerName = op.getName();
-            } else {
-                 playerName = getLegacyOwner(meta);
-            }
-            
-            if (playerName == null) playerName = org.bukkit.ChatColor.stripColor(meta.getDisplayName());
-            
-            Player target = Bukkit.getPlayer(playerName);
-            if (target == null) {
-                player.sendMessage(plugin.getConfigManager().getMessage("general.player-not-found"));
-                return;
-            }
-            
-            if (target.equals(player)) {
-                player.sendMessage(plugin.getConfigManager().getMessage("general.self-action-error"));
-                return;
-            }
-
-            // Any click opens the player actions menu
-            if (!player.hasPermission("craftersstaff.players.actions")) {
-                player.sendMessage(plugin.getConfigManager().getMessage("general.no-permission"));
-                return;
-            }
-            
-            // Open player actions menu
-            plugin.getPlayerActionsMenuManager().openMenu(player, target);
         }
     }
 

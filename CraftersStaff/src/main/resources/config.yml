@@ -227,9 +227,22 @@ features:
   # ------------------------------------------------------------------------
   #  Updates
   # ------------------------------------------------------------------------
+  # The local side of the comparison is version.txt in the plugin folder: it
+  # holds the build this installation runs, so an admin can always read the
+  # answer off the disk. The remote side comes from Modrinth (project UAUjFHnX).
   update-checker:
     enabled: true
+
+    # Chat notice to operators and to the permission below.
     notify-admins: true
+
+    # Declared in plugin.yml. Holders are warned alongside operators; change it
+    # only if your permission layout uses a different node.
+    permission: "craftersstaff.update.notify"
+
+    # CraftersGate repeats the notice on the other servers of the network. It
+    # always skips the server that found the update, so nobody reads it twice.
+    relay-through-gate: true
 
   # ------------------------------------------------------------------------
   #  Discord webhooks

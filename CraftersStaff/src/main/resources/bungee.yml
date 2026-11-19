@@ -1,5 +1,5 @@
 name: CraftersStaff
 main: com.craftersstaff.proxy.bungee.CraftersStaffBungee
 version: '${project.version}'
-author: xUnknowns
+author: Crafters Development
 description: Staff management for a BungeeCord network

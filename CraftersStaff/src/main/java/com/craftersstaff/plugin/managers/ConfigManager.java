@@ -1,6 +1,7 @@
 package com.craftersstaff.plugin.managers;
 
 import com.craftersstaff.plugin.CraftersStaffPlugin;
+import com.craftersstaff.plugin.utils.PluginInfo;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 
@@ -17,7 +18,6 @@ import com.google.inject.Inject;
 import com.google.inject.Singleton;
 
 @Singleton
-@SuppressWarnings("deprecation")
 public class ConfigManager {
 
     private final CraftersStaffPlugin plugin;
@@ -56,14 +56,12 @@ public class ConfigManager {
         saveResourceIfNotExists("menus/notes.yml");
         saveResourceIfNotExists("menus/staff_detail.yml");
         saveResourceIfNotExists("menus/reports.yml");
-        saveResourceIfNotExists("menus/player_actions.yml");
-        
+
         configs.put("menus/staff_list", YamlConfiguration.loadConfiguration(new File(plugin.getDataFolder(), "menus/staff_list.yml")));
         configs.put("menus/player_list", YamlConfiguration.loadConfiguration(new File(plugin.getDataFolder(), "menus/player_list.yml")));
         configs.put("menus/notes", YamlConfiguration.loadConfiguration(new File(plugin.getDataFolder(), "menus/notes.yml")));
         configs.put("menus/staff_detail", YamlConfiguration.loadConfiguration(new File(plugin.getDataFolder(), "menus/staff_detail.yml")));
         configs.put("menus/reports", YamlConfiguration.loadConfiguration(new File(plugin.getDataFolder(), "menus/reports.yml")));
-        configs.put("menus/player_actions", YamlConfiguration.loadConfiguration(new File(plugin.getDataFolder(), "menus/player_actions.yml")));
     }
 
     private void loadCommandsConfig() {
@@ -104,7 +102,6 @@ public class ConfigManager {
         updateFileWithMerge("menus/notes.yml");
         updateFileWithMerge("menus/staff_detail.yml");
         updateFileWithMerge("menus/reports.yml");
-        updateFileWithMerge("menus/player_actions.yml");
         updateFileWithMerge("commands.yml");
         if (configsUpdated) {
             com.craftersstaff.plugin.utils.ConsoleUtil.info(plugin, "Configuration files were updated to include new options without losing your changes.");
@@ -122,6 +119,13 @@ public class ConfigManager {
         
         FileConfiguration defConfig = YamlConfiguration.loadConfiguration(
                 new InputStreamReader(defConfigStream, StandardCharsets.UTF_8));
+
+        // A menu whose on-disk layout predates the shipped one is replaced before the merge, so
+        // the merge only has to add the keys the new layout brings.
+        boolean refreshed = refreshLayout(fileName, file, fileConfig, defConfig);
+        if (refreshed) {
+            fileConfig = YamlConfiguration.loadConfiguration(file);
+        }
         
         StringBuilder appended = new StringBuilder();
         boolean changed = false;
@@ -153,7 +157,7 @@ public class ConfigManager {
             try (FileWriter writer = new FileWriter(file, StandardCharsets.UTF_8, true)) {
                 writer.write("\n");
                 writer.write("# ==========================================================================\n");
-                writer.write("#  New options added by CraftersStaff " + plugin.getDescription().getVersion() + "\n");
+                writer.write("#  New options added by CraftersStaff " + PluginInfo.version(plugin) + "\n");
                 writer.write("# --------------------------------------------------------------------------\n");
                 writer.write("#  These keys were missing from your copy and took their default value.\n");
                 writer.write("#  They work from here, but feel free to move them into the section they\n");
@@ -163,7 +167,9 @@ public class ConfigManager {
             } catch (IOException e) {
                 com.craftersstaff.plugin.utils.ConsoleUtil.error(plugin, "Error merging/updating " + fileName + ": " + e.getMessage());
             }
-            
+        }
+
+        if (changed || refreshed) {
             if (fileName.equals("config.yml")) {
                 configs.put("config", fileConfig);
             } else if (fileName.equals("messages.yml")) {
@@ -174,6 +180,46 @@ public class ConfigManager {
                 configs.put(fileName.replace(".yml", ""), fileConfig);
             }
             configsUpdated = true;
+        }
+    }
+
+    /**
+     * Replaces a menu file whose layout predates the shipped one.
+     *
+     * <p>The action bar moved to the left column and the close button to the bottom-right corner,
+     * so an old file would keep upgraded servers on a layout the plugin no longer draws. The old
+     * copy is kept next to the new one as {@code <name>.old.yml} rather than deleted.</p>
+     *
+     * @return {@code true} when the file was replaced and has to be read again
+     */
+    private boolean refreshLayout(String fileName, File file, FileConfiguration fileConfig, FileConfiguration defConfig) {
+        if (!fileName.startsWith("menus/")) {
+            return false;
+        }
+
+        int shipped = defConfig.getInt("layout-version", 0);
+        if (shipped <= 0) {
+            return false;
+        }
+
+        int installed = fileConfig.getInt("layout-version", 0);
+        if (installed >= shipped) {
+            return false;
+        }
+
+        File backup = new File(file.getParentFile(), file.getName().replace(".yml", "") + ".old.yml");
+        try {
+            java.nio.file.Files.move(file.toPath(), backup.toPath(),
+                    java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            plugin.saveResource(fileName, true);
+            com.craftersstaff.plugin.utils.ConsoleUtil.info(plugin, "The layout of " + fileName
+                    + " changed (now " + shipped + "). A fresh copy was written and your old file is "
+                    + backup.getName() + ".");
+            return true;
+        } catch (IOException | RuntimeException failed) {
+            com.craftersstaff.plugin.utils.ConsoleUtil.error(plugin,
+                    "Could not refresh " + fileName + ": " + failed.getMessage());
+            return false;
         }
     }
 
@@ -199,10 +245,13 @@ public class ConfigManager {
                 || path.startsWith("help.") || path.startsWith("freeze.")
                 || path.startsWith("alerts.") || path.startsWith("network.")
                 || path.startsWith("staff-chat.") || path.startsWith("reports.")
-                || path.endsWith(".format") || path.endsWith(".name") || path.endsWith(".lore");
+                || path.endsWith(".format") || path.endsWith(".name") || path.endsWith(".lore")
+                // The update notice prints its own anchor on the line above; the clickable
+                // button must not repeat the chat prefix.
+                || path.equals("general.update-available-button");
             
             // Replace built-in plugin placeholders
-            message = message.replace("%craftersstaff_version%", plugin.getDescription().getVersion());
+            message = message.replace("%craftersstaff_version%", PluginInfo.version(plugin));
             
             // Format message first (MiniMessage tags), then prepend already-formatted prefix
             String formattedMessage = com.craftersstaff.utils.MessageUtils.formatColors(message);

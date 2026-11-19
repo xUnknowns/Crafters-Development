@@ -1,6 +1,8 @@
 package com.craftersgate.plugin.bus;
 
 import com.craftersgate.plugin.GateConsole;
+import com.craftersgate.plugin.actuator.GateMessages;
+import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
@@ -15,7 +17,7 @@ import java.util.UUID;
 import java.util.logging.Logger;
 
 /**
- * Executes CraftersStaff commands that arrive from the proxy.
+ * Executes CraftersStaff commands that arrive from the proxy, and relays its update notices.
  *
  * <p>When CraftersStaff is installed on the proxy only, the backend has no command catalogue at
  * all. Gate already lives on every backend, so it borrows the last hop: the proxy resolves the
@@ -25,6 +27,11 @@ import java.util.logging.Logger;
  * <p>A command is run as the staff member when it is local, and on the console when the staff
  * member stayed on another backend and the command targets a player here. Unknown command names
  * are dropped: the channel is an internal bridge, not a remote console.</p>
+ *
+ * <p>The same channel carries {@link #UPDATE_NOTICE}: one server finding a newer CraftersStaff
+ * build tells the rest of the network through Gate, which is the only component present on every
+ * backend. The origin server is skipped by name, so the notice is never printed twice on one
+ * machine.</p>
  */
 public final class StaffCommandBridge implements PluginMessageListener {
 
@@ -32,6 +39,13 @@ public final class StaffCommandBridge implements PluginMessageListener {
     public static final String CHANNEL = "craftersstaff:main";
 
     public static final String COMMAND_REQUEST = "COMMAND_REQUEST";
+
+    /**
+     * A newer CraftersStaff build was found on another server.
+     *
+     * <p>Body: {@code Text(originServer), Text(permission), Text(current), Text(latest), Text(url)}.</p>
+     */
+    public static final String UPDATE_NOTICE = "UPDATE_NOTICE";
 
     /** Canonical names and aliases declared by CraftersStaff in {@code commands.yml}. */
     private static final Set<String> ALLOWED = Set.of(
@@ -51,16 +65,19 @@ public final class StaffCommandBridge implements PluginMessageListener {
 
     private final Plugin plugin;
     private final Logger logger;
+    private final GateMessages messages;
     private int rejected;
 
-    private StaffCommandBridge(Plugin plugin, Logger logger) {
+    private StaffCommandBridge(Plugin plugin, Logger logger, GateMessages messages) {
         this.plugin = plugin;
         this.logger = logger;
+        this.messages = messages;
     }
 
     /** Registers the bridge. Only meaningful on a backend without a local CraftersStaff. */
     public static void install(Plugin plugin) {
-        StaffCommandBridge bridge = new StaffCommandBridge(plugin, plugin.getLogger());
+        StaffCommandBridge bridge = new StaffCommandBridge(plugin, plugin.getLogger(),
+                GateMessages.load(plugin.getClass().getClassLoader(), plugin.getLogger()));
         plugin.getServer().getMessenger().registerIncomingPluginChannel(plugin, CHANNEL, bridge);
         GateConsole.info(plugin.getLogger(), "Staff command bridge listening on " + CHANNEL + ".");
     }
@@ -72,19 +89,61 @@ public final class StaffCommandBridge implements PluginMessageListener {
         }
         try (DataInputStream in = new DataInputStream(new ByteArrayInputStream(message))) {
             String subChannel = in.readUTF();
-            if (!COMMAND_REQUEST.equals(subChannel)) {
+            if (COMMAND_REQUEST.equals(subChannel)) {
+                String executorId = in.readUTF();
+                String executorName = in.readUTF();
+                String line = in.readUTF();
+                execute(executorId, executorName, line);
                 return;
             }
-            String executorId = in.readUTF();
-            String executorName = in.readUTF();
-            String line = in.readUTF();
-            execute(executorId, executorName, line);
+            if (UPDATE_NOTICE.equals(subChannel)) {
+                announceUpdate(in.readUTF(), in.readUTF(), in.readUTF(), in.readUTF(), in.readUTF());
+            }
         } catch (IOException | RuntimeException malformed) {
             rejected++;
             if (rejected % REPORT_EVERY == 1) {
                 GateConsole.debug(logger, "Discarded " + rejected + " malformed staff frames: " + malformed);
             }
         }
+    }
+
+    /**
+     * Repeats the notice to the operators of <em>this</em> server.
+     *
+     * <p>Skipped when this server is the origin: CraftersStaff already told its own players, and
+     * two identical lines in one chat is how an operator learns to ignore update notices.</p>
+     */
+    private void announceUpdate(String origin, String permission, String current, String latest, String url) {
+        if (serverIdentity().equals(origin)) {
+            GateConsole.debug(logger, "Update notice returned to its origin; not repeating it here.");
+            return;
+        }
+
+        Component notice = messages.renderBare("update.available", "%new%", latest, "%current%", current);
+        Component download = messages.renderBare("update.download", "%url%", url);
+
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            int told = 0;
+            for (Player online : Bukkit.getOnlinePlayers()) {
+                if (!online.isOp() && !online.hasPermission(permission)) {
+                    continue;
+                }
+                online.sendMessage(notice);
+                online.sendMessage(download);
+                told++;
+            }
+            GateConsole.debug(logger, "Update notice repeated to " + told + " operator(s) here.");
+        });
+    }
+
+    /**
+     * This server as CraftersStaff names it when it publishes the notice.
+     *
+     * <p>The port is part of the identity: every Paper backend reports the same
+     * {@code getName()}, so the name alone cannot tell two of them apart.</p>
+     */
+    private static String serverIdentity() {
+        return Bukkit.getServer().getName() + "#" + Bukkit.getPort();
     }
 
     private void execute(String executorId, String executorName, String line) {

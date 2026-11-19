@@ -78,6 +78,34 @@ public final class GateMessages {
         return SERIALIZER.deserialize(prefix + raw(key));
     }
 
+    /**
+     * Same as {@link #render(String)}, with {@code %placeholder%} pairs filled first.
+     *
+     * <p>Pairs are passed as {@code "%key%", "value"} so a caller cannot silently swap two
+     * arguments and print a version where the URL belongs.</p>
+     */
+    public Component render(String key, String... placeholders) {
+        return SERIALIZER.deserialize(prefix + fill(raw(key), placeholders));
+    }
+
+    /**
+     * Renders a key <em>without</em> the CraftersGate prefix.
+     *
+     * <p>Used by the lines that already carry their own tag: an update notice delivered on behalf
+     * of a satellite must read as that satellite, not as CraftersGate speaking about it.</p>
+     */
+    public Component renderBare(String key, String... placeholders) {
+        return SERIALIZER.deserialize(fill(raw(key), placeholders));
+    }
+
+    private static String fill(String text, String... placeholders) {
+        for (int index = 0; index + 1 < placeholders.length; index += 2) {
+            String value = placeholders[index + 1];
+            text = text.replace(placeholders[index], value == null ? "" : value);
+        }
+        return text;
+    }
+
     /** Raw text behind {@code key}, or the key itself when it is not configured. */
     public String raw(String key) {
         Objects.requireNonNull(key, "key");

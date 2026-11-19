@@ -2,6 +2,7 @@ package com.craftersstaff.plugin.placeholders;
 
 import com.craftersstaff.plugin.CraftersStaffPlugin;
 import com.craftersstaff.plugin.managers.StaffManager;
+import com.craftersstaff.plugin.utils.PluginInfo;
 import me.clip.placeholderapi.expansion.PlaceholderExpansion;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
@@ -9,7 +10,6 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Locale;
-@SuppressWarnings("deprecation")
 
 public class CraftersStaffExpansion extends PlaceholderExpansion {
 
@@ -28,12 +28,12 @@ public class CraftersStaffExpansion extends PlaceholderExpansion {
 
     @Override
     public @NotNull String getAuthor() {
-        return String.join(", ", plugin.getDescription().getAuthors());
+        return String.join(", ", PluginInfo.authors(plugin));
     }
 
     @Override
     public @NotNull String getVersion() {
-        return plugin.getDescription().getVersion();
+        return PluginInfo.version(plugin);
     }
 
     @Override

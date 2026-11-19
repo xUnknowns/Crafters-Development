@@ -4,7 +4,7 @@
     "version": "${project.version}",
     "description": "Staff management for a whole network, driven by the CraftersGate core",
     "url": "https://craftersdevelopment.pages.dev/",
-    "authors": ["xUnknowns"],
+    "authors": ["Crafters Development"],
     "dependencies": [
         {
             "id": "craftersgate",

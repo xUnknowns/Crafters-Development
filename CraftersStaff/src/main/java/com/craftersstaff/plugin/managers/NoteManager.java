@@ -270,7 +270,7 @@ public class NoteManager {
             for (String line : menuConfig.getStringList("items.previous-page.lore")) {
                 lore.add(ColorUtils.translate(line.replace("%craftersstaff_prev_page%", String.valueOf(page))));
             }
-            inv.setItem(menuConfig.getInt("items.previous-page.slot", 48), createItem(VersionUtils.getMaterial(mat, "ARROW"), name, lore));
+            inv.setItem(menuConfig.getInt("items.previous-page.slot", 18), createItem(VersionUtils.getMaterial(mat, "ARROW"), name, lore));
         }
 
         if (page < data.totalPages() - 1 && menuConfig.contains("items.next-page")) {
@@ -281,7 +281,7 @@ public class NoteManager {
             for (String line : menuConfig.getStringList("items.next-page.lore")) {
                 lore.add(ColorUtils.translate(line.replace("%craftersstaff_next_page%", String.valueOf(page + 2))));
             }
-            inv.setItem(menuConfig.getInt("items.next-page.slot", 50), createItem(VersionUtils.getMaterial(mat, "ARROW"), name, lore));
+            inv.setItem(menuConfig.getInt("items.next-page.slot", 27), createItem(VersionUtils.getMaterial(mat, "ARROW"), name, lore));
         }
 
         if (menuConfig.contains("items.close-button")) {
@@ -291,7 +291,7 @@ public class NoteManager {
             for (String line : menuConfig.getStringList("items.close-button.lore")) {
                 lore.add(ColorUtils.translate(line));
             }
-            inv.setItem(menuConfig.getInt("items.close-button.slot", 49), createItem(VersionUtils.getMaterial(mat, "ARROW"), name, lore));
+            inv.setItem(menuConfig.getInt("items.close-button.slot", 53), createItem(VersionUtils.getMaterial(mat, "ARROW"), name, lore));
         }
 
         player.openInventory(inv);

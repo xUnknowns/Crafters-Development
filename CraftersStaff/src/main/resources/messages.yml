@@ -32,6 +32,8 @@ general:
   reload-error: "<#ff5555>» <gray>Reload failed. Check the console for the reason."
   command-restart-required: "<#ff5555>» <gray>Command names changed. Restart the server for them to apply."
   update-available: "<#f5b841>» <gray>A new CraftersStaff build is out: <white>%craftersstaff_new%</white> (you run <white>%craftersstaff_current%</white>)."
+  # Second line of the notice. It is clickable and opens %craftersstaff_url%.
+  update-available-button: "<#f5b841><b>» Download</b> <gray>click to open <white>%craftersstaff_url%</white>"
 
 # --------------------------------------------------------------------------
 #  Staff mode
@@ -131,15 +133,6 @@ notes:
     exists-error: "<#ff5555>» <gray>A request for this note is already pending."
     none: "<#ff5555>» <gray>You have no pending note request."
   self-note-error: "<#ff5555>» <gray>You cannot leave a note about yourself."
-
-# --------------------------------------------------------------------------
-#  Menu actions
-# --------------------------------------------------------------------------
-menu-actions:
-  target-offline: "<#ff5555>» <gray>That player is no longer online."
-  kill-success: "<#55ff55>» <gray>You killed <white>%craftersstaff_target%</white>."
-  ban-success: "<#55ff55>» <gray><white>%craftersstaff_target%</white> has been banned."
-  ban-no-plugin: "<#ff5555>» <gray>No ban plugin found. Install <white>LiteBans</white>, <white>LibertyBans</white> or <white>AdvancedBan</white>."
 
 # --------------------------------------------------------------------------
 #  Random teleport

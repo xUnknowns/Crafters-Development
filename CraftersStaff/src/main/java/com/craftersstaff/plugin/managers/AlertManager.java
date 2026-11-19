@@ -80,7 +80,12 @@ public class AlertManager {
                 plugin.getStaffNetworkMessageListener().sendStaffBroadcast(permission, line, false);
             }
         } else if (ALL.equals(audience)) {
-            Bukkit.broadcastMessage(line);
+            // Bukkit.broadcastMessage is deprecated in favour of Adventure; an explicit send keeps
+            // the same audience (players plus console) and works on every supported version.
+            for (Player online : Bukkit.getOnlinePlayers()) {
+                online.sendMessage(line);
+            }
+            Bukkit.getConsoleSender().sendMessage(line);
         }
 
         shipWebhook(kind, playerName, values, serverName);

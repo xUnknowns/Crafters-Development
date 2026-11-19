@@ -32,8 +32,8 @@ import java.util.Map;
     id = "craftersstaff",
     name = "CraftersStaff-Proxy",
     version = "3.0",
-    description = "CraftersStaff Proxy Bridge for Velocity",
-    authors = {"xUnknowns"}
+    description = "CraftersStaff Proxy Bridge for Velocity - Crafters Development intellectual property",
+    authors = {"Crafters Development"}
 )
 public class CraftersStaffVelocity {
 

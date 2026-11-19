@@ -4,11 +4,15 @@ import com.craftersgate.api.wire.GateDecision;
 import com.craftersgate.api.wire.GateEnvelope;
 import com.craftersgate.api.wire.GateWire;
 import com.craftersstaff.plugin.managers.ConfigManager;
+import org.bukkit.Bukkit;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.java.JavaPlugin;
 
+import java.io.ByteArrayOutputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.util.concurrent.atomic.AtomicLong;
@@ -37,6 +41,16 @@ public final class StaffGate {
     /** The previous mining listener used this permission to skip a miner entirely. */
     private static final String ALERT_BYPASS_PERMISSION = "craftersstaff.alerts.bypass";
 
+    /**
+     * Channel CraftersGate already listens on. Gate uses it for the command bridge, so the update
+     * notice borrows the same pipe instead of adding a second registration.
+     */
+    private static final String BUS_CHANNEL = "craftersstaff:main";
+
+    /** Sub-channel of the update notice, answered by {@code StaffCommandBridge} on the other servers. */
+    public static final String UPDATE_NOTICE = "UPDATE_NOTICE";
+
+    private final JavaPlugin plugin;
     private final Object transport;
     private final Method exchange;
     private final Logger logger;
@@ -48,8 +62,9 @@ public final class StaffGate {
     /** The string the Rust core answered the handshake with; the startup block prints it. */
     private String greeting = PLUGIN_NAME;
 
-    private StaffGate(Object transport, Method exchange, Logger logger, ConfigManager config,
-                      StaffLocalState state) {
+    private StaffGate(JavaPlugin plugin, Object transport, Method exchange, Logger logger,
+                      ConfigManager config, StaffLocalState state) {
+        this.plugin = plugin;
         this.transport = transport;
         this.exchange = exchange;
         this.logger = logger;
@@ -89,7 +104,7 @@ public final class StaffGate {
             }
 
             Method method = transportType.getMethod("exchange", byte[].class);
-            StaffGate bridge = new StaffGate(provider, method, logger, config, state);
+            StaffGate bridge = new StaffGate(plugin, provider, method, logger, config, state);
 
             String answer = bridge.ping(gate);
             bridge.greeting = answer == null ? PLUGIN_NAME : answer;
@@ -227,6 +242,59 @@ public final class StaffGate {
     /** Envelope for a kind whose payload the caller adds. */
     public GateEnvelope envelope(int kind, Player subject) {
         return GateEnvelope.of(kind, subject.getUniqueId()).withFlags(flags(subject));
+    }
+
+    /**
+     * Hands the update notice to CraftersGate so the other servers of the network hear about it.
+     *
+     * <p>Staff has already told the players it can see; this frame names this server precisely so
+     * Gate skips it there, which is what keeps the notice from being printed twice on one box.
+     * Every other backend receives it and repeats it to its own operators.</p>
+     *
+     * <p>Delivery needs one online connection to travel on, which plugin messaging makes the only
+     * option. With nobody online the notice is pointless anyway, so the call is a no-op.</p>
+     *
+     * @return {@code true} when the frame left this server
+     */
+    public boolean relayUpdateNotice(String permission, String current, String latest, String url) {
+        Player carrier = Bukkit.getOnlinePlayers().stream().findFirst().orElse(null);
+        if (carrier == null) {
+            return false;
+        }
+
+        ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+        try (DataOutputStream out = new DataOutputStream(buffer)) {
+            out.writeUTF(UPDATE_NOTICE);
+            out.writeUTF(serverIdentity());
+            out.writeUTF(permission == null ? "" : permission);
+            out.writeUTF(current);
+            out.writeUTF(latest);
+            out.writeUTF(url);
+        } catch (IOException impossible) {
+            logger.log(Level.FINE, PREFIX + "Could not build the update notice frame", impossible);
+            return false;
+        }
+
+        try {
+            carrier.sendPluginMessage(plugin, BUS_CHANNEL, buffer.toByteArray());
+            logger.log(Level.FINE, PREFIX + "Update notice relayed to CraftersGate.");
+            return true;
+        } catch (RuntimeException unsupported) {
+            // A standalone install has no proxy to forward the frame; the local notice stands.
+            logger.log(Level.FINE, PREFIX + "Update notice not relayed: " + unsupported.getMessage());
+            return false;
+        }
+    }
+
+    /**
+     * This server as the rest of the suite names it.
+     *
+     * <p>Matches {@code BackendBus} on the Gate side. The port is part of the identity because
+     * every Paper backend reports the same {@code getName()}, so the name alone cannot tell two
+     * of them apart.</p>
+     */
+    private static String serverIdentity() {
+        return Bukkit.getServer().getName() + "#" + Bukkit.getPort();
     }
 
     /**

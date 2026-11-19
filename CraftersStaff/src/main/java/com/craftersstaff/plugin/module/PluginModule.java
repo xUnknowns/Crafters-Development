@@ -60,12 +60,12 @@ public class PluginModule extends AbstractModule {
     }
 
     /**
-     * UpdateChecker requiere un segundo parámetro (resourceId) que Guice no puede
-     * inyectar automáticamente. Usamos @Provides para crearlo manualmente.
+     * UpdateChecker reads the local version from {@code version.txt} at runtime, so it needs
+     * nothing but the plugin instance.
      */
     @Provides
     @Singleton
     public UpdateChecker provideUpdateChecker(CraftersStaffPlugin plugin) {
-        return new UpdateChecker(plugin, 132281);
+        return new UpdateChecker(plugin);
     }
 }

@@ -10,7 +10,7 @@
     <packaging>pom</packaging>
 
     <name>CraftersGate</name>
-    <description>Translation layer and native Rust core for Crafters satellite plugins</description>
+    <description>Translation layer and native Rust core for Crafters satellite plugins - Crafters Development intellectual property</description>
     <url>https://craftersdevelopment.pages.dev/</url>
 
     <modules>
