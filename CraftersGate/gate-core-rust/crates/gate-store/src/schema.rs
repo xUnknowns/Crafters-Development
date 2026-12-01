@@ -66,6 +66,32 @@ const SQLITE: &[&str] = &[
         server_type TEXT NOT NULL,\
         created_at INTEGER NOT NULL,\
         expires_at INTEGER NOT NULL)",
+    "CREATE TABLE IF NOT EXISTS craftersban_punishments (\
+        id INTEGER PRIMARY KEY AUTOINCREMENT,\
+        type_id INTEGER NOT NULL DEFAULT 0,\
+        uuid TEXT,\
+        name TEXT,\
+        ip TEXT,\
+        type TEXT NOT NULL,\
+        reason TEXT,\
+        staff_uuid TEXT,\
+        staff_name TEXT,\
+        server TEXT,\
+        duration INTEGER NOT NULL,\
+        start_time INTEGER NOT NULL,\
+        end_time INTEGER NOT NULL,\
+        active INTEGER NOT NULL DEFAULT 1,\
+        silent INTEGER NOT NULL DEFAULT 0,\
+        removed_by TEXT,\
+        removed_at INTEGER)",
+    "CREATE INDEX IF NOT EXISTS idx_cb_punishments_uuid ON craftersban_punishments (uuid, type, active)",
+    "CREATE INDEX IF NOT EXISTS idx_cb_punishments_ip ON craftersban_punishments (ip, type, active)",
+    "CREATE TABLE IF NOT EXISTS craftersban_player_ips (\
+        uuid TEXT NOT NULL,\
+        name TEXT NOT NULL,\
+        ip TEXT NOT NULL,\
+        last_seen INTEGER NOT NULL,\
+        PRIMARY KEY (uuid, ip))",
 ];
 
 const MYSQL: &[&str] = &[
@@ -123,6 +149,32 @@ const MYSQL: &[&str] = &[
         server_type VARCHAR(20) NOT NULL,\
         created_at BIGINT NOT NULL,\
         expires_at BIGINT NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+    "CREATE TABLE IF NOT EXISTS craftersban_punishments (\
+        id INT NOT NULL PRIMARY KEY AUTO_INCREMENT,\
+        type_id INT NOT NULL DEFAULT 0,\
+        uuid VARCHAR(36),\
+        name VARCHAR(16),\
+        ip VARCHAR(45),\
+        type VARCHAR(16) NOT NULL,\
+        reason TEXT,\
+        staff_uuid VARCHAR(36),\
+        staff_name VARCHAR(16),\
+        server VARCHAR(32),\
+        duration BIGINT NOT NULL,\
+        start_time BIGINT NOT NULL,\
+        end_time BIGINT NOT NULL,\
+        active BOOLEAN NOT NULL DEFAULT 1,\
+        silent BOOLEAN NOT NULL DEFAULT 0,\
+        removed_by VARCHAR(36),\
+        removed_at BIGINT,\
+        KEY idx_cb_punishments_uuid (uuid, type, active),\
+        KEY idx_cb_punishments_ip (ip, type, active)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+    "CREATE TABLE IF NOT EXISTS craftersban_player_ips (\
+        uuid VARCHAR(36) NOT NULL,\
+        name VARCHAR(16) NOT NULL,\
+        ip VARCHAR(45) NOT NULL,\
+        last_seen BIGINT NOT NULL,\
+        PRIMARY KEY (uuid, ip)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
 ];
 
 /// Statements that create every table this domain touches.
@@ -158,6 +210,22 @@ pub fn staff_data_upsert(backend: Backend) -> &'static str {
              VALUES (?, ?, ?, ?, ?) ON CONFLICT(uuid) DO UPDATE SET \
              staff_mode = excluded.staff_mode, vanish_mode = excluded.vanish_mode, \
              freeze_mode = excluded.freeze_mode, server_name = excluded.server_name"
+        }
+    }
+}
+
+/// Portable upsert for `craftersban_player_ips`.
+pub fn player_ip_upsert(backend: Backend) -> &'static str {
+    match backend {
+        Backend::MySql => {
+            "INSERT INTO craftersban_player_ips (uuid, name, ip, last_seen) \
+             VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE \
+             name = VALUES(name), last_seen = VALUES(last_seen)"
+        }
+        Backend::Sqlite => {
+            "INSERT INTO craftersban_player_ips (uuid, name, ip, last_seen) \
+             VALUES (?, ?, ?, ?) ON CONFLICT(uuid, ip) DO UPDATE SET \
+             name = excluded.name, last_seen = excluded.last_seen"
         }
     }
 }

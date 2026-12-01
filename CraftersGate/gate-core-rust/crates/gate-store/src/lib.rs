@@ -11,6 +11,7 @@
 //! * Identifiers are assigned inside a transaction that bumps a counter row first, so two servers
 //!   sharing one database can never hand out the same `numeric_id`.
 
+pub mod ban;
 pub mod config;
 pub mod events;
 pub mod notes;

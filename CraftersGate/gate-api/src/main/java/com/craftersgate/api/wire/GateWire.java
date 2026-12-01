@@ -370,4 +370,139 @@ public final class GateWire {
             throw new AssertionError("No instances.");
         }
     }
+
+    /**
+     * Conditions the satellite pre-resolves for the CraftersBan domain.
+     *
+     * <p>Bits start at 16 so they share a word with {@link Flags} and {@link StaffFlags}.</p>
+     */
+    public static final class BanFlags {
+        /** Actor has {@code craftersban.bypass}. */
+        public static final int BYPASS_PROTECT = 1 << 16;
+        /** Actor has {@code craftersban.bypass.protection}. */
+        public static final int BYPASS_LIST_PROTECT = 1 << 17;
+        /** Target has {@code craftersban.player.protect}. */
+        public static final int TARGET_PROTECTED = 1 << 18;
+        /** Target is in {@code protected-players} list. */
+        public static final int TARGET_LIST_PROTECTED = 1 << 19;
+        /** Subject has {@code craftersban.lockdown.bypass}. */
+        public static final int LOCKDOWN_BYPASS = 1 << 20;
+        /** Subject has {@code craftersban.mutechat.bypass}. */
+        public static final int MUTECHAT_BYPASS = 1 << 21;
+        /** Subject is immune to shadowban restrictions. */
+        public static final int SHADOWBAN_IMMUNE = 1 << 22;
+
+        private BanFlags() {
+            throw new AssertionError("No instances.");
+        }
+    }
+
+    /** Punishment types mirrored from {@code gate_protocol::ban::punishment_type}. */
+    public static final class BanPunishmentType {
+        public static final int BAN = 1;
+        public static final int MUTE = 2;
+        public static final int WARN = 3;
+        public static final int KICK = 4;
+        public static final int IP_BAN = 5;
+        public static final int IP_MUTE = 6;
+
+        private BanPunishmentType() {
+            throw new AssertionError("No instances.");
+        }
+    }
+
+    /** Domains carried by {@link BanEffect#STATE}. Mirrors {@code gate_protocol::ban::domain}. */
+    public static final class BanStateDomain {
+        public static final int LOCKDOWN_GLOBAL = 1;
+        public static final int LOCKDOWN_SERVER = 2;
+        public static final int MUTECHAT = 3;
+        public static final int SHADOWBAN = 4;
+
+        private BanStateDomain() {
+            throw new AssertionError("No instances.");
+        }
+    }
+
+    /**
+     * Event kinds owned by the CraftersBan domain, mirrored from {@code gate_protocol::ban::event}.
+     *
+     * <p>Range {@code 0x0200..0x021F} runs in memory; {@code 0x0220..0x023F} runs against {@code gate-store}.</p>
+     */
+    public static final class BanEvent {
+        // In-memory state & pure logic (0x0200..0x021F)
+        /** {@code Text(ip), Text(serverName), Int(nowMs)} */
+        public static final int CHECK_LOGIN = 0x0200;
+        /** {@code Text(message)} */
+        public static final int CHECK_CHAT = 0x0201;
+        /** {@code Int(global), Int(enabled), Text(server), Text(reason), Text(staffName)} */
+        public static final int SET_LOCKDOWN = 0x0202;
+        /** {@code Int(enabled), Text(staffName)} */
+        public static final int SET_MUTECHAT = 0x0203;
+        /** {@code Int(enabled), Text(targetName), Text(staffName)} */
+        public static final int SET_SHADOWBAN = 0x0204;
+        /** {@code Text(durationStr)} */
+        public static final int PARSE_DURATION = 0x0205;
+        /** {@code Int(typeCode), Int(isPermanent)} - validates protection flags before DB write. */
+        public static final int PUNISH_PREFLIGHT = 0x0206;
+
+        // Database-backed operations (0x0220..0x023F)
+        /** {@code Int(typeCode), Text(targetName), Text(ip), Text(reason), Text(staffUuid), Text(staffName), Text(server), Int(durationMs), Int(nowMs), Int(silent)} */
+        public static final int PUNISH_APPLY = 0x0220;
+        /** {@code Int(id), Text(removedByUuid), Text(removedByName), Int(nowMs)} */
+        public static final int PUNISH_DEACTIVATE = 0x0221;
+        /** {@code Int(typeCode), Text(ip), Text(removedByUuid), Text(removedByName), Int(nowMs)} */
+        public static final int PUNISH_DEACTIVATE_ACTIVE = 0x0222;
+        /** {@code Int(typeCode), Text(ip), Int(nowMs)} */
+        public static final int PUNISH_GET_ACTIVE = 0x0223;
+        /** {@code Int(id)} */
+        public static final int PUNISH_GET_BY_ID = 0x0224;
+        /** {@code Int(typeFilter), Int(page), Int(pageSize)} */
+        public static final int PUNISH_HISTORY = 0x0225;
+        /** {@code Int(typeCode), Int(page), Int(pageSize), Int(nowMs)} */
+        public static final int PUNISH_ACTIVE_LIST = 0x0226;
+        /** {@code Int(nowMs)} */
+        public static final int PUNISH_EXPIRE_SCAN = 0x0227;
+        /** {@code Text(targetUuid)} */
+        public static final int PUNISH_STATS = 0x0228;
+        /** {@code Text(name), Text(ip), Int(nowMs)} */
+        public static final int PLAYER_IP_UPSERT = 0x0229;
+        /** {@code Text(name)} */
+        public static final int PLAYER_GET_DATA = 0x022a;
+        /** {@code Text(ip)} */
+        public static final int PLAYER_ALTS = 0x022b;
+        /** No arguments. */
+        public static final int DB_RESET = 0x022c;
+
+        private BanEvent() {
+            throw new AssertionError("No instances.");
+        }
+    }
+
+    /** Effect kinds owned by the CraftersBan domain, mirrored from {@code gate_protocol::ban::effect}. */
+    public static final class BanEffect {
+        /** {@code Text(key), Text(detail)} */
+        public static final int NOTICE = 0x0200;
+        /** {@code Int(domain), Int(value), Text(uuid), Text(detail)} */
+        public static final int STATE = 0x0201;
+        /** {@code Text(key), Text(arg1), Text(arg2), Text(arg3)} */
+        public static final int BROADCAST = 0x0202;
+        /** {@code Int(millis), Text(formatted)} */
+        public static final int DURATION_PARSED = 0x0203;
+        /** 17 args: {@code id, typeId, typeCode, uuid, name, ip, reason, staffUuid, staffName, server, duration, start, end, active, silent, removedBy, removedAt}. */
+        public static final int PUNISHMENT_RECORD = 0x0204;
+        /** {@code Int(page), Int(totalPages), Int(totalItems), Int(pageSize)} */
+        public static final int BAN_PAGE = 0x0205;
+        /** 11 ints: {@code total, permBans, tempBans, ipBans, playerTotal, playerPermBans, playerTempBans, playerIpBans, playerWarns, playerMutes, playerKicks}. */
+        public static final int BAN_STATS = 0x0206;
+        /** {@code Text(uuid), Text(name), Text(ip), Int(lastSeen)} */
+        public static final int PLAYER_DATA = 0x0207;
+        /** {@code Text(key), Int(id), Int(typeId)} */
+        public static final int ACK = 0x0208;
+        /** {@code Text(code), Text(detail)} */
+        public static final int FAILURE = 0x0209;
+
+        private BanEffect() {
+            throw new AssertionError("No instances.");
+        }
+    }
 }

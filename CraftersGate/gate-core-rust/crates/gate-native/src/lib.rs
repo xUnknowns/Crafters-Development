@@ -18,6 +18,7 @@ use jni::objects::{JByteArray, JClass, JString};
 use jni::sys::{jbyteArray, jint, jstring};
 use jni::JNIEnv;
 
+use gate_protocol::ban::{self, BanState};
 use gate_protocol::records;
 use gate_protocol::staff::{self, StaffState};
 use gate_protocol::wire::{Decision, Envelope};
@@ -88,6 +89,12 @@ fn merge_summary(path: &str, defaults: &str) -> String {
 fn staff_state() -> &'static Mutex<StaffState> {
     static STATE: OnceLock<Mutex<StaffState>> = OnceLock::new();
     STATE.get_or_init(|| Mutex::new(StaffState::default()))
+}
+
+/// State owned by the CraftersBan domain (lockdown, mutechat, shadowban).
+fn ban_state() -> &'static Mutex<BanState> {
+    static STATE: OnceLock<Mutex<BanState>> = OnceLock::new();
+    STATE.get_or_init(|| Mutex::new(BanState::default()))
 }
 
 /// Runtime and pool of the records domain.
@@ -178,8 +185,15 @@ fn handle_store(envelope: &Envelope) -> Decision {
         ));
     };
 
+    let is_ban_store = ban::is_store_kind(envelope.kind);
     match catch_unwind(AssertUnwindSafe(|| {
-        handle.block_on(gate_store::handle(&store, envelope))
+        handle.block_on(async {
+            if is_ban_store {
+                gate_store::ban::handle(&store, envelope).await
+            } else {
+                gate_store::handle(&store, envelope).await
+            }
+        })
     })) {
         Ok(decision) => decision,
         Err(_) => core_failure("panic in the records pass"),
@@ -192,10 +206,25 @@ fn handle_store(envelope: &Envelope) -> Decision {
 /// returns normally. A panic therefore cannot leave a half-applied freeze behind, and the
 /// poisoned-mutex recovery can never resurrect a torn state.
 fn route(envelope: &Envelope) -> Decision {
-    // The records domain owns its sub-range and its own pool: it is answered before the staff
-    // state is locked, because a database round trip must never hold the state mutex.
-    if records::is_store_kind(envelope.kind) {
+    // The records and ban store domains own their sub-ranges and their own pool: answered before
+    // any state mutex is locked.
+    if records::is_store_kind(envelope.kind) || ban::is_store_kind(envelope.kind) {
         return handle_store(envelope);
+    }
+
+    if ban::is_state_kind(envelope.kind) {
+        let mut guard = ban_state()
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let mut working = guard.clone();
+
+        return match catch_unwind(AssertUnwindSafe(|| ban::handle(&mut working, envelope))) {
+            Ok(decision) => {
+                *guard = working;
+                decision
+            }
+            Err(_) => core_failure("panic in the ban pass"),
+        };
     }
 
     if !staff::is_staff_kind(envelope.kind) {

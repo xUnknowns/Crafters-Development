@@ -17,6 +17,7 @@
 //! does, and requires updating `GateVersions` and `GateWire` in the same commit.
 
 pub mod alerts;
+pub mod ban;
 pub mod engine;
 pub mod records;
 pub mod staff;
