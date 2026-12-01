@@ -177,7 +177,7 @@ Crafters Development does not authorize mirrors, repackaged JARs, leaked builds 
 | CraftersLogin wiki | [Open documentation](https://craftersdevelopment.pages.dev/wiki-crafterslogin.html) |
 | Terms of Service | [Read the Terms](https://craftersdevelopment.pages.dev/terms.html) |
 | Privacy Policy | [Read the Policy](https://craftersdevelopment.pages.dev/privacy.html) |
-| Support development | [PayPal](https://www.paypal.com/donate/?hosted_button_id=LWM2RD6DEJZHL) |
+| Support development | [Ko-fi](https://ko-fi.com/xunknowns) |
 
 When requesting support, include the plugin version, server software and version, Java version, relevant logs and a minimal reproduction. Never publish passwords, tokens, private keys, database credentials or personal player data.
 
