@@ -141,7 +141,11 @@ mod tests {
             .save_player_state(UUID, true, false, false, "lobby")
             .await
             .expect("insert");
-        let first = store.load_player_state(UUID).await.expect("load").expect("row");
+        let first = store
+            .load_player_state(UUID)
+            .await
+            .expect("load")
+            .expect("row");
         assert!(first.staff_mode);
         assert_eq!("lobby", first.server_name);
 
@@ -149,7 +153,11 @@ mod tests {
             .save_player_state(UUID, false, true, true, "survival")
             .await
             .expect("update");
-        let second = store.load_player_state(UUID).await.expect("load").expect("row");
+        let second = store
+            .load_player_state(UUID)
+            .await
+            .expect("load")
+            .expect("row");
         assert!(!second.staff_mode);
         assert!(second.vanish_mode);
         assert!(second.freeze_mode);

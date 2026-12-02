@@ -244,7 +244,10 @@ mod tests {
         let signature = sign_hmac_sha256("Jefe", b"what do ya want for nothing?")
             .expect("HMAC accepts arbitrary key lengths");
 
-        assert_eq!(signature, "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843");
+        assert_eq!(
+            signature,
+            "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843"
+        );
     }
 
     #[test]
@@ -257,15 +260,29 @@ mod tests {
             r#"{"plugin":"CraftersStaff","version":"3.0","uptime_minutes":30,"active":true}"#
         );
         assert_eq!(signature.len(), 64);
-        assert!(signature.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')));
-        assert_eq!(Some(signature), sign_hmac_sha256("test-secret", body.as_bytes()));
+        assert!(signature
+            .bytes()
+            .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')));
+        assert_eq!(
+            Some(signature),
+            sign_hmac_sha256("test-secret", body.as_bytes())
+        );
     }
 
     #[test]
     fn plugin_specs_and_name_lookup_match() {
-        assert_eq!(TelemetryPlugin::from_name("CraftersGate"), Some(TelemetryPlugin::CraftersGate));
-        assert_eq!(TelemetryPlugin::from_name("CraftersStaff"), Some(TelemetryPlugin::CraftersStaff));
-        assert_eq!(TelemetryPlugin::from_name("CraftersBan"), Some(TelemetryPlugin::CraftersBan));
+        assert_eq!(
+            TelemetryPlugin::from_name("CraftersGate"),
+            Some(TelemetryPlugin::CraftersGate)
+        );
+        assert_eq!(
+            TelemetryPlugin::from_name("CraftersStaff"),
+            Some(TelemetryPlugin::CraftersStaff)
+        );
+        assert_eq!(
+            TelemetryPlugin::from_name("CraftersBan"),
+            Some(TelemetryPlugin::CraftersBan)
+        );
         assert_eq!(TelemetryPlugin::from_name("Unknown"), None);
 
         assert_eq!(TelemetryPlugin::CraftersGate.spec().name, "CraftersGate");
