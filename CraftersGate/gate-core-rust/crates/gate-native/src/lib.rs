@@ -218,12 +218,12 @@ fn route(envelope: &Envelope) -> Decision {
     }
 
     if ban::is_store_kind(envelope.kind) {
-        telemetry::set_enabled(TelemetryPlugin::CraftersBan, true);
+        telemetry::set_enabled(TelemetryPlugin::Ban, true);
         return handle_store(envelope);
     }
 
     if ban::is_state_kind(envelope.kind) {
-        telemetry::set_enabled(TelemetryPlugin::CraftersBan, true);
+        telemetry::set_enabled(TelemetryPlugin::Ban, true);
         let mut guard = ban_state()
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
@@ -244,7 +244,7 @@ fn route(envelope: &Envelope) -> Decision {
 
     if envelope.kind == staff::event::CONFIG {
         let telemetry_enabled = !matches!(envelope.args.get(3), Some(Arg::Int(0)));
-        telemetry::set_enabled(TelemetryPlugin::CraftersStaff, telemetry_enabled);
+        telemetry::set_enabled(TelemetryPlugin::Staff, telemetry_enabled);
     }
 
     let mut guard = staff_state()

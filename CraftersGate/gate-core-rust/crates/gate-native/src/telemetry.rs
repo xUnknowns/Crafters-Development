@@ -25,9 +25,9 @@ type HmacSha256 = Hmac<Sha256>;
 /// Plugins backed by the native core that can emit anonymous heartbeats.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub enum TelemetryPlugin {
-    CraftersGate,
-    CraftersStaff,
-    CraftersBan,
+    Gate,
+    Staff,
+    Ban,
 }
 
 struct PluginSpec {
@@ -40,26 +40,26 @@ impl TelemetryPlugin {
     /// Resolves a plugin variant by its exact public name.
     pub fn from_name(name: &str) -> Option<Self> {
         match name {
-            "CraftersGate" => Some(Self::CraftersGate),
-            "CraftersStaff" => Some(Self::CraftersStaff),
-            "CraftersBan" => Some(Self::CraftersBan),
+            "CraftersGate" => Some(Self::Gate),
+            "CraftersStaff" => Some(Self::Staff),
+            "CraftersBan" => Some(Self::Ban),
             _ => None,
         }
     }
 
     fn spec(self) -> PluginSpec {
         match self {
-            Self::CraftersGate => PluginSpec {
+            Self::Gate => PluginSpec {
                 name: "CraftersGate",
                 version: "1.2",
                 secret: option_env!("CRAFTERSGATE_SECRET"),
             },
-            Self::CraftersStaff => PluginSpec {
+            Self::Staff => PluginSpec {
                 name: "CraftersStaff",
                 version: "3.0",
                 secret: option_env!("CRAFTERSSTAFF_SECRET"),
             },
-            Self::CraftersBan => PluginSpec {
+            Self::Ban => PluginSpec {
                 name: "CraftersBan",
                 version: "2.9",
                 secret: option_env!("CRAFTERSBAN_SECRET"),
@@ -121,9 +121,9 @@ fn enabled_flag(plugin: TelemetryPlugin) -> &'static AtomicBool {
     static BAN: AtomicBool = AtomicBool::new(false);
 
     match plugin {
-        TelemetryPlugin::CraftersGate => &GATE,
-        TelemetryPlugin::CraftersStaff => &STAFF,
-        TelemetryPlugin::CraftersBan => &BAN,
+        TelemetryPlugin::Gate => &GATE,
+        TelemetryPlugin::Staff => &STAFF,
+        TelemetryPlugin::Ban => &BAN,
     }
 }
 
@@ -133,9 +133,9 @@ fn started_flag(plugin: TelemetryPlugin) -> &'static AtomicBool {
     static BAN: AtomicBool = AtomicBool::new(false);
 
     match plugin {
-        TelemetryPlugin::CraftersGate => &GATE,
-        TelemetryPlugin::CraftersStaff => &STAFF,
-        TelemetryPlugin::CraftersBan => &BAN,
+        TelemetryPlugin::Gate => &GATE,
+        TelemetryPlugin::Staff => &STAFF,
+        TelemetryPlugin::Ban => &BAN,
     }
 }
 
@@ -273,32 +273,32 @@ mod tests {
     fn plugin_specs_and_name_lookup_match() {
         assert_eq!(
             TelemetryPlugin::from_name("CraftersGate"),
-            Some(TelemetryPlugin::CraftersGate)
+            Some(TelemetryPlugin::Gate)
         );
         assert_eq!(
             TelemetryPlugin::from_name("CraftersStaff"),
-            Some(TelemetryPlugin::CraftersStaff)
+            Some(TelemetryPlugin::Staff)
         );
         assert_eq!(
             TelemetryPlugin::from_name("CraftersBan"),
-            Some(TelemetryPlugin::CraftersBan)
+            Some(TelemetryPlugin::Ban)
         );
         assert_eq!(TelemetryPlugin::from_name("Unknown"), None);
 
-        assert_eq!(TelemetryPlugin::CraftersGate.spec().name, "CraftersGate");
-        assert_eq!(TelemetryPlugin::CraftersStaff.spec().name, "CraftersStaff");
-        assert_eq!(TelemetryPlugin::CraftersBan.spec().name, "CraftersBan");
+        assert_eq!(TelemetryPlugin::Gate.spec().name, "CraftersGate");
+        assert_eq!(TelemetryPlugin::Staff.spec().name, "CraftersStaff");
+        assert_eq!(TelemetryPlugin::Ban.spec().name, "CraftersBan");
     }
 
     #[test]
     fn toggle_updates_enabled_flag() {
-        set_enabled(TelemetryPlugin::CraftersStaff, false);
-        assert!(!is_enabled(TelemetryPlugin::CraftersStaff));
+        set_enabled(TelemetryPlugin::Staff, false);
+        assert!(!is_enabled(TelemetryPlugin::Staff));
 
-        set_enabled(TelemetryPlugin::CraftersStaff, true);
-        assert!(is_enabled(TelemetryPlugin::CraftersStaff));
+        set_enabled(TelemetryPlugin::Staff, true);
+        assert!(is_enabled(TelemetryPlugin::Staff));
 
-        set_enabled(TelemetryPlugin::CraftersStaff, false);
-        assert!(!is_enabled(TelemetryPlugin::CraftersStaff));
+        set_enabled(TelemetryPlugin::Staff, false);
+        assert!(!is_enabled(TelemetryPlugin::Staff));
     }
 }
