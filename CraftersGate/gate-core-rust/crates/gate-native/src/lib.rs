@@ -182,10 +182,12 @@ fn handle_store(envelope: &Envelope) -> Decision {
     };
 
     let Some(store) = store else {
-        return Decision::deny(envelope.seq, "records.store-offline").with_effect(records::failure(
-            "records.store-offline",
-            "the database has not been configured yet",
-        ));
+        return Decision::deny(envelope.seq, "records.store-offline").with_effect(
+            records::failure(
+                "records.store-offline",
+                "the database has not been configured yet",
+            ),
+        );
     };
 
     let is_ban_store = ban::is_store_kind(envelope.kind);
@@ -371,8 +373,10 @@ pub extern "system" fn Java_com_craftersgate_plugin_natives_NativeGate_mergeYaml
     path: JString<'_>,
     defaults: JString<'_>,
 ) -> jstring {
-    let (Some(path), Some(defaults)) = (read_string(&mut env, &path), read_string(&mut env, &defaults))
-    else {
+    let (Some(path), Some(defaults)) = (
+        read_string(&mut env, &path),
+        read_string(&mut env, &defaults),
+    ) else {
         return to_jstring(&mut env, "merge skipped: null argument".to_owned());
     };
 

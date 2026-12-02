@@ -162,15 +162,27 @@ mod tests {
     #[tokio::test]
     async fn logs_are_written_read_newest_first_and_purged() {
         let (store, path) = super::super::reports::test_store("staff-logs").await;
-        store.log_action(UUID, "Alice", "ADD_NOTE", "first", 1_000).await.expect("first");
-        store.log_action(UUID, "Alice", "REMOVE_NOTE", "", 2_000).await.expect("second");
-        store.log_action(UUID, "Bob", "STAFF_MODE", "entered", 3_000).await.expect("third");
+        store
+            .log_action(UUID, "Alice", "ADD_NOTE", "first", 1_000)
+            .await
+            .expect("first");
+        store
+            .log_action(UUID, "Alice", "REMOVE_NOTE", "", 2_000)
+            .await
+            .expect("second");
+        store
+            .log_action(UUID, "Bob", "STAFF_MODE", "entered", 3_000)
+            .await
+            .expect("third");
 
         let all = store.logs(10, 0).await.expect("logs");
         assert_eq!(3, all.len());
         assert_eq!("STAFF_MODE", all[0].action);
         assert_eq!("REMOVE_NOTE", all[1].action);
-        assert_eq!("", all[1].details, "an empty detail is stored as an empty string");
+        assert_eq!(
+            "", all[1].details,
+            "an empty detail is stored as an empty string"
+        );
         assert_eq!("first", all[2].details);
 
         let page = store.logs(1, 1).await.expect("offset");
@@ -188,7 +200,10 @@ mod tests {
     async fn the_log_page_cannot_be_asked_for_a_million_rows() {
         let (store, path) = super::super::reports::test_store("staff-log-limit").await;
         for index in 0..3 {
-            store.log_action(UUID, "Alice", "TICK", "", 1_000 + index).await.expect("log");
+            store
+                .log_action(UUID, "Alice", "TICK", "", 1_000 + index)
+                .await
+                .expect("log");
         }
         assert_eq!(3, store.logs(1_000_000, -5).await.expect("clamped").len());
         store.close().await;

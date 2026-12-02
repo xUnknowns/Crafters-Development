@@ -101,7 +101,10 @@ fn ensure_started(plugin: TelemetryPlugin) {
     if flag.load(Ordering::Acquire) {
         return;
     }
-    if flag.compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire).is_err() {
+    if flag
+        .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
+        .is_err()
+    {
         return;
     }
 
