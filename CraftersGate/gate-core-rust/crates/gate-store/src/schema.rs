@@ -188,7 +188,9 @@ pub fn statements(backend: Backend) -> &'static [&'static str] {
 /// Seeds the two counters so a later `UPDATE ... value = value + 1` always finds its row.
 pub fn counter_seed(backend: Backend) -> &'static str {
     match backend {
-        Backend::MySql => "INSERT IGNORE INTO gate_counters (name, value) VALUES ('reports', 0), ('notes', 0)",
+        Backend::MySql => {
+            "INSERT IGNORE INTO gate_counters (name, value) VALUES ('reports', 0), ('notes', 0)"
+        }
         Backend::Sqlite => {
             "INSERT OR IGNORE INTO gate_counters (name, value) VALUES ('reports', 0), ('notes', 0)"
         }

@@ -51,11 +51,14 @@ public final class GateTelemetryConfig {
             int indent = leadingSpaces(stripped);
             String trimmed = stripped.trim();
             if (indent == 0) {
-                inTelemetrySection = trimmed.equals("telemetry:") || trimmed.startsWith("telemetry:");
+                inTelemetrySection = trimmed.equals("telemetry:");
                 continue;
             }
             if (inTelemetrySection && trimmed.startsWith("enabled:")) {
-                String value = trimmed.substring("enabled:".length()).trim();
+                String value = trimmed.substring("enabled:".length()).trim()
+                        .replace("\"", "")
+                        .replace("'", "")
+                        .trim();
                 return !value.equalsIgnoreCase("false");
             }
         }

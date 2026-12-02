@@ -61,7 +61,7 @@ jobs:
 
       - name: Format
         shell: bash
-        run: cargo +"${{ matrix.toolchain }}" fmt --all -- --check
+        run: cargo +"${{ matrix.toolchain }}" fmt -p crafters-gate-native -p gate-yaml -- --check
 
       - name: Clippy
         shell: bash

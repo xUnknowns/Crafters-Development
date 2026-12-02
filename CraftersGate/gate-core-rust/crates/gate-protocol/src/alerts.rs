@@ -586,7 +586,10 @@ mod tests {
 
         for block in 1..15 {
             let decision = mine(&mut state, 1_000 + block);
-            assert!(alert_of(&decision).is_none(), "block {block} must stay silent");
+            assert!(
+                alert_of(&decision).is_none(),
+                "block {block} must stay silent"
+            );
             assert_eq!(reason::BELOW_THRESHOLD, decision.reason.as_deref().unwrap());
         }
 
@@ -653,10 +656,7 @@ mod tests {
         for block in 0..40 {
             let decision = mine_block(&mut state, PLAYER, 1_000 + block, "COBBLESTONE", "Alex", 0);
             assert!(alert_of(&decision).is_none());
-            assert_eq!(
-                reason::NOT_WATCHED,
-                decision.reason.as_deref().unwrap()
-            );
+            assert_eq!(reason::NOT_WATCHED, decision.reason.as_deref().unwrap());
         }
         assert_eq!(0, state.alerts.tracked_miners(), "nothing was counted");
     }
@@ -687,13 +687,28 @@ mod tests {
         let mut state = StaffState::default();
         configure_stock(&mut state);
 
-        let player = mine_block(&mut state, PLAYER, 1_000, "DIAMOND_ORE", "Alex", perm::ALERT_BYPASS);
+        let player = mine_block(
+            &mut state,
+            PLAYER,
+            1_000,
+            "DIAMOND_ORE",
+            "Alex",
+            perm::ALERT_BYPASS,
+        );
         assert!(alert_of(&player).is_none());
-        assert_eq!(0, state.alerts.tracked_miners(), "a bypassed subject opens no window");
+        assert_eq!(
+            0,
+            state.alerts.tracked_miners(),
+            "a bypassed subject opens no window"
+        );
 
         let staff = mine_block(&mut state, OTHER, 1_000, "DIAMOND_ORE", "Bea", 0);
         assert!(alert_of(&staff).is_none());
-        assert_eq!(1, state.alerts.tracked_miners(), "the counted subject does open one");
+        assert_eq!(
+            1,
+            state.alerts.tracked_miners(),
+            "the counted subject does open one"
+        );
     }
 
     #[test]

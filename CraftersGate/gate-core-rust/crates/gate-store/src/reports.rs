@@ -259,7 +259,10 @@ mod tests {
         assert_eq!("Carol", reloaded.staff);
 
         report.id = "00000000-0000-0000-0000-000000000000".to_owned();
-        assert!(matches!(store.store_report(&report).await, Err(StoreError::NotFound)));
+        assert!(matches!(
+            store.store_report(&report).await,
+            Err(StoreError::NotFound)
+        ));
         store.close().await;
         let _ = std::fs::remove_dir_all(path);
     }
@@ -293,7 +296,10 @@ mod tests {
         assert!(!store.import_report(&imported).await.expect("second"));
 
         let next = store.publish_report(&draft("Eve")).await.expect("next");
-        assert_eq!(10, next.numeric_id, "the counter jumps past the imported id");
+        assert_eq!(
+            10, next.numeric_id,
+            "the counter jumps past the imported id"
+        );
         assert_eq!(2, store.count_reports().await.expect("count"));
         store.close().await;
         let _ = std::fs::remove_dir_all(path);
