@@ -88,6 +88,9 @@ public final class CraftersGatePlugin extends JavaPlugin {
 
     @Override
     public void onEnable() {
+        saveDefaultConfig();
+        reloadConfig();
+
         if (!nativeReady) {
             StartupLog log = startupLog();
             log.rule();
@@ -101,6 +104,7 @@ public final class CraftersGatePlugin extends JavaPlugin {
         }
 
         GateMessages messages = GateMessages.load(getClass().getClassLoader(), getLogger());
+        NativeGate.setTelemetryEnabled("CraftersGate", getConfig().getBoolean("telemetry.enabled", true));
 
         GateActuator built = new GateActuator(
                 new GateEffectRegistry(),

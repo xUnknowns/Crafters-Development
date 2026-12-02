@@ -109,10 +109,16 @@ public final class StaffEnvelopes {
     }
 
     public static GateEnvelope config(boolean invisibleToMobs, boolean banOnQuit, String banCommand) {
+        return config(invisibleToMobs, banOnQuit, banCommand, true);
+    }
+
+    public static GateEnvelope config(
+            boolean invisibleToMobs, boolean banOnQuit, String banCommand, boolean telemetryEnabled) {
         return GateEnvelope.of(GateWire.StaffEvent.CONFIG, new UUID(0L, 0L))
                 .with(GateArg.of(invisibleToMobs ? 1 : 0))
                 .with(GateArg.of(banOnQuit ? 1 : 0))
-                .with(GateArg.text(banCommand == null ? "" : banCommand));
+                .with(GateArg.text(banCommand == null ? "" : banCommand))
+                .with(GateArg.of(telemetryEnabled ? 1 : 0));
     }
 
     // -------------------------------------------------------------------------------------------

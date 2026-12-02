@@ -6,6 +6,7 @@ import com.craftersgate.api.wire.GateWire;
 import com.craftersgate.plugin.GateConsole;
 import com.craftersgate.plugin.StartupLog;
 import com.craftersgate.plugin.bus.GateBusFrame;
+import com.craftersgate.plugin.natives.GateTelemetryConfig;
 import com.craftersgate.plugin.natives.NativeGate;
 import com.craftersgate.plugin.natives.NativeLoader;
 import com.craftersgate.proxy.ProxyGate;
@@ -62,6 +63,8 @@ public final class CraftersGateBungee extends Plugin {
             transport = new BungeeTransport(this);
             gate = new ProxyGate(log(), transport);
             transport.bind(gate);
+            NativeGate.setTelemetryEnabled("CraftersGate",
+                    GateTelemetryConfig.isEnabled(getDataFolder().toPath(), getClass().getClassLoader()));
 
             getProxy().getPluginManager().registerListener(this, transport);
             getProxy().registerChannel(GateBusFrame.CHANNEL);

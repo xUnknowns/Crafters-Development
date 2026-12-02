@@ -77,6 +77,14 @@ public final class NativeGate {
     public static native int protocolVersion();
 
     /**
+     * Enables or disables anonymous telemetry for the named plugin ({@code CraftersGate},
+     * {@code CraftersStaff}, {@code CraftersBan}). When disabled, no requests are sent.
+     *
+     * <p>Requires {@link #isLoaded()}.</p>
+     */
+    public static native void setTelemetryEnabled(String plugin, boolean enabled);
+
+    /**
      * Evaluates one encoded envelope and returns the encoded decision.
      *
      * <p>Bytes in, bytes out: no Java object is constructed on the native side, so the wire

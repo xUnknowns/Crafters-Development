@@ -1,0 +1,14 @@
+# ==========================================================================
+#  CraftersGate Configuration
+# ==========================================================================
+
+# ==========================================================================
+#  Anonymous Telemetry
+# ==========================================================================
+#  Sends a minimal anonymous heartbeat every 30 minutes (plugin name,
+#  version, uptime_minutes and active status) to Crafters Development.
+#  No IPs, player names, server names or MOTD are ever collected.
+#  Set enabled: false to disable all telemetry communication.
+# ==========================================================================
+telemetry:
+  enabled: true

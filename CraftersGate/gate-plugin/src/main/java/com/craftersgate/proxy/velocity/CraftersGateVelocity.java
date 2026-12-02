@@ -5,6 +5,7 @@ import com.craftersgate.api.GateVersions;
 import com.craftersgate.api.wire.GateWire;
 import com.craftersgate.plugin.StartupLog;
 import com.craftersgate.plugin.bus.GateBusFrame;
+import com.craftersgate.plugin.natives.GateTelemetryConfig;
 import com.craftersgate.plugin.natives.NativeGate;
 import com.craftersgate.plugin.natives.NativeLoader;
 import com.craftersgate.proxy.ProxyGate;
@@ -89,6 +90,8 @@ public final class CraftersGateVelocity {
             transport = new VelocityTransport(server, logger);
             gate = new ProxyGate(log(), transport);
             transport.bind(gate);
+            NativeGate.setTelemetryEnabled("CraftersGate",
+                    GateTelemetryConfig.isEnabled(dataDirectory, getClass().getClassLoader()));
 
             server.getEventManager().register(this, transport);
             server.getChannelRegistrar().register(VelocityTransport.CHANNEL);

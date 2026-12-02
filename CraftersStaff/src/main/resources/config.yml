@@ -319,3 +319,14 @@ features:
 synergy:
   enabled: true
   secret-key: "CY-a8F9q2L7xK4mP1wV9zN3bT6vY0cS5dH8jR2eM4kQ7uX1pG9zA3cC5vB8nM2kW7e"
+
+# ==========================================================================
+#  Anonymous Telemetry
+# ==========================================================================
+#  Sends a minimal anonymous heartbeat every 30 minutes (plugin name,
+#  version, uptime_minutes and active status) to Crafters Development.
+#  No IPs, player names, server names or MOTD are ever collected.
+#  Set enabled: false to disable all telemetry communication.
+# ==========================================================================
+telemetry:
+  enabled: true

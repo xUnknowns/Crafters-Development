@@ -309,7 +309,8 @@ public final class StaffGate {
         boolean banOnQuit = configuration.getBoolean("features.freeze.ban-on-quit.enabled", true);
         String banCommand = configuration.getString("features.freeze.ban-on-quit.command",
                 "ban %player% 10d Avoiding Sanction");
+        boolean telemetryEnabled = configuration.getBoolean("telemetry.enabled", true);
 
-        dispatch(StaffEnvelopes.config(invisibleToMobs, banOnQuit, banCommand));
+        dispatch(StaffEnvelopes.config(invisibleToMobs, banOnQuit, banCommand, telemetryEnabled));
     }
 }

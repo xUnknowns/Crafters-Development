@@ -11,19 +11,22 @@
 //! * Export names follow the JNI mangling of `com.craftersgate.plugin.natives.NativeGate`.
 //!   Renaming or moving that class requires renaming these functions in the same commit.
 
+mod telemetry;
+
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::{Mutex, OnceLock};
 
 use jni::objects::{JByteArray, JClass, JString};
-use jni::sys::{jbyteArray, jint, jstring};
+use jni::sys::{jboolean, jbyteArray, jint, jstring};
 use jni::JNIEnv;
 
 use gate_protocol::ban::{self, BanState};
 use gate_protocol::records;
 use gate_protocol::staff::{self, StaffState};
-use gate_protocol::wire::{Decision, Envelope};
+use gate_protocol::wire::{Arg, Decision, Envelope};
 use gate_protocol::{core_failure, evaluate, malformed, ping_message, PROTOCOL_VERSION};
 use gate_store::{Store, StoreConfig, StoreError};
+use telemetry::TelemetryPlugin;
 
 /// Returned instead of a real value when the core recovered from a panic.
 const PANIC_FALLBACK: &str = "CraftersGate native core recovered from a panic (see server log)";
@@ -208,11 +211,17 @@ fn handle_store(envelope: &Envelope) -> Decision {
 fn route(envelope: &Envelope) -> Decision {
     // The records and ban store domains own their sub-ranges and their own pool: answered before
     // any state mutex is locked.
-    if records::is_store_kind(envelope.kind) || ban::is_store_kind(envelope.kind) {
+    if records::is_store_kind(envelope.kind) {
+        return handle_store(envelope);
+    }
+
+    if ban::is_store_kind(envelope.kind) {
+        telemetry::set_enabled(TelemetryPlugin::CraftersBan, true);
         return handle_store(envelope);
     }
 
     if ban::is_state_kind(envelope.kind) {
+        telemetry::set_enabled(TelemetryPlugin::CraftersBan, true);
         let mut guard = ban_state()
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
@@ -229,6 +238,11 @@ fn route(envelope: &Envelope) -> Decision {
 
     if !staff::is_staff_kind(envelope.kind) {
         return evaluate(envelope);
+    }
+
+    if envelope.kind == staff::event::CONFIG {
+        let telemetry_enabled = !matches!(envelope.args.get(3), Some(Arg::Int(0)));
+        telemetry::set_enabled(TelemetryPlugin::CraftersStaff, telemetry_enabled);
     }
 
     let mut guard = staff_state()
@@ -293,6 +307,27 @@ pub extern "system" fn Java_com_craftersgate_plugin_natives_NativeGate_protocolV
     _class: JClass<'_>,
 ) -> jint {
     PROTOCOL_VERSION as jint
+}
+
+/// `NativeGate.setTelemetryEnabled(String plugin, boolean enabled)` - toggles anonymous telemetry.
+///
+/// # Safety
+/// Called by the JVM only. `plugin` is a Java string naming one of the Crafters plugins.
+#[no_mangle]
+pub extern "system" fn Java_com_craftersgate_plugin_natives_NativeGate_setTelemetryEnabled(
+    mut env: JNIEnv<'_>,
+    _class: JClass<'_>,
+    plugin: JString<'_>,
+    enabled: jboolean,
+) {
+    let Some(name) = read_string(&mut env, &plugin) else {
+        return;
+    };
+    let _ = catch_unwind(AssertUnwindSafe(|| {
+        if let Some(target) = TelemetryPlugin::from_name(&name) {
+            telemetry::set_enabled(target, enabled != 0);
+        }
+    }));
 }
 
 /// `NativeGate.process(byte[])` - evaluates one encoded envelope, returns the encoded decision.
