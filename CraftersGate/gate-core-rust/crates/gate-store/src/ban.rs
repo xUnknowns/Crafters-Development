@@ -2,7 +2,7 @@
 
 use sqlx::Row;
 
-use gate_protocol::ban::{self, ack, arg_int, arg_text, effect, event, failure, punishment_type};
+use gate_protocol::ban::{ack, arg_int, arg_text, effect, event, failure, punishment_type};
 use gate_protocol::wire::{Arg, Decision, Effect, Envelope, Subject};
 
 use crate::{schema, Store, StoreError};
