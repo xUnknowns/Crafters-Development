@@ -59,9 +59,9 @@ impl PunishmentRow {
 
     fn to_effect(&self) -> Effect {
         Effect::new(effect::PUNISHMENT_RECORD)
-            .with_arg(Arg::Long(self.id))
-            .with_arg(Arg::Long(self.type_id))
-            .with_arg(Arg::Long(punishment_type::from_str(&self.kind)))
+            .with_arg(Arg::Int(self.id))
+            .with_arg(Arg::Int(self.type_id))
+            .with_arg(Arg::Int(punishment_type::from_str(&self.kind)))
             .with_arg(Arg::Text(self.uuid.clone()))
             .with_arg(Arg::Text(self.name.clone()))
             .with_arg(Arg::Text(self.ip.clone()))
@@ -69,22 +69,22 @@ impl PunishmentRow {
             .with_arg(Arg::Text(self.staff_uuid.clone()))
             .with_arg(Arg::Text(self.staff_name.clone()))
             .with_arg(Arg::Text(self.server.clone()))
-            .with_arg(Arg::Long(self.duration))
-            .with_arg(Arg::Long(self.start_time))
-            .with_arg(Arg::Long(self.end_time))
-            .with_arg(Arg::Long(self.active))
-            .with_arg(Arg::Long(self.silent))
+            .with_arg(Arg::Int(self.duration))
+            .with_arg(Arg::Int(self.start_time))
+            .with_arg(Arg::Int(self.end_time))
+            .with_arg(Arg::Int(self.active))
+            .with_arg(Arg::Int(self.silent))
             .with_arg(Arg::Text(self.removed_by.clone()))
-            .with_arg(Arg::Long(self.removed_at))
+            .with_arg(Arg::Int(self.removed_at))
     }
 }
 
 fn page_effect(page: i64, total_pages: i64, total_items: i64, page_size: i64) -> Effect {
     Effect::new(effect::BAN_PAGE)
-        .with_arg(Arg::Long(page))
-        .with_arg(Arg::Long(total_pages))
-        .with_arg(Arg::Long(total_items))
-        .with_arg(Arg::Long(page_size))
+        .with_arg(Arg::Int(page))
+        .with_arg(Arg::Int(total_pages))
+        .with_arg(Arg::Int(total_items))
+        .with_arg(Arg::Int(page_size))
 }
 
 fn player_data_effect(uuid: &str, name: &str, ip: &str, last_seen: i64) -> Effect {
@@ -92,7 +92,7 @@ fn player_data_effect(uuid: &str, name: &str, ip: &str, last_seen: i64) -> Effec
         .with_arg(Arg::Text(uuid.to_owned()))
         .with_arg(Arg::Text(name.to_owned()))
         .with_arg(Arg::Text(ip.to_owned()))
-        .with_arg(Arg::Long(last_seen))
+        .with_arg(Arg::Int(last_seen))
 }
 
 fn failed(seq: u64, error: StoreError) -> Decision {
@@ -537,17 +537,17 @@ pub async fn handle(store: &Store, envelope: &Envelope) -> Decision {
 
             Decision::allow(seq).with_effect(
                 Effect::new(effect::BAN_STATS)
-                    .with_arg(Arg::Long(total))
-                    .with_arg(Arg::Long(perm_bans))
-                    .with_arg(Arg::Long(temp_bans))
-                    .with_arg(Arg::Long(ip_bans))
-                    .with_arg(Arg::Long(p_total))
-                    .with_arg(Arg::Long(p_perm))
-                    .with_arg(Arg::Long(p_temp))
-                    .with_arg(Arg::Long(p_ip))
-                    .with_arg(Arg::Long(p_warns))
-                    .with_arg(Arg::Long(p_mutes))
-                    .with_arg(Arg::Long(p_kicks)),
+                    .with_arg(Arg::Int(total))
+                    .with_arg(Arg::Int(perm_bans))
+                    .with_arg(Arg::Int(temp_bans))
+                    .with_arg(Arg::Int(ip_bans))
+                    .with_arg(Arg::Int(p_total))
+                    .with_arg(Arg::Int(p_perm))
+                    .with_arg(Arg::Int(p_temp))
+                    .with_arg(Arg::Int(p_ip))
+                    .with_arg(Arg::Int(p_warns))
+                    .with_arg(Arg::Int(p_mutes))
+                    .with_arg(Arg::Int(p_kicks)),
             )
         }
 
@@ -664,36 +664,34 @@ pub async fn handle(store: &Store, envelope: &Envelope) -> Decision {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::sqlite_config;
 
     #[tokio::test]
     async fn apply_query_and_stats_roundtrip() {
-        let store = Store::connect(&sqlite_config(":memory:")).await.unwrap();
-        store.migrate().await.unwrap();
+        let (store, path) = super::super::reports::test_store("ban-roundtrip").await;
 
         let subject = Subject::from_bytes([1u8; 16]);
         let apply = Envelope::new(1, event::PUNISH_APPLY, subject)
-            .with_arg(Arg::Long(punishment_type::BAN))
+            .with_arg(Arg::Int(punishment_type::BAN))
             .with_arg(Arg::Text("Griefer".into()))
             .with_arg(Arg::Text("10.0.0.5".into()))
             .with_arg(Arg::Text("Griefing".into()))
             .with_arg(Arg::Text("".into()))
             .with_arg(Arg::Text("Admin".into()))
             .with_arg(Arg::Text("survival".into()))
-            .with_arg(Arg::Long(-1))
-            .with_arg(Arg::Long(1_000))
-            .with_arg(Arg::Long(0));
+            .with_arg(Arg::Int(-1))
+            .with_arg(Arg::Int(1_000))
+            .with_arg(Arg::Int(0));
 
         let res = handle(&store, &apply).await;
         assert!(res.is_allowed());
         assert_eq!(res.effects.len(), 2);
         assert_eq!(res.effects[0].kind, effect::PUNISHMENT_RECORD);
-        assert_eq!(res.effects[0].args[1].as_long(), Some(1)); // type_id #1
+        assert_eq!(res.effects[0].args[1].as_int(), Some(1)); // type_id #1
 
         let active = Envelope::new(2, event::PUNISH_GET_ACTIVE, subject)
-            .with_arg(Arg::Long(punishment_type::BAN))
+            .with_arg(Arg::Int(punishment_type::BAN))
             .with_arg(Arg::Text("".into()))
-            .with_arg(Arg::Long(2_000));
+            .with_arg(Arg::Int(2_000));
         let found = handle(&store, &active).await;
         assert_eq!(found.effects.len(), 1);
         assert_eq!(found.effects[0].args[4].as_text(), Some("Griefer"));
@@ -704,7 +702,10 @@ mod tests {
                 .with_arg(Arg::Text(subject.to_string())),
         )
         .await;
-        assert_eq!(stats.effects[0].args[0].as_long(), Some(1)); // total
-        assert_eq!(stats.effects[0].args[1].as_long(), Some(1)); // perm_bans
+        assert_eq!(stats.effects[0].args[0].as_int(), Some(1)); // total
+        assert_eq!(stats.effects[0].args[1].as_int(), Some(1)); // perm_bans
+
+        store.close().await;
+        let _ = std::fs::remove_dir_all(path);
     }
 }

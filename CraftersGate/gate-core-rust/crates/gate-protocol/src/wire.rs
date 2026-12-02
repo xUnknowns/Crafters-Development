@@ -168,6 +168,30 @@ impl Subject {
     pub fn is_zero(self) -> bool {
         self.high == 0 && self.low == 0
     }
+
+    pub fn from_bytes(bytes: [u8; 16]) -> Self {
+        let high = u64::from_be_bytes([
+            bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5], bytes[6], bytes[7],
+        ]);
+        let low = u64::from_be_bytes([
+            bytes[8], bytes[9], bytes[10], bytes[11], bytes[12], bytes[13], bytes[14], bytes[15],
+        ]);
+        Self { high, low }
+    }
+}
+
+impl fmt::Display for Subject {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            formatter,
+            "{:08x}-{:04x}-{:04x}-{:04x}-{:012x}",
+            self.high >> 32,
+            (self.high >> 16) & 0xffff,
+            self.high & 0xffff,
+            self.low >> 48,
+            self.low & 0x0000_ffff_ffff_ffff
+        )
+    }
 }
 
 /// Neutral description of something that happened on the server.

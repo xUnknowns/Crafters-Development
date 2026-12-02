@@ -121,7 +121,7 @@ pub struct BanState {
 }
 
 pub fn arg_int(args: &[Arg], index: usize) -> i64 {
-    args.get(index).and_then(Arg::as_long).unwrap_or(0)
+    args.get(index).and_then(Arg::as_int).unwrap_or(0)
 }
 
 pub fn arg_text(args: &[Arg], index: usize) -> &str {
@@ -136,8 +136,8 @@ pub fn notice(key: &str, detail: &str) -> Effect {
 
 pub fn state_effect(domain: i64, value: i64, subject: &Subject, detail: &str) -> Effect {
     Effect::new(effect::STATE)
-        .with_arg(Arg::Long(domain))
-        .with_arg(Arg::Long(value))
+        .with_arg(Arg::Int(domain))
+        .with_arg(Arg::Int(value))
         .with_arg(Arg::Text(subject.to_string()))
         .with_arg(Arg::Text(detail.to_owned()))
 }
@@ -153,8 +153,8 @@ pub fn broadcast(key: &str, a1: &str, a2: &str, a3: &str) -> Effect {
 pub fn ack(key: &str, id: i64, type_id: i64) -> Effect {
     Effect::new(effect::ACK)
         .with_arg(Arg::Text(key.to_owned()))
-        .with_arg(Arg::Long(id))
-        .with_arg(Arg::Long(type_id))
+        .with_arg(Arg::Int(id))
+        .with_arg(Arg::Int(type_id))
 }
 
 pub fn failure(code: &str, detail: &str) -> Effect {
@@ -429,7 +429,7 @@ pub fn handle(state: &mut BanState, envelope: &Envelope) -> Decision {
                 let formatted = format_duration(millis);
                 Decision::allow(seq).with_effect(
                     Effect::new(effect::DURATION_PARSED)
-                        .with_arg(Arg::Long(millis))
+                        .with_arg(Arg::Int(millis))
                         .with_arg(Arg::Text(formatted)),
                 )
             }
@@ -475,8 +475,8 @@ mod tests {
     fn lockdown_blocks_login_without_bypass() {
         let mut state = BanState::default();
         let lock = Envelope::new(1, event::SET_LOCKDOWN, Subject::ZERO)
-            .with_arg(Arg::Long(1))
-            .with_arg(Arg::Long(1))
+            .with_arg(Arg::Int(1))
+            .with_arg(Arg::Int(1))
             .with_arg(Arg::Text("global".into()))
             .with_arg(Arg::Text("Maintenance".into()))
             .with_arg(Arg::Text("Admin".into()));
@@ -487,7 +487,7 @@ mod tests {
         let login = Envelope::new(2, event::CHECK_LOGIN, Subject::ZERO)
             .with_arg(Arg::Text("127.0.0.1".into()))
             .with_arg(Arg::Text("lobby".into()))
-            .with_arg(Arg::Long(1000));
+            .with_arg(Arg::Int(1000));
         let denied = handle(&mut state, &login);
         assert_eq!(denied.verdict, verdict::CANCEL);
 
