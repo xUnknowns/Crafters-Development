@@ -14,8 +14,7 @@ use serde::{Deserialize, Serialize};
 use sha2::Sha256;
 use uuid::Uuid;
 
-const TELEMETRY_ENDPOINT: &str =
-    "https://craftersdevelopment.ripdeath56.workers.dev/api/v1/pulse";
+const TELEMETRY_ENDPOINT: &str = "https://craftersdevelopment.ripdeath56.workers.dev/api/v1/pulse";
 const USER_AGENT: &str = "CraftersDevelopments-Telemetry/1.0";
 const TELEMETRY_VERSION: u8 = 2;
 
@@ -33,8 +32,7 @@ const RETRY_BACKOFFS: [Duration; 2] = [Duration::from_secs(5), Duration::from_se
 
 const MSG_DISABLED: &str =
     "Telemetry is disabled in CraftersGate configuration. No data was sent or stored.";
-const MSG_UNREACHABLE: &str =
-    "The Worker could not be reached. Telemetry will retry later.";
+const MSG_UNREACHABLE: &str = "The Worker could not be reached. Telemetry will retry later.";
 
 type HmacSha256 = Hmac<Sha256>;
 
@@ -690,8 +688,7 @@ fn push_retry_debug() {
         level: "debug",
         code: "WORKER_RETRY".to_owned(),
         field: None,
-        message: "Telemetry Worker request failed temporarily; retrying asynchronously."
-            .to_owned(),
+        message: "Telemetry Worker request failed temporarily; retrying asynchronously.".to_owned(),
         action: None,
         share_server_name: state.share_server_name,
         display_name: state.display_name.clone(),
@@ -754,9 +751,7 @@ fn parse_worker_response(status: u16, body: &str) -> WorkerVerdict {
         "STALE_PULSE".to_owned()
     } else if status >= 500 {
         "WORKER_ERROR".to_owned()
-    } else if raw.ok && raw.accepted {
-        "ACCEPTED".to_owned()
-    } else if status < 300 {
+    } else if (raw.ok && raw.accepted) || status < 300 {
         "ACCEPTED".to_owned()
     } else {
         "WORKER_ERROR".to_owned()
@@ -841,9 +836,9 @@ fn record_verdict_at(
             let same_alert = state.last_alert_code.as_deref() == Some(code)
                 && state.last_alert_message.as_deref() == Some(verdict.message.as_str())
                 && state.last_alert_config_rev == state.config_revision
-                && state.last_alert_at.is_some_and(|at| {
-                    now_instant.saturating_duration_since(at) < ALERT_COOLDOWN
-                });
+                && state
+                    .last_alert_at
+                    .is_some_and(|at| now_instant.saturating_duration_since(at) < ALERT_COOLDOWN);
 
             if same_alert {
                 state.suppressed_repeats = state.suppressed_repeats.saturating_add(1);
@@ -1039,12 +1034,7 @@ mod tests {
         record_verdict_at(&invalid, true, 1_796_335_200, t0);
         assert!(poll_notice_json().is_some());
 
-        record_verdict_at(
-            &invalid,
-            true,
-            1_796_335_500,
-            t0 + Duration::from_secs(300),
-        );
+        record_verdict_at(&invalid, true, 1_796_335_500, t0 + Duration::from_secs(300));
         assert!(poll_notice_json().is_none());
 
         let accepted = WorkerVerdict {
@@ -1068,12 +1058,7 @@ mod tests {
         let first_accept = poll_notice_json().expect("accepted notice queued");
         assert!(first_accept.contains(r#""level":"info""#));
 
-        record_verdict_at(
-            &invalid,
-            true,
-            1_796_336_100,
-            t0 + Duration::from_secs(900),
-        );
+        record_verdict_at(&invalid, true, 1_796_336_100, t0 + Duration::from_secs(900));
         let after_reset = poll_notice_json().expect("cooldown reset after ACCEPTED");
         assert!(after_reset.contains(r#""level":"warn""#));
     }
