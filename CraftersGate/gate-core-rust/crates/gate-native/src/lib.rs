@@ -24,9 +24,9 @@ use gate_protocol::ban::{self, BanState};
 use gate_protocol::records;
 use gate_protocol::staff::{self, StaffState};
 use gate_protocol::wire::{Arg, Decision, Envelope};
-use gate_protocol::{core_failure, evaluate, malformed, ping_message, PROTOCOL_VERSION};
+use gate_protocol::{core_failure, engine, evaluate, malformed, ping_message, PROTOCOL_VERSION};
 use gate_store::{Store, StoreConfig, StoreError};
-use telemetry::TelemetryPlugin;
+use telemetry::GateTelemetrySettings;
 
 /// Returned instead of a real value when the core recovered from a panic.
 const PANIC_FALLBACK: &str = "CraftersGate native core recovered from a panic (see server log)";
@@ -218,12 +218,10 @@ fn route(envelope: &Envelope) -> Decision {
     }
 
     if ban::is_store_kind(envelope.kind) {
-        telemetry::set_enabled(TelemetryPlugin::Ban, true);
         return handle_store(envelope);
     }
 
     if ban::is_state_kind(envelope.kind) {
-        telemetry::set_enabled(TelemetryPlugin::Ban, true);
         let mut guard = ban_state()
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
@@ -238,13 +236,23 @@ fn route(envelope: &Envelope) -> Decision {
         };
     }
 
+    if envelope.kind == engine::event::TELEMETRY_STATUS {
+        let plugin = envelope.args.first().and_then(Arg::as_text).unwrap_or("");
+        let version = envelope.args.get(1).and_then(Arg::as_text).unwrap_or("");
+        let installed = envelope.args.get(2).and_then(Arg::as_int).unwrap_or(0) != 0;
+        let enabled = envelope.args.get(3).and_then(Arg::as_int).unwrap_or(0) != 0;
+        telemetry::report_satellite(plugin, installed, enabled, version);
+        return Decision::allow(envelope.seq);
+    }
+
     if !staff::is_staff_kind(envelope.kind) {
         return evaluate(envelope);
     }
 
     if envelope.kind == staff::event::CONFIG {
         let telemetry_enabled = !matches!(envelope.args.get(3), Some(Arg::Int(0)));
-        telemetry::set_enabled(TelemetryPlugin::Staff, telemetry_enabled);
+        let version = envelope.args.get(4).and_then(Arg::as_text).unwrap_or("3.0");
+        telemetry::report_satellite("CraftersStaff", true, telemetry_enabled, version);
     }
 
     let mut guard = staff_state()
@@ -311,25 +319,118 @@ pub extern "system" fn Java_com_craftersgate_plugin_natives_NativeGate_protocolV
     PROTOCOL_VERSION as jint
 }
 
-/// `NativeGate.setTelemetryEnabled(String plugin, boolean enabled)` - toggles anonymous telemetry.
+/// `NativeGate.configureTelemetry(...)` - pushes CraftersGate consolidated telemetry settings.
 ///
 /// # Safety
-/// Called by the JVM only. `plugin` is a Java string naming one of the Crafters plugins.
+/// Called by the JVM only. String arguments are Java strings.
 #[no_mangle]
-pub extern "system" fn Java_com_craftersgate_plugin_natives_NativeGate_setTelemetryEnabled(
+pub extern "system" fn Java_com_craftersgate_plugin_natives_NativeGate_configureTelemetry(
+    mut env: JNIEnv<'_>,
+    _class: JClass<'_>,
+    enabled: jboolean,
+    interval_minutes: jint,
+    installation_id: JString<'_>,
+    gate_version: JString<'_>,
+    type_name: JString<'_>,
+    share_server_name: jboolean,
+    display_name: JString<'_>,
+) {
+    let installation_id = read_string(&mut env, &installation_id).unwrap_or_default();
+    let gate_version = read_string(&mut env, &gate_version).unwrap_or_default();
+    let type_name = read_string(&mut env, &type_name).unwrap_or_default();
+    let display_name = read_string(&mut env, &display_name);
+
+    let _ = catch_unwind(AssertUnwindSafe(|| {
+        let interval = u64::try_from(interval_minutes).unwrap_or(5);
+        telemetry::configure_gate(GateTelemetrySettings {
+            enabled: enabled != 0,
+            interval_minutes: interval,
+            installation_id,
+            gate_version,
+            installation_type: type_name,
+            share_server_name: share_server_name != 0,
+            display_name,
+        });
+    }));
+}
+
+/// `NativeGate.updateTelemetrySample(int onlinePlayers)` - updates online player count.
+///
+/// # Safety
+/// Called by the JVM only.
+#[no_mangle]
+pub extern "system" fn Java_com_craftersgate_plugin_natives_NativeGate_updateTelemetrySample(
+    _env: JNIEnv<'_>,
+    _class: JClass<'_>,
+    online_players: jint,
+) {
+    telemetry::update_online_players(online_players);
+}
+
+/// `NativeGate.reportPluginTelemetry(...)` - records internal satellite plugin status.
+///
+/// # Safety
+/// Called by the JVM only. `plugin` and `version` are Java strings.
+#[no_mangle]
+pub extern "system" fn Java_com_craftersgate_plugin_natives_NativeGate_reportPluginTelemetry(
     mut env: JNIEnv<'_>,
     _class: JClass<'_>,
     plugin: JString<'_>,
+    installed: jboolean,
     enabled: jboolean,
+    version: JString<'_>,
 ) {
     let Some(name) = read_string(&mut env, &plugin) else {
         return;
     };
+    let version = read_string(&mut env, &version).unwrap_or_default();
     let _ = catch_unwind(AssertUnwindSafe(|| {
-        if let Some(target) = TelemetryPlugin::from_name(&name) {
-            telemetry::set_enabled(target, enabled != 0);
-        }
+        telemetry::report_satellite(&name, installed != 0, enabled != 0, &version);
     }));
+}
+
+/// `NativeGate.pollTelemetryNotice()` - pops the next console/admin notice JSON or returns null.
+///
+/// # Safety
+/// Called by the JVM only.
+#[no_mangle]
+pub extern "system" fn Java_com_craftersgate_plugin_natives_NativeGate_pollTelemetryNotice(
+    mut env: JNIEnv<'_>,
+    _class: JClass<'_>,
+) -> jstring {
+    let notice = catch_unwind(AssertUnwindSafe(telemetry::poll_notice_json))
+        .ok()
+        .flatten();
+    match notice {
+        Some(json) => to_jstring(&mut env, json),
+        None => std::ptr::null_mut(),
+    }
+}
+
+/// `NativeGate.getTelemetryStatus()` - returns current consolidated telemetry state as JSON.
+///
+/// # Safety
+/// Called by the JVM only.
+#[no_mangle]
+pub extern "system" fn Java_com_craftersgate_plugin_natives_NativeGate_getTelemetryStatus(
+    mut env: JNIEnv<'_>,
+    _class: JClass<'_>,
+) -> jstring {
+    let status = guarded(telemetry::status_json);
+    to_jstring(&mut env, status)
+}
+
+/// `NativeGate.validateTelemetry()` - sends an immediate validation pulse and returns status JSON.
+///
+/// # Safety
+/// Called by the JVM only, off the server main thread.
+#[no_mangle]
+pub extern "system" fn Java_com_craftersgate_plugin_natives_NativeGate_validateTelemetry(
+    mut env: JNIEnv<'_>,
+    _class: JClass<'_>,
+) -> jstring {
+    let status = guarded(telemetry::validate_now_json);
+    to_jstring(&mut env, status)
 }
 
 /// `NativeGate.process(byte[])` - evaluates one encoded envelope, returns the encoded decision.

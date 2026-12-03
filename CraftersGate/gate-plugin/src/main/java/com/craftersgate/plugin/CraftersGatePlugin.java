@@ -13,9 +13,12 @@ import com.craftersgate.plugin.actuator.effects.NoticeEffectHandler;
 import com.craftersgate.plugin.bus.BackendBus;
 import com.craftersgate.plugin.bus.BackendObservers;
 import com.craftersgate.plugin.bus.StaffCommandBridge;
+import com.craftersgate.plugin.natives.GateTelemetryConfig;
+import com.craftersgate.plugin.natives.GateTelemetryReporter;
 import com.craftersgate.plugin.natives.NativeGate;
 import com.craftersgate.plugin.natives.NativeLoader;
 import org.bukkit.Bukkit;
+import org.bukkit.command.PluginCommand;
 import org.bukkit.plugin.ServicePriority;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -90,6 +93,7 @@ public final class CraftersGatePlugin extends JavaPlugin {
     public void onEnable() {
         saveDefaultConfig();
         reloadConfig();
+        registerCommands();
 
         if (!nativeReady) {
             StartupLog log = startupLog();
@@ -104,7 +108,33 @@ public final class CraftersGatePlugin extends JavaPlugin {
         }
 
         GateMessages messages = GateMessages.load(getClass().getClassLoader(), getLogger());
-        NativeGate.setTelemetryEnabled("CraftersGate", getConfig().getBoolean("telemetry.enabled", true));
+        GateTelemetryConfig.ensureAndMergeConfig(getDataFolder().toPath(), getClass().getClassLoader());
+        reloadConfig();
+
+        String installationId = GateTelemetryConfig.loadOrCreateInstallationId(getDataFolder().toPath());
+        boolean telemetryEnabled = getConfig().getBoolean("telemetry.enabled", true);
+        int intervalMinutes = Math.max(1, Math.min(15, getConfig().getInt("telemetry.interval-minutes", 5)));
+        boolean shareServerName = getConfig().getBoolean("telemetry.share-server-name", false);
+        String displayName = shareServerName ? getConfig().getString("telemetry.display-name", "") : "";
+        String typeName = getConfig().getString("telemetry.type-name", "Network");
+        NativeGate.configureTelemetry(
+                telemetryEnabled,
+                intervalMinutes,
+                installationId,
+                VERSION,
+                typeName,
+                shareServerName,
+                displayName);
+        NativeGate.updateTelemetrySample(Bukkit.getOnlinePlayers().size());
+        GateTelemetryReporter.LogSink telemetrySink = telemetrySink();
+        Bukkit.getScheduler().runTaskTimer(
+                this,
+                () -> {
+                    NativeGate.updateTelemetrySample(Bukkit.getOnlinePlayers().size());
+                    GateTelemetryReporter.drainPendingNotices(telemetrySink);
+                },
+                100L,
+                200L);
 
         GateActuator built = new GateActuator(
                 new GateEffectRegistry(),
@@ -156,6 +186,7 @@ public final class CraftersGatePlugin extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        Bukkit.getScheduler().cancelTasks(this);
         if (actuator != null) {
             StartupLog log = startupLog();
             log.rule();
@@ -167,6 +198,34 @@ public final class CraftersGatePlugin extends JavaPlugin {
         } else {
             GateConsole.info(getLogger(), "Disabled.");
         }
+    }
+
+    private void registerCommands() {
+        PluginCommand crafters = getCommand("crafters");
+        if (crafters != null) {
+            GateBukkitCommand handler = new GateBukkitCommand(this);
+            crafters.setExecutor(handler);
+            crafters.setTabCompleter(handler);
+        }
+    }
+
+    private GateTelemetryReporter.LogSink telemetrySink() {
+        return new GateTelemetryReporter.LogSink() {
+            @Override
+            public void info(String message) {
+                GateConsole.info(getLogger(), message);
+            }
+
+            @Override
+            public void warn(String message) {
+                GateConsole.warn(getLogger(), message);
+            }
+
+            @Override
+            public void debug(String message) {
+                GateConsole.debug(getLogger(), message);
+            }
+        };
     }
 
     /** Boot time in whole milliseconds: the number an admin compares between restarts. */

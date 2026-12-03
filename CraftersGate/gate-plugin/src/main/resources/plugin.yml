@@ -6,3 +6,12 @@ description: Translation layer and native Rust core for Crafters satellite plugi
 website: https://craftersdevelopment.pages.dev/
 api-version: '1.16'
 load: STARTUP
+commands:
+  crafters:
+    description: View and validate CraftersGate telemetry status
+    usage: /crafters telemetry <status|validate>
+    permission: craftersgate.telemetry
+permissions:
+  craftersgate.telemetry:
+    description: Allows viewing and validating CraftersGate telemetry status
+    default: op

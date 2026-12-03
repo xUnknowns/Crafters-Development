@@ -190,6 +190,11 @@ public class CraftersStaffPlugin extends JavaPlugin {
             messenger.unregisterChannels();
         }
 
+        if (staffGate != null) {
+            staffGate.reportDisabled();
+        }
+        getServer().getScheduler().cancelTasks(this);
+
         staffGate = null;
         ConsoleUtil.info(this, "Disabled - staff state saved and channels released.");
     }
@@ -401,7 +406,18 @@ public class CraftersStaffPlugin extends JavaPlugin {
             }
         }.runTaskTimerAsynchronously(this, 6000L, 6000L);
 
-        // TÃ¢che de nettoyage toutes les heures
+        // Refresh CraftersStaff internal telemetry status inside CraftersGate every 5 minutes
+        new BukkitRunnable() {
+            @Override
+            public void run() {
+                StaffGate gate = staffGate;
+                if (gate != null) {
+                    gate.reportTelemetryStatus();
+                }
+            }
+        }.runTaskTimerAsynchronously(this, 6000L, 6000L);
+
+        // Tâche de nettoyage toutes les heures
         new BukkitRunnable() {
             @Override
             public void run() {

@@ -4,6 +4,7 @@ import com.craftersgate.api.wire.GateDecision;
 import com.craftersgate.api.wire.GateEnvelope;
 import com.craftersgate.api.wire.GateWire;
 import com.craftersstaff.plugin.managers.ConfigManager;
+import com.craftersstaff.plugin.utils.PluginInfo;
 import org.bukkit.Bukkit;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.entity.Player;
@@ -310,7 +311,30 @@ public final class StaffGate {
         String banCommand = configuration.getString("features.freeze.ban-on-quit.command",
                 "ban %player% 10d Avoiding Sanction");
         boolean telemetryEnabled = configuration.getBoolean("telemetry.enabled", true);
+        String version = PluginInfo.version(plugin);
 
-        dispatch(StaffEnvelopes.config(invisibleToMobs, banOnQuit, banCommand, telemetryEnabled));
+        dispatch(StaffEnvelopes.config(invisibleToMobs, banOnQuit, banCommand, telemetryEnabled, version));
+        reportTelemetryStatus(telemetryEnabled);
+    }
+
+    /**
+     * Refreshes CraftersStaff's internal status inside CraftersGate so the consolidated heartbeat
+     * knows this satellite is still active. Never performs external HTTP requests.
+     */
+    public void reportTelemetryStatus() {
+        FileConfiguration configuration = config.getConfig("config");
+        boolean telemetryEnabled = configuration == null || configuration.getBoolean("telemetry.enabled", true);
+        reportTelemetryStatus(telemetryEnabled);
+    }
+
+    public void reportTelemetryStatus(boolean enabled) {
+        exchange(StaffEnvelopes.telemetryStatus("CraftersStaff", PluginInfo.version(plugin), true, enabled)
+                .at(sequence.incrementAndGet()));
+    }
+
+    /** Marks CraftersStaff as disabled inside CraftersGate when shutting down cleanly. */
+    public void reportDisabled() {
+        exchange(StaffEnvelopes.telemetryStatus("CraftersStaff", PluginInfo.version(plugin), true, false)
+                .at(sequence.incrementAndGet()));
     }
 }

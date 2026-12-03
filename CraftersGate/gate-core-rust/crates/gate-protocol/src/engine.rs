@@ -33,6 +33,8 @@ pub mod event {
     pub const PLAYER_MOVE: u16 = 1;
     pub const BLOCK_BREAK: u16 = 2;
     pub const CHAT: u16 = 3;
+    /// Consolidated telemetry status registration from satellite plugins.
+    pub const TELEMETRY_STATUS: u16 = 4;
 }
 
 /// Effect kinds the Java side knows how to apply.

@@ -21,6 +21,7 @@ import org.slf4j.Logger;
 import java.io.*;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -48,6 +49,7 @@ public class CraftersStaffVelocity {
     private final Path dataDirectory;
     private final StaffStateManager stateManager = new StaffStateManager();
     private Map<String, Object> config;
+    private com.velocitypowered.api.scheduler.ScheduledTask telemetryTask;
 
     @Inject
     public CraftersStaffVelocity(ProxyServer server, Logger logger, @DataDirectory Path dataDirectory) {
@@ -66,6 +68,13 @@ public class CraftersStaffVelocity {
         VelocityCommands.register(server, this,
                 new ProxyCommandBridge(new VelocityNetwork(server, logger, CHANNEL)));
 
+        reportGateTelemetry(true);
+        telemetryTask = server.getScheduler()
+                .buildTask(this, () -> reportGateTelemetry(true))
+                .delay(Duration.ofMinutes(5))
+                .repeat(Duration.ofMinutes(5))
+                .schedule();
+
         logger.info(PREFIX + "Proxy bridge online on Velocity.");
         logger.info(PREFIX + "Storage   " + getConfigString("storage.type", "LOCAL")
                 + " | State sync   " + (stateManager.isSyncEnabled() ? "on" : "off"));
@@ -73,8 +82,38 @@ public class CraftersStaffVelocity {
 
     @Subscribe
     public void onProxyShutdown(ProxyShutdownEvent event) {
+        if (telemetryTask != null) {
+            telemetryTask.cancel();
+            telemetryTask = null;
+        }
+        reportGateTelemetry(false);
         server.getChannelRegistrar().unregister(CHANNEL);
         logger.info(PREFIX + "Proxy bridge offline, the staff channel was released.");
+    }
+
+    private void reportGateTelemetry(boolean active) {
+        try {
+            var gateOpt = server.getPluginManager().getPlugin("craftersgate");
+            if (gateOpt.isEmpty()) {
+                return;
+            }
+            Object gateInstance = gateOpt.get().getInstance().orElse(null);
+            if (gateInstance == null) {
+                return;
+            }
+            boolean enabled = active && getConfigBool("telemetry.enabled", true);
+            Class<?> nativeGate = Class.forName(
+                    "com.craftersgate.plugin.natives.NativeGate",
+                    true,
+                    gateInstance.getClass().getClassLoader());
+            boolean loaded = (Boolean) nativeGate.getMethod("isLoaded").invoke(null);
+            if (!loaded) {
+                return;
+            }
+            nativeGate.getMethod("reportPluginTelemetry", String.class, boolean.class, boolean.class, String.class)
+                    .invoke(null, "CraftersStaff", true, enabled, "3.0");
+        } catch (Throwable ignored) {
+        }
     }
 
     @Subscribe

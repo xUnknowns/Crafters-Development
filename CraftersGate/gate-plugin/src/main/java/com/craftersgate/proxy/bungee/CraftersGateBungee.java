@@ -7,13 +7,16 @@ import com.craftersgate.plugin.GateConsole;
 import com.craftersgate.plugin.StartupLog;
 import com.craftersgate.plugin.bus.GateBusFrame;
 import com.craftersgate.plugin.natives.GateTelemetryConfig;
+import com.craftersgate.plugin.natives.GateTelemetryReporter;
 import com.craftersgate.plugin.natives.NativeGate;
 import com.craftersgate.plugin.natives.NativeLoader;
 import com.craftersgate.proxy.ProxyGate;
 import net.md_5.bungee.api.plugin.Plugin;
+import net.md_5.bungee.api.scheduler.ScheduledTask;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.concurrent.TimeUnit;
 
 /**
  * CraftersGate on BungeeCord (and Waterfall, which shares the API).
@@ -33,6 +36,7 @@ public final class CraftersGateBungee extends Plugin {
 
     private ProxyGate gate;
     private BungeeTransport transport;
+    private ScheduledTask telemetryTask;
 
     @Override
     public void onEnable() {
@@ -63,9 +67,30 @@ public final class CraftersGateBungee extends Plugin {
             transport = new BungeeTransport(this);
             gate = new ProxyGate(log(), transport);
             transport.bind(gate);
-            NativeGate.setTelemetryEnabled("CraftersGate",
-                    GateTelemetryConfig.isEnabled(getDataFolder().toPath(), getClass().getClassLoader()));
 
+            GateTelemetryConfig.Settings telemetry = GateTelemetryConfig.load(
+                    getDataFolder().toPath(), getClass().getClassLoader());
+            NativeGate.configureTelemetry(
+                    telemetry.enabled(),
+                    telemetry.intervalMinutes(),
+                    telemetry.installationId(),
+                    VERSION,
+                    telemetry.typeName(),
+                    telemetry.shareServerName(),
+                    telemetry.shareServerName() ? telemetry.displayName() : "");
+            NativeGate.updateTelemetrySample(getProxy().getOnlineCount());
+            GateTelemetryReporter.LogSink telemetrySink = telemetrySink();
+            telemetryTask = getProxy().getScheduler().schedule(
+                    this,
+                    () -> {
+                        NativeGate.updateTelemetrySample(getProxy().getOnlineCount());
+                        GateTelemetryReporter.drainPendingNotices(telemetrySink);
+                    },
+                    10,
+                    10,
+                    TimeUnit.SECONDS);
+
+            getProxy().getPluginManager().registerCommand(this, new GateBungeeCommand(this));
             getProxy().getPluginManager().registerListener(this, transport);
             getProxy().registerChannel(GateBusFrame.CHANNEL);
             gate.announce(VERSION);
@@ -88,6 +113,10 @@ public final class CraftersGateBungee extends Plugin {
 
     @Override
     public void onDisable() {
+        if (telemetryTask != null) {
+            telemetryTask.cancel();
+            telemetryTask = null;
+        }
         if (transport != null) {
             getProxy().unregisterChannel(GateBusFrame.CHANNEL);
         }
@@ -97,6 +126,25 @@ public final class CraftersGateBungee extends Plugin {
     /** The proxy gate, for a satellite that wants to dispatch envelopes. */
     public ProxyGate gate() {
         return gate;
+    }
+
+    private GateTelemetryReporter.LogSink telemetrySink() {
+        return new GateTelemetryReporter.LogSink() {
+            @Override
+            public void info(String message) {
+                GateConsole.info(getLogger(), message);
+            }
+
+            @Override
+            public void warn(String message) {
+                GateConsole.warn(getLogger(), message);
+            }
+
+            @Override
+            public void debug(String message) {
+                GateConsole.debug(getLogger(), message);
+            }
+        };
     }
 
     private ProxyGate.Log log() {

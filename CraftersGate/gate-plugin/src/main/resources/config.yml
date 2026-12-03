@@ -3,12 +3,23 @@
 # ==========================================================================
 
 # ==========================================================================
-#  Anonymous Telemetry
+#  Anonymous Telemetry (Consolidated Ecosystem Pulse)
 # ==========================================================================
-#  Sends a minimal anonymous heartbeat every 30 minutes (plugin name,
-#  version, uptime_minutes and active status) to Crafters Development.
-#  No IPs, player names, server names or MOTD are ever collected.
-#  Set enabled: false to disable all telemetry communication.
+#  CraftersGate is the sole plugin that sends aggregated ecosystem telemetry
+#  to Crafters Development. No IPs, player names, player UUIDs, ports or
+#  private configs are ever collected.
+#
+#  - enabled: set to false to stop all external telemetry immediately.
+#  - interval-minutes: heartbeat frequency (default 5, range 1..15).
+#  - share-server-name: opt-in to display display-name on public rankings.
+#    When false, display-name is never sent or stored.
+#  - type-name: Organization, Network, or Standalone.
 # ==========================================================================
 telemetry:
   enabled: true
+  interval-minutes: 5
+
+  share-server-name: false
+  display-name: "MiNetwork"
+
+  type-name: "Network"

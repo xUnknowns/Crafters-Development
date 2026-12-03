@@ -6,20 +6,24 @@ import com.craftersgate.api.wire.GateWire;
 import com.craftersgate.plugin.StartupLog;
 import com.craftersgate.plugin.bus.GateBusFrame;
 import com.craftersgate.plugin.natives.GateTelemetryConfig;
+import com.craftersgate.plugin.natives.GateTelemetryReporter;
 import com.craftersgate.plugin.natives.NativeGate;
 import com.craftersgate.plugin.natives.NativeLoader;
 import com.craftersgate.proxy.ProxyGate;
 import com.google.inject.Inject;
+import com.velocitypowered.api.command.CommandMeta;
 import com.velocitypowered.api.event.Subscribe;
 import com.velocitypowered.api.event.proxy.ProxyInitializeEvent;
 import com.velocitypowered.api.event.proxy.ProxyShutdownEvent;
 import com.velocitypowered.api.plugin.Plugin;
 import com.velocitypowered.api.plugin.annotation.DataDirectory;
 import com.velocitypowered.api.proxy.ProxyServer;
+import com.velocitypowered.api.scheduler.ScheduledTask;
 import org.slf4j.Logger;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.time.Duration;
 
 /**
  * CraftersGate on Velocity.
@@ -51,6 +55,7 @@ public final class CraftersGateVelocity {
 
     private ProxyGate gate;
     private VelocityTransport transport;
+    private ScheduledTask telemetryTask;
 
     @Inject
     public CraftersGateVelocity(ProxyServer server, Logger logger, @DataDirectory Path dataDirectory) {
@@ -90,9 +95,34 @@ public final class CraftersGateVelocity {
             transport = new VelocityTransport(server, logger);
             gate = new ProxyGate(log(), transport);
             transport.bind(gate);
-            NativeGate.setTelemetryEnabled("CraftersGate",
-                    GateTelemetryConfig.isEnabled(dataDirectory, getClass().getClassLoader()));
 
+            GateTelemetryConfig.Settings telemetry = GateTelemetryConfig.load(
+                    dataDirectory, getClass().getClassLoader());
+            NativeGate.configureTelemetry(
+                    telemetry.enabled(),
+                    telemetry.intervalMinutes(),
+                    telemetry.installationId(),
+                    VERSION,
+                    telemetry.typeName(),
+                    telemetry.shareServerName(),
+                    telemetry.shareServerName() ? telemetry.displayName() : "");
+            NativeGate.updateTelemetrySample(server.getPlayerCount());
+            GateTelemetryReporter.LogSink telemetrySink = telemetrySink();
+            telemetryTask = server.getScheduler()
+                    .buildTask(this, () -> {
+                        NativeGate.updateTelemetrySample(server.getPlayerCount());
+                        GateTelemetryReporter.drainPendingNotices(telemetrySink);
+                    })
+                    .delay(Duration.ofSeconds(10))
+                    .repeat(Duration.ofSeconds(10))
+                    .schedule();
+
+            CommandMeta commandMeta = server.getCommandManager()
+                    .metaBuilder("crafters")
+                    .plugin(this)
+                    .build();
+            server.getCommandManager().register(
+                    commandMeta, new GateVelocityCommand(this, server, dataDirectory));
             server.getEventManager().register(this, transport);
             server.getChannelRegistrar().register(VelocityTransport.CHANNEL);
             gate.announce(VERSION);
@@ -115,6 +145,10 @@ public final class CraftersGateVelocity {
 
     @Subscribe
     public void onProxyShutdown(ProxyShutdownEvent event) {
+        if (telemetryTask != null) {
+            telemetryTask.cancel();
+            telemetryTask = null;
+        }
         if (transport != null) {
             server.getChannelRegistrar().unregister(VelocityTransport.CHANNEL);
         }
@@ -124,6 +158,25 @@ public final class CraftersGateVelocity {
     /** The proxy gate, for a satellite that wants to dispatch envelopes. */
     public ProxyGate gate() {
         return gate;
+    }
+
+    private GateTelemetryReporter.LogSink telemetrySink() {
+        return new GateTelemetryReporter.LogSink() {
+            @Override
+            public void info(String message) {
+                logger.info(PREFIX + message);
+            }
+
+            @Override
+            public void warn(String message) {
+                logger.warn(PREFIX + "[!] " + message);
+            }
+
+            @Override
+            public void debug(String message) {
+                logger.debug(PREFIX + "[debug] " + message);
+            }
+        };
     }
 
     private ProxyGate.Log log() {

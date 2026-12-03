@@ -77,12 +77,55 @@ public final class NativeGate {
     public static native int protocolVersion();
 
     /**
-     * Enables or disables anonymous telemetry for the named plugin ({@code CraftersGate},
-     * {@code CraftersStaff}, {@code CraftersBan}). When disabled, no requests are sent.
+     * Configures consolidated ecosystem telemetry inside the native core.
      *
      * <p>Requires {@link #isLoaded()}.</p>
      */
-    public static native void setTelemetryEnabled(String plugin, boolean enabled);
+    public static native void configureTelemetry(
+            boolean enabled,
+            int intervalMinutes,
+            String installationId,
+            String gateVersion,
+            String typeName,
+            boolean shareServerName,
+            String displayName);
+
+    /**
+     * Updates the current online player count sample for the next consolidated pulse.
+     *
+     * <p>Requires {@link #isLoaded()}.</p>
+     */
+    public static native void updateTelemetrySample(int onlinePlayers);
+
+    /**
+     * Records an internal status update for a satellite plugin ({@code CraftersStaff},
+     * {@code CraftersBan}, {@code CraftersLogin}) without performing network I/O.
+     *
+     * <p>Requires {@link #isLoaded()}.</p>
+     */
+    public static native void reportPluginTelemetry(
+            String plugin, boolean installed, boolean enabled, String version);
+
+    /**
+     * Pops the next anti-spam filtered telemetry notification as JSON, or {@code null} if empty.
+     *
+     * <p>Requires {@link #isLoaded()}.</p>
+     */
+    public static native String pollTelemetryNotice();
+
+    /**
+     * Returns the current consolidated telemetry state and last Worker response as JSON.
+     *
+     * <p>Requires {@link #isLoaded()}.</p>
+     */
+    public static native String getTelemetryStatus();
+
+    /**
+     * Immediately sends a validation pulse to the Worker and returns the resulting status JSON.
+     *
+     * <p>Must be called from an asynchronous worker thread. Requires {@link #isLoaded()}.</p>
+     */
+    public static native String validateTelemetry();
 
     /**
      * Evaluates one encoded envelope and returns the encoded decision.

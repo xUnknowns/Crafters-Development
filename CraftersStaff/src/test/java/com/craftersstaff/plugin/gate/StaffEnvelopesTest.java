@@ -209,4 +209,17 @@ class StaffEnvelopesTest {
         assertEquals(1_700_000_000_123L, longAt(envelope, 0));
         assertEquals(1_745L, longAt(envelope, 1));
     }
+
+    @Test
+    @DisplayName("TELEMETRY_STATUS encodes plugin, version, installed and enabled")
+    void telemetryStatusKeepsTheWireOrder() {
+        GateEnvelope envelope = StaffEnvelopes.telemetryStatus("CraftersStaff", "3.0", true, false);
+
+        assertEquals(GateWire.EventKind.TELEMETRY_STATUS, envelope.kind());
+        assertEquals(ZERO, envelope.subject());
+        assertEquals("CraftersStaff", textAt(envelope, 0));
+        assertEquals("3.0", textAt(envelope, 1));
+        assertEquals(1L, longAt(envelope, 2));
+        assertEquals(0L, longAt(envelope, 3));
+    }
 }

@@ -109,16 +109,36 @@ public final class StaffEnvelopes {
     }
 
     public static GateEnvelope config(boolean invisibleToMobs, boolean banOnQuit, String banCommand) {
-        return config(invisibleToMobs, banOnQuit, banCommand, true);
+        return config(invisibleToMobs, banOnQuit, banCommand, true, "");
     }
 
     public static GateEnvelope config(
             boolean invisibleToMobs, boolean banOnQuit, String banCommand, boolean telemetryEnabled) {
+        return config(invisibleToMobs, banOnQuit, banCommand, telemetryEnabled, "");
+    }
+
+    public static GateEnvelope config(
+            boolean invisibleToMobs,
+            boolean banOnQuit,
+            String banCommand,
+            boolean telemetryEnabled,
+            String version) {
         return GateEnvelope.of(GateWire.StaffEvent.CONFIG, new UUID(0L, 0L))
                 .with(GateArg.of(invisibleToMobs ? 1 : 0))
                 .with(GateArg.of(banOnQuit ? 1 : 0))
                 .with(GateArg.text(banCommand == null ? "" : banCommand))
-                .with(GateArg.of(telemetryEnabled ? 1 : 0));
+                .with(GateArg.of(telemetryEnabled ? 1 : 0))
+                .with(GateArg.text(version == null ? "" : version));
+    }
+
+    /** Internal status heartbeat reported to CraftersGate (never triggers direct HTTP calls). */
+    public static GateEnvelope telemetryStatus(
+            String plugin, String version, boolean installed, boolean enabled) {
+        return GateEnvelope.of(GateWire.EventKind.TELEMETRY_STATUS, new UUID(0L, 0L))
+                .with(GateArg.text(plugin == null ? "" : plugin))
+                .with(GateArg.text(version == null ? "" : version))
+                .with(GateArg.of(installed ? 1 : 0))
+                .with(GateArg.of(enabled ? 1 : 0));
     }
 
     // -------------------------------------------------------------------------------------------

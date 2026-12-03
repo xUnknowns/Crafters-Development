@@ -65,3 +65,10 @@ desktop.ini
 # It has its own .git and its own remote; this monorepo must never track it.
 # ========================================
 CompilationsRepo/
+
+# ========================================
+# Local website & Cloudflare Worker working copy (kept locally, not pushed here).
+# ========================================
+Crafters Development web/
+Crafters Development web/worker/telemetry-worker.js
+

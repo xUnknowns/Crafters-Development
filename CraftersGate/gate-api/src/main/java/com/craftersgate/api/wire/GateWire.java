@@ -55,6 +55,8 @@ public final class GateWire {
         public static final int PLAYER_MOVE = 1;
         public static final int BLOCK_BREAK = 2;
         public static final int CHAT = 3;
+        /** {@code Text(plugin), Text(version), Int(installed), Int(enabled)} */
+        public static final int TELEMETRY_STATUS = 4;
 
         private EventKind() {
             throw new AssertionError("No instances.");

@@ -11,6 +11,7 @@ import net.md_5.bungee.api.event.PluginMessageEvent;
 import net.md_5.bungee.api.event.ServerSwitchEvent;
 import net.md_5.bungee.api.plugin.Listener;
 import net.md_5.bungee.api.plugin.Plugin;
+import net.md_5.bungee.api.scheduler.ScheduledTask;
 import net.md_5.bungee.config.Configuration;
 import net.md_5.bungee.config.ConfigurationProvider;
 import net.md_5.bungee.config.YamlConfiguration;
@@ -32,6 +33,7 @@ public class CraftersStaffBungee extends Plugin implements Listener {
     private static final String CHANNEL = "craftersstaff:main";
     private final StaffStateManager stateManager = new StaffStateManager();
     private Configuration config;
+    private ScheduledTask telemetryTask;
 
     @Override
     public void onEnable() {
@@ -42,6 +44,10 @@ public class CraftersStaffBungee extends Plugin implements Listener {
         // Same catalogue as Velocity: the proxy resolves the players, the backend runs the command.
         BungeeCommands.register(this, new ProxyCommandBridge(new BungeeNetwork(getProxy(), getLogger(), CHANNEL)));
 
+        reportGateTelemetry(true);
+        telemetryTask = getProxy().getScheduler().schedule(
+                this, () -> reportGateTelemetry(true), 5, 5, TimeUnit.MINUTES);
+
         getLogger().info(PREFIX + "Proxy bridge online on BungeeCord/Waterfall.");
         getLogger().info(PREFIX + "Storage   " + config.getString("storage.type", "LOCAL")
                 + " | State sync   " + (stateManager.isSyncEnabled() ? "on" : "off"));
@@ -49,8 +55,35 @@ public class CraftersStaffBungee extends Plugin implements Listener {
 
     @Override
     public void onDisable() {
+        if (telemetryTask != null) {
+            telemetryTask.cancel();
+            telemetryTask = null;
+        }
+        reportGateTelemetry(false);
         getProxy().unregisterChannel(CHANNEL);
         getLogger().info(PREFIX + "Proxy bridge offline, the staff channel was released.");
+    }
+
+    private void reportGateTelemetry(boolean active) {
+        try {
+            Plugin gate = getProxy().getPluginManager().getPlugin("CraftersGate");
+            if (gate == null) {
+                return;
+            }
+            boolean enabled = active && (config == null || config.getBoolean("telemetry.enabled", true));
+            String version = getDescription() != null && getDescription().getVersion() != null
+                    ? getDescription().getVersion()
+                    : "3.0";
+            Class<?> nativeGate = Class.forName(
+                    "com.craftersgate.plugin.natives.NativeGate", true, gate.getClass().getClassLoader());
+            boolean loaded = (Boolean) nativeGate.getMethod("isLoaded").invoke(null);
+            if (!loaded) {
+                return;
+            }
+            nativeGate.getMethod("reportPluginTelemetry", String.class, boolean.class, boolean.class, String.class)
+                    .invoke(null, "CraftersStaff", true, enabled, version);
+        } catch (Throwable ignored) {
+        }
     }
 
     @EventHandler
