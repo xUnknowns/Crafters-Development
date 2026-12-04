@@ -6,7 +6,6 @@ import com.craftersgate.api.wire.GateWire;
 import com.craftersgate.plugin.GateConsole;
 import com.craftersgate.plugin.StartupLog;
 import com.craftersgate.plugin.bus.GateBusFrame;
-import com.craftersgate.plugin.natives.GateTelemetryConfig;
 import com.craftersgate.plugin.natives.GateTelemetryReporter;
 import com.craftersgate.plugin.natives.NativeGate;
 import com.craftersgate.plugin.natives.NativeLoader;
@@ -32,7 +31,7 @@ import java.util.concurrent.TimeUnit;
 public final class CraftersGateBungee extends Plugin {
 
     /** Must match {@code project.version}; a plugin.yml cannot carry Maven properties here. */
-    public static final String VERSION = "1.2";
+    public static final String VERSION = "1.8";
 
     private ProxyGate gate;
     private BungeeTransport transport;
@@ -68,16 +67,8 @@ public final class CraftersGateBungee extends Plugin {
             gate = new ProxyGate(log(), transport);
             transport.bind(gate);
 
-            GateTelemetryConfig.Settings telemetry = GateTelemetryConfig.load(
-                    getDataFolder().toPath(), getClass().getClassLoader());
-            NativeGate.configureTelemetry(
-                    telemetry.enabled(),
-                    telemetry.intervalMinutes(),
-                    telemetry.installationId(),
-                    VERSION,
-                    telemetry.typeName(),
-                    telemetry.shareServerName(),
-                    telemetry.shareServerName() ? telemetry.displayName() : "");
+            GateTelemetryReporter.reloadAndConfigure(
+                    getDataFolder().toPath(), getClass().getClassLoader(), VERSION);
             NativeGate.updateTelemetrySample(getProxy().getOnlineCount());
             GateTelemetryReporter.LogSink telemetrySink = telemetrySink();
             telemetryTask = getProxy().getScheduler().schedule(
@@ -117,6 +108,7 @@ public final class CraftersGateBungee extends Plugin {
             telemetryTask.cancel();
             telemetryTask = null;
         }
+        GateTelemetryReporter.notifyShutdown();
         if (transport != null) {
             getProxy().unregisterChannel(GateBusFrame.CHANNEL);
         }

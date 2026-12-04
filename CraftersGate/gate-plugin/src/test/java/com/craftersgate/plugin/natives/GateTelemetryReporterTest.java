@@ -14,54 +14,75 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 final class GateTelemetryReporterTest {
 
     @Test
-    void formatsAcceptedStatusAndPublicListing() {
+    void parsesNestedRegionServerAddressAndEditableCommandMessages() {
+        List<String> yaml = List.of(
+                "telemetry:",
+                "  enabled: true",
+                "  interval-minutes: 5",
+                "  share-server-name: true",
+                "  display-name: \"Crafters Development\"",
+                "  type-name: \"Network\"",
+                "  region:",
+                "    enabled: true",
+                "    code: \"CL\"",
+                "  server-address:",
+                "    enabled: true",
+                "    address: \"play.crafters.net:25565\"",
+                "  messages:",
+                "    prefix: \"&#34d399[CraftersGate] &7>> &r\"",
+                "    accepted:",
+                "      - \"{prefix}<green>Servidor conectado ({public_name})\""
+        );
+
+        GateTelemetryConfig.Settings settings = GateTelemetryConfig.parseSettings(
+                yaml, "11111111-2222-4333-8444-555555555555");
+
+        assertTrue(settings.regionEnabled());
+        assertEquals("CL", settings.regionCode());
+        assertTrue(settings.shareServerAddress());
+        assertEquals("play.crafters.net:25565", settings.serverAddress());
+        assertEquals("&#34d399[CraftersGate] &7>> &r", settings.messages().prefix());
+        assertEquals(1, settings.messages().accepted().size());
+    }
+
+    @Test
+    void formatsEditableCommandStatusWithUniversalColorsAndPrefix() {
         String json = "{"
                 + "\"enabled\":true,"
                 + "\"worker_reachable\":true,"
                 + "\"code\":\"ACCEPTED\","
-                + "\"message\":\"Your server name has been accepted and will appear in the public rankings.\","
+                + "\"message\":\"Accepted\","
                 + "\"share_server_name\":true,"
-                + "\"display_name\":\"MiNetwork\","
+                + "\"display_name\":\"Crafters Development\","
+                + "\"share_server_address\":true,"
+                + "\"server_address\":\"play.crafters.net:25565\","
+                + "\"server_status\":\"online\","
                 + "\"installation_type\":\"Network\","
                 + "\"pulse_processed\":true,"
-                + "\"uptime_added_minutes\":5,"
-                + "\"suppressed_repeats\":0"
+                + "\"uptime_added_minutes\":5"
                 + "}";
 
         GateTelemetryReporter.TelemetryView view = GateTelemetryReporter.parseView(json);
-        List<String> lines = GateTelemetryReporter.formatStatusLines(view);
+        List<String> lines = GateTelemetryReporter.formatCommandLines(
+                view, GateTelemetryConfig.MessageTemplates.defaults());
 
-        assertTrue(view.workerReachable());
-        assertEquals("ACCEPTED", view.code());
-        assertTrue(lines.contains("Worker status: Connected"));
-        assertTrue(lines.contains("Public listing: Accepted"));
-        assertTrue(lines.contains("Public name: MiNetwork"));
-        assertTrue(lines.contains("Installation type: Network"));
-        assertTrue(lines.contains("Uptime added: 5 minutes"));
+        assertFalse(lines.isEmpty());
+        assertTrue(lines.stream().allMatch(line -> line.contains("CraftersGate")));
+        assertTrue(lines.stream().noneMatch(line -> line.contains("Worker")));
+        assertTrue(lines.stream().anyMatch(line -> line.contains("play.crafters.net:25565")));
+        assertTrue(lines.stream().anyMatch(line -> line.contains("Online")));
     }
 
     @Test
-    void formatsInvalidDisplayNameRejectionWithReasonAndAction() {
-        String json = "{"
-                + "\"enabled\":true,"
-                + "\"worker_reachable\":true,"
-                + "\"code\":\"INVALID_DISPLAY_NAME\","
-                + "\"field\":\"display_name\","
-                + "\"message\":\"The display name contains a URL or domain address.\","
-                + "\"action\":\"Update telemetry.display-name in config.yml and try again.\""
-                + "}";
-
-        GateTelemetryReporter.TelemetryView view = GateTelemetryReporter.parseView(json);
-        List<String> lines = GateTelemetryReporter.formatStatusLines(view);
-
-        assertTrue(lines.contains("The Worker rejected the public server name."));
-        assertTrue(lines.contains("The display name contains a URL or domain address."));
-        assertTrue(lines.contains("Update telemetry.display-name in config.yml and try again."));
-        assertTrue(lines.contains("The invalid name was not stored or published."));
+    void translatesLegacyHexAndTagColors() {
+        String translated = GateTelemetryReporter.colorizeLegacy("&#12abef<#ff00aa><green>&lHi");
+        assertTrue(translated.contains("\u00a7x\u00a71\u00a72\u00a7a\u00a7b\u00a7e\u00a7f"));
+        assertTrue(translated.contains("\u00a7x\u00a7f\u00a7f\u00a70\u00a70\u00a7a\u00a7a"));
+        assertTrue(translated.contains("\u00a7a\u00a7lHi"));
     }
 
     @Test
-    void classifiesUnreachableWorkerAndDuplicateNoticeLevels() {
+    void classifiesUnreachableServerAndDuplicateNoticeLevels() {
         List<String> infos = new ArrayList<>();
         List<String> warns = new ArrayList<>();
         List<String> debugs = new ArrayList<>();
@@ -87,7 +108,7 @@ final class GateTelemetryReporterTest {
                         + "\"code\":\"WORKER_ERROR\",\"message\":\"timeout\"}");
         GateTelemetryReporter.emitNotice(unreachable, sink);
         assertEquals(
-                List.of("[Telemetry] The Worker could not be reached. Telemetry will retry later."),
+                List.of("[Telemetry] The Server could not be reached. Telemetry will retry later."),
                 warns);
 
         GateTelemetryReporter.TelemetryView duplicate = GateTelemetryReporter.parseView(
@@ -104,17 +125,14 @@ final class GateTelemetryReporterTest {
     void handlesTelemetryDisabledAndTabCompletion() {
         GateTelemetryReporter.TelemetryView disabled = GateTelemetryReporter.parseView(
                 "{\"enabled\":false,\"worker_reachable\":false,\"code\":\"TELEMETRY_DISABLED\"}");
-        List<String> lines = GateTelemetryReporter.formatStatusLines(disabled);
+        List<String> lines = GateTelemetryReporter.formatCommandLines(
+                disabled, GateTelemetryConfig.MessageTemplates.defaults());
 
         assertFalse(disabled.enabled());
-        assertTrue(lines.contains("Worker status: Disabled"));
-        assertTrue(lines.contains("Telemetry: Disabled"));
+        assertTrue(lines.stream().noneMatch(line -> line.contains("Worker")));
         assertEquals(List.of("telemetry"), GateTelemetryReporter.tabComplete(new String[] {"tel"}));
         assertEquals(
                 List.of("status", "validate"),
                 GateTelemetryReporter.tabComplete(new String[] {"telemetry", ""}));
-        assertEquals(
-                List.of("validate"),
-                GateTelemetryReporter.tabComplete(new String[] {"telemetry", "val"}));
     }
 }

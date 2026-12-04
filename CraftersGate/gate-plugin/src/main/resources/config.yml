@@ -6,14 +6,17 @@
 #  Anonymous Telemetry (Consolidated Ecosystem Pulse)
 # ==========================================================================
 #  CraftersGate is the sole plugin that sends aggregated ecosystem telemetry
-#  to Crafters Development. No IPs, player names, player UUIDs, ports or
-#  private configs are ever collected.
+#  to Crafters Development. No private configs, player names or UUIDs are
+#  ever collected.
 #
 #  - enabled: set to false to stop all external telemetry immediately.
 #  - interval-minutes: heartbeat frequency (default 5, range 1..15).
 #  - share-server-name: opt-in to display display-name on public rankings.
 #    When false, display-name is never sent or stored.
 #  - type-name: Organization, Network, or Standalone.
+#  - region: optional ISO 3166-1 alpha-2 country code override (e.g. CL, US).
+#  - server-address: opt-in to publish your server IP/domain on the rankings
+#    with a direct Copy IP button.
 # ==========================================================================
 telemetry:
   enabled: true
@@ -23,3 +26,76 @@ telemetry:
   display-name: "MiNetwork"
 
   type-name: "Network"
+
+  region:
+    enabled: false
+    code: ""
+
+  server-address:
+    enabled: false
+    address: ""
+
+  # Editable messages ONLY for `/crafters telemetry status` and `/crafters telemetry validate`.
+  # Supports & codes, section sign codes, hex (&#RRGGBB / <#RRGGBB>) and basic tags (<green>, <gray>, etc.).
+  messages:
+    prefix: "&8[&6CraftersGate&8] &7>> &r"
+    no-permission: "{prefix}&cNo tienes permiso para gestionar la telemetria de CraftersGate."
+    help:
+      - "{prefix}&6Comandos de Telemetria:"
+      - "{prefix}&f/crafters telemetry status &8- &7Muestra el estado de conexion con el Servidor"
+      - "{prefix}&f/crafters telemetry validate &8- &7Recarga config.yml y valida ahora con el Servidor"
+    validating: "{prefix}&eValidando configuracion de telemetria con el Servidor..."
+    disabled:
+      - "{prefix}&6CraftersGate Telemetry"
+      - "{prefix}&7Servidor: &cDeshabilitado"
+      - "{prefix}&7Telemetria: &cDeshabilitada"
+      - "{prefix}&7Estado: &fLa telemetria esta deshabilitada en config.yml. No se enviaron ni guardaron datos."
+    core-offline:
+      - "{prefix}&6CraftersGate Telemetry"
+      - "{prefix}&7Servidor: &cNo disponible (core nativo desconectado)"
+      - "{prefix}&7Motivo: &f{reason}"
+    accepted:
+      - "{prefix}&6CraftersGate Telemetry"
+      - "{prefix}&7Servidor: &aConectado"
+      - "{prefix}&7Telemetria: &aHabilitada"
+      - "{prefix}&7Listado publico: &f{public_listing}"
+      - "{prefix}&7Nombre publico: &f{public_name}"
+      - "{prefix}&7IP publica: &f{server_address}"
+      - "{prefix}&7Tipo de instalacion: &f{installation_type}"
+      - "{prefix}&7Estado del servidor: &a{server_status}"
+      - "{prefix}&7Ultimo pulso: &aAceptado"
+      - "{prefix}&7Tiempo sumado: &b{uptime_added} minutos"
+    rejected-name:
+      - "{prefix}&6CraftersGate Telemetry"
+      - "{prefix}&cEl Servidor rechazo el nombre publico."
+      - "{prefix}&7Motivo: &f{reason}"
+      - "{prefix}&7Accion: &e{action}"
+      - "{prefix}&7Estado: &cEl nombre invalido no fue guardado ni publicado."
+    rejected-type:
+      - "{prefix}&6CraftersGate Telemetry"
+      - "{prefix}&cEl Servidor rechazo telemetry.type-name."
+      - "{prefix}&7Motivo: &f{reason}"
+      - "{prefix}&7Accion: &e{action}"
+    unreachable:
+      - "{prefix}&6CraftersGate Telemetry"
+      - "{prefix}&7Servidor: &cSin conexion"
+      - "{prefix}&7Telemetria: &aHabilitada"
+      - "{prefix}&7Motivo: &f{reason}"
+      - "{prefix}&7Accion: &e{action}"
+      - "{prefix}&7Estado: &7Se conservaron las estadisticas locales y se reintentara mas tarde."
+    rejected-other:
+      - "{prefix}&6CraftersGate Telemetry"
+      - "{prefix}&7Servidor: &e{server_connection}"
+      - "{prefix}&7Telemetria: &f{telemetry_state}"
+      - "{prefix}&7Codigo: &c{code}"
+      - "{prefix}&7Motivo: &f{reason}"
+      - "{prefix}&7Accion: &e{action}"
+    duplicate:
+      - "{prefix}&6CraftersGate Telemetry"
+      - "{prefix}&eEste pulso ya fue procesado por el Servidor."
+      - "{prefix}&7No se sumo tiempo adicional."
+    stale:
+      - "{prefix}&6CraftersGate Telemetry"
+      - "{prefix}&ePulso antiguo ignorado por el Servidor."
+      - "{prefix}&7No se sumo tiempo adicional."
+    suppressed-repeats: "{prefix}&8Alertas repetidas silenciadas durante el cooldown: &7{count}"

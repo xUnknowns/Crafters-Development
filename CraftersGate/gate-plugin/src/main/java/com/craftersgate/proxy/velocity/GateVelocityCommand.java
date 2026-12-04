@@ -1,10 +1,11 @@
 package com.craftersgate.proxy.velocity;
 
+import com.craftersgate.plugin.natives.GateTelemetryConfig;
 import com.craftersgate.plugin.natives.GateTelemetryReporter;
 import com.velocitypowered.api.command.CommandSource;
 import com.velocitypowered.api.command.SimpleCommand;
 import com.velocitypowered.api.proxy.ProxyServer;
-import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 
 import java.nio.file.Path;
 import java.util.Collections;
@@ -15,6 +16,13 @@ import java.util.Locale;
  * Administrative {@code /crafters telemetry <status|validate>} command adapter on Velocity.
  */
 final class GateVelocityCommand implements SimpleCommand {
+
+    private static final LegacyComponentSerializer SECTION_SERIALIZER =
+            LegacyComponentSerializer.builder()
+                    .hexColors()
+                    .useUnusualXRepeatedCharacterHexFormat()
+                    .character('\u00a7')
+                    .build();
 
     private final CraftersGateVelocity plugin;
     private final ProxyServer server;
@@ -35,28 +43,33 @@ final class GateVelocityCommand implements SimpleCommand {
     public void execute(Invocation invocation) {
         CommandSource source = invocation.source();
         String[] args = invocation.arguments();
+        ClassLoader loader = plugin.getClass().getClassLoader();
+        GateTelemetryConfig.MessageTemplates messages =
+                GateTelemetryReporter.loadCommandMessages(dataDirectory, loader);
+
         if (args.length < 2 || !"telemetry".equalsIgnoreCase(args[0])) {
-            sendLines(source, GateTelemetryReporter.helpLines());
+            sendLines(source, GateTelemetryReporter.formatHelpLines(messages));
             return;
         }
         String sub = args[1].toLowerCase(Locale.ROOT);
         if ("status".equals(sub)) {
-            sendLines(source, GateTelemetryReporter.formatStatusLines(
-                    GateTelemetryReporter.currentStatus()));
+            GateTelemetryReporter.TelemetryView status = GateTelemetryReporter.currentStatus();
+            sendLines(source, GateTelemetryReporter.formatCommandLines(status, messages));
             return;
         }
         if ("validate".equals(sub)) {
-            source.sendMessage(Component.text(
-                    "Validating telemetry configuration with Crafters Development Worker..."));
-            ClassLoader loader = plugin.getClass().getClassLoader();
+            source.sendMessage(SECTION_SERIALIZER.deserialize(
+                    GateTelemetryReporter.formatSingleMessage(messages.validating(), messages)));
             server.getScheduler().buildTask(plugin, () -> {
                 GateTelemetryReporter.TelemetryView verdict = GateTelemetryReporter.validateNow(
                         dataDirectory, loader, CraftersGateVelocity.VERSION);
-                sendLines(source, GateTelemetryReporter.formatStatusLines(verdict));
+                GateTelemetryConfig.MessageTemplates latest =
+                        GateTelemetryReporter.loadCommandMessages(dataDirectory, loader);
+                sendLines(source, GateTelemetryReporter.formatCommandLines(verdict, latest));
             }).schedule();
             return;
         }
-        sendLines(source, GateTelemetryReporter.helpLines());
+        sendLines(source, GateTelemetryReporter.formatHelpLines(messages));
     }
 
     @Override
@@ -68,7 +81,7 @@ final class GateVelocityCommand implements SimpleCommand {
 
     private static void sendLines(CommandSource source, List<String> lines) {
         for (String line : lines) {
-            source.sendMessage(Component.text(line));
+            source.sendMessage(SECTION_SERIALIZER.deserialize(line));
         }
     }
 }

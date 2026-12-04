@@ -5,7 +5,6 @@ import com.craftersgate.api.GateVersions;
 import com.craftersgate.api.wire.GateWire;
 import com.craftersgate.plugin.StartupLog;
 import com.craftersgate.plugin.bus.GateBusFrame;
-import com.craftersgate.plugin.natives.GateTelemetryConfig;
 import com.craftersgate.plugin.natives.GateTelemetryReporter;
 import com.craftersgate.plugin.natives.NativeGate;
 import com.craftersgate.plugin.natives.NativeLoader;
@@ -45,7 +44,7 @@ import java.time.Duration;
 public final class CraftersGateVelocity {
 
     /** Must match {@code project.version}; the annotation cannot read Maven properties. */
-    public static final String VERSION = "1.2";
+    public static final String VERSION = "1.8";
 
     private static final String PREFIX = "[CraftersGate] ";
 
@@ -96,16 +95,8 @@ public final class CraftersGateVelocity {
             gate = new ProxyGate(log(), transport);
             transport.bind(gate);
 
-            GateTelemetryConfig.Settings telemetry = GateTelemetryConfig.load(
-                    dataDirectory, getClass().getClassLoader());
-            NativeGate.configureTelemetry(
-                    telemetry.enabled(),
-                    telemetry.intervalMinutes(),
-                    telemetry.installationId(),
-                    VERSION,
-                    telemetry.typeName(),
-                    telemetry.shareServerName(),
-                    telemetry.shareServerName() ? telemetry.displayName() : "");
+            GateTelemetryReporter.reloadAndConfigure(
+                    dataDirectory, getClass().getClassLoader(), VERSION);
             NativeGate.updateTelemetrySample(server.getPlayerCount());
             GateTelemetryReporter.LogSink telemetrySink = telemetrySink();
             telemetryTask = server.getScheduler()
@@ -149,6 +140,7 @@ public final class CraftersGateVelocity {
             telemetryTask.cancel();
             telemetryTask = null;
         }
+        GateTelemetryReporter.notifyShutdown();
         if (transport != null) {
             server.getChannelRegistrar().unregister(VelocityTransport.CHANNEL);
         }

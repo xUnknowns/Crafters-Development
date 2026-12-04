@@ -32,7 +32,7 @@ import java.util.Map;
 @Plugin(
     id = "craftersstaff",
     name = "CraftersStaff-Proxy",
-    version = "3.0",
+    version = "3.3",
     description = "CraftersStaff Proxy Bridge for Velocity - Crafters Development intellectual property",
     authors = {"Crafters Development"}
 )
@@ -111,7 +111,7 @@ public class CraftersStaffVelocity {
                 return;
             }
             nativeGate.getMethod("reportPluginTelemetry", String.class, boolean.class, boolean.class, String.class)
-                    .invoke(null, "CraftersStaff", true, enabled, "3.0");
+                    .invoke(null, "CraftersStaff", true, enabled, "3.3");
         } catch (Throwable ignored) {
         }
     }

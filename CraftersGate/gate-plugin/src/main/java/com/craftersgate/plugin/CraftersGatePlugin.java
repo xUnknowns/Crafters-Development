@@ -13,7 +13,6 @@ import com.craftersgate.plugin.actuator.effects.NoticeEffectHandler;
 import com.craftersgate.plugin.bus.BackendBus;
 import com.craftersgate.plugin.bus.BackendObservers;
 import com.craftersgate.plugin.bus.StaffCommandBridge;
-import com.craftersgate.plugin.natives.GateTelemetryConfig;
 import com.craftersgate.plugin.natives.GateTelemetryReporter;
 import com.craftersgate.plugin.natives.NativeGate;
 import com.craftersgate.plugin.natives.NativeLoader;
@@ -43,7 +42,7 @@ import java.nio.file.Path;
 public final class CraftersGatePlugin extends JavaPlugin {
 
     /** Must match {@code project.version}; the banner prints this, not the descriptor. */
-    public static final String VERSION = "1.2";
+    public static final String VERSION = "1.8";
 
     private GatePlatform platform = GatePlatform.UNSUPPORTED;
     private boolean nativeReady;
@@ -108,23 +107,9 @@ public final class CraftersGatePlugin extends JavaPlugin {
         }
 
         GateMessages messages = GateMessages.load(getClass().getClassLoader(), getLogger());
-        GateTelemetryConfig.ensureAndMergeConfig(getDataFolder().toPath(), getClass().getClassLoader());
+        GateTelemetryReporter.reloadAndConfigure(
+                getDataFolder().toPath(), getClass().getClassLoader(), VERSION);
         reloadConfig();
-
-        String installationId = GateTelemetryConfig.loadOrCreateInstallationId(getDataFolder().toPath());
-        boolean telemetryEnabled = getConfig().getBoolean("telemetry.enabled", true);
-        int intervalMinutes = Math.max(1, Math.min(15, getConfig().getInt("telemetry.interval-minutes", 5)));
-        boolean shareServerName = getConfig().getBoolean("telemetry.share-server-name", false);
-        String displayName = shareServerName ? getConfig().getString("telemetry.display-name", "") : "";
-        String typeName = getConfig().getString("telemetry.type-name", "Network");
-        NativeGate.configureTelemetry(
-                telemetryEnabled,
-                intervalMinutes,
-                installationId,
-                VERSION,
-                typeName,
-                shareServerName,
-                displayName);
         NativeGate.updateTelemetrySample(Bukkit.getOnlinePlayers().size());
         GateTelemetryReporter.LogSink telemetrySink = telemetrySink();
         Bukkit.getScheduler().runTaskTimer(
@@ -187,6 +172,7 @@ public final class CraftersGatePlugin extends JavaPlugin {
     @Override
     public void onDisable() {
         Bukkit.getScheduler().cancelTasks(this);
+        GateTelemetryReporter.notifyShutdown();
         if (actuator != null) {
             StartupLog log = startupLog();
             log.rule();

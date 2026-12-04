@@ -88,7 +88,11 @@ public final class NativeGate {
             String gateVersion,
             String typeName,
             boolean shareServerName,
-            String displayName);
+            String displayName,
+            boolean regionEnabled,
+            String regionCode,
+            boolean shareServerAddress,
+            String serverAddress);
 
     /**
      * Updates the current online player count sample for the next consolidated pulse.
@@ -121,11 +125,18 @@ public final class NativeGate {
     public static native String getTelemetryStatus();
 
     /**
-     * Immediately sends a validation pulse to the Worker and returns the resulting status JSON.
+     * Immediately sends a validation pulse to the Server and returns the resulting status JSON.
      *
      * <p>Must be called from an asynchronous worker thread. Requires {@link #isLoaded()}.</p>
      */
     public static native String validateTelemetry();
+
+    /**
+     * Sends a fast best-effort {@code offline} signal when the server shuts down cleanly.
+     *
+     * <p>Requires {@link #isLoaded()}.</p>
+     */
+    public static native void shutdownTelemetry();
 
     /**
      * Evaluates one encoded envelope and returns the encoded decision.

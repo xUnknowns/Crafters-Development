@@ -251,7 +251,7 @@ fn route(envelope: &Envelope) -> Decision {
 
     if envelope.kind == staff::event::CONFIG {
         let telemetry_enabled = !matches!(envelope.args.get(3), Some(Arg::Int(0)));
-        let version = envelope.args.get(4).and_then(Arg::as_text).unwrap_or("3.0");
+        let version = envelope.args.get(4).and_then(Arg::as_text).unwrap_or("3.3");
         telemetry::report_satellite("CraftersStaff", true, telemetry_enabled, version);
     }
 
@@ -324,6 +324,7 @@ pub extern "system" fn Java_com_craftersgate_plugin_natives_NativeGate_protocolV
 /// # Safety
 /// Called by the JVM only. String arguments are Java strings.
 #[no_mangle]
+#[allow(clippy::too_many_arguments)]
 pub extern "system" fn Java_com_craftersgate_plugin_natives_NativeGate_configureTelemetry(
     mut env: JNIEnv<'_>,
     _class: JClass<'_>,
@@ -334,11 +335,17 @@ pub extern "system" fn Java_com_craftersgate_plugin_natives_NativeGate_configure
     type_name: JString<'_>,
     share_server_name: jboolean,
     display_name: JString<'_>,
+    region_enabled: jboolean,
+    region_code: JString<'_>,
+    share_server_address: jboolean,
+    server_address: JString<'_>,
 ) {
     let installation_id = read_string(&mut env, &installation_id).unwrap_or_default();
     let gate_version = read_string(&mut env, &gate_version).unwrap_or_default();
     let type_name = read_string(&mut env, &type_name).unwrap_or_default();
     let display_name = read_string(&mut env, &display_name);
+    let region_code = read_string(&mut env, &region_code);
+    let server_address = read_string(&mut env, &server_address);
 
     let _ = catch_unwind(AssertUnwindSafe(|| {
         let interval = u64::try_from(interval_minutes).unwrap_or(5);
@@ -350,6 +357,10 @@ pub extern "system" fn Java_com_craftersgate_plugin_natives_NativeGate_configure
             installation_type: type_name,
             share_server_name: share_server_name != 0,
             display_name,
+            region_enabled: region_enabled != 0,
+            region_code,
+            share_server_address: share_server_address != 0,
+            server_address,
         });
     }));
 }
@@ -431,6 +442,18 @@ pub extern "system" fn Java_com_craftersgate_plugin_natives_NativeGate_validateT
 ) -> jstring {
     let status = guarded(telemetry::validate_now_json);
     to_jstring(&mut env, status)
+}
+
+/// `NativeGate.shutdownTelemetry()` - sends a fast offline signal when the server shuts down.
+///
+/// # Safety
+/// Called by the JVM only.
+#[no_mangle]
+pub extern "system" fn Java_com_craftersgate_plugin_natives_NativeGate_shutdownTelemetry(
+    _env: JNIEnv<'_>,
+    _class: JClass<'_>,
+) {
+    let _ = catch_unwind(AssertUnwindSafe(telemetry::shutdown_telemetry));
 }
 
 /// `NativeGate.process(byte[])` - evaluates one encoded envelope, returns the encoded decision.

@@ -1,4 +1,12 @@
 updates:
+  3.3:
+    date: 03/12/2026
+    title: "CONSOLIDATED TELEMETRY & UPDATE CHECK FIX"
+    description:
+      - "ADDED: Internal telemetry status forwarding to CraftersGate across Bukkit/Paper, BungeeCord and Velocity."
+      - "FIXED: Eliminated false update alerts comparing legacy Modrinth v12.0.0 builds against 3.x releases by filtering by publish date and active generation."
+      - "IMPROVEMENT: Removed direct outbound telemetry HTTP calls from CraftersStaff; CraftersGate now consolidates ecosystem metrics safely."
+
   3.0:
     date: 18/11/2026
     title: "NEW MENU LAYOUT & NETWORK UPDATE NOTICE"

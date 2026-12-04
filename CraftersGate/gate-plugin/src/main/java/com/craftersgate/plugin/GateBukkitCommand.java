@@ -1,5 +1,6 @@
 package com.craftersgate.plugin;
 
+import com.craftersgate.plugin.natives.GateTelemetryConfig;
 import com.craftersgate.plugin.natives.GateTelemetryReporter;
 import org.bukkit.Bukkit;
 import org.bukkit.command.Command;
@@ -7,6 +8,7 @@ import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabCompleter;
 
+import java.nio.file.Path;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
@@ -24,34 +26,44 @@ final class GateBukkitCommand implements CommandExecutor, TabCompleter {
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        Path dataDir = plugin.getDataFolder().toPath();
+        ClassLoader loader = plugin.getClass().getClassLoader();
+        GateTelemetryConfig.MessageTemplates messages =
+                GateTelemetryReporter.loadCommandMessages(dataDir, loader);
+
         if (!sender.hasPermission(GateTelemetryReporter.PERMISSION)) {
-            sender.sendMessage("You do not have permission to manage CraftersGate telemetry.");
+            sender.sendMessage(GateTelemetryReporter.formatSingleMessage(
+                    messages.noPermission(), messages));
             return true;
         }
         if (args.length < 2 || !"telemetry".equalsIgnoreCase(args[0])) {
-            sendLines(sender, GateTelemetryReporter.helpLines());
+            sendLines(sender, GateTelemetryReporter.formatHelpLines(messages));
             return true;
         }
+
         String sub = args[1].toLowerCase(Locale.ROOT);
         if ("status".equals(sub)) {
-            sendLines(sender, GateTelemetryReporter.formatStatusLines(
-                    GateTelemetryReporter.currentStatus()));
+            GateTelemetryReporter.TelemetryView status = GateTelemetryReporter.currentStatus();
+            sendLines(sender, GateTelemetryReporter.formatCommandLines(status, messages));
             return true;
         }
         if ("validate".equals(sub)) {
-            sender.sendMessage("Validating telemetry configuration with Crafters Development Worker...");
-            ClassLoader loader = plugin.getClass().getClassLoader();
+            sender.sendMessage(GateTelemetryReporter.formatSingleMessage(
+                    messages.validating(), messages));
             Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
                 GateTelemetryReporter.TelemetryView verdict = GateTelemetryReporter.validateNow(
-                        plugin.getDataFolder().toPath(), loader, CraftersGatePlugin.VERSION);
-                List<String> lines = GateTelemetryReporter.formatStatusLines(verdict);
+                        dataDir, loader, CraftersGatePlugin.VERSION);
+                GateTelemetryConfig.MessageTemplates latest =
+                        GateTelemetryReporter.loadCommandMessages(dataDir, loader);
+                List<String> lines = GateTelemetryReporter.formatCommandLines(verdict, latest);
                 if (plugin.isEnabled()) {
                     Bukkit.getScheduler().runTask(plugin, () -> sendLines(sender, lines));
                 }
             });
             return true;
         }
-        sendLines(sender, GateTelemetryReporter.helpLines());
+
+        sendLines(sender, GateTelemetryReporter.formatHelpLines(messages));
         return true;
     }
 

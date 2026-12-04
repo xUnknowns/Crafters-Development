@@ -28,11 +28,12 @@ const MAX_PENDING_NOTICES: usize = 16;
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
+const SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(3);
 const RETRY_BACKOFFS: [Duration; 2] = [Duration::from_secs(5), Duration::from_secs(15)];
 
 const MSG_DISABLED: &str =
     "Telemetry is disabled in CraftersGate configuration. No data was sent or stored.";
-const MSG_UNREACHABLE: &str = "The Worker could not be reached. Telemetry will retry later.";
+const MSG_UNREACHABLE: &str = "The Server could not be reached. Telemetry will retry later.";
 
 type HmacSha256 = Hmac<Sha256>;
 
@@ -50,6 +51,10 @@ pub struct GateTelemetrySettings {
     pub installation_type: String,
     pub share_server_name: bool,
     pub display_name: Option<String>,
+    pub region_enabled: bool,
+    pub region_code: Option<String>,
+    pub share_server_address: bool,
+    pub server_address: Option<String>,
 }
 
 #[derive(Clone, Default)]
@@ -81,6 +86,10 @@ struct RawWorkerResponse {
     #[serde(default)]
     display_name: Option<String>,
     #[serde(default)]
+    server_address: Option<String>,
+    #[serde(default)]
+    server_status: Option<String>,
+    #[serde(default)]
     installation_type: Option<String>,
     #[serde(default)]
     pulse_processed: bool,
@@ -97,6 +106,8 @@ struct WorkerVerdict {
     message: String,
     action: Option<String>,
     display_name: Option<String>,
+    server_address: Option<String>,
+    server_status: Option<String>,
     installation_type: Option<String>,
     pulse_processed: bool,
     uptime_added_minutes: u64,
@@ -111,6 +122,9 @@ struct TelemetryNotice {
     action: Option<String>,
     share_server_name: bool,
     display_name: Option<String>,
+    share_server_address: bool,
+    server_address: Option<String>,
+    server_status: String,
     installation_type: String,
     pulse_processed: bool,
     uptime_added_minutes: u64,
@@ -127,6 +141,9 @@ struct TelemetryStatusView {
     action: Option<String>,
     share_server_name: bool,
     display_name: Option<String>,
+    share_server_address: bool,
+    server_address: Option<String>,
+    server_status: String,
     installation_type: String,
     pulse_processed: bool,
     uptime_added_minutes: u64,
@@ -144,6 +161,10 @@ struct TelemetryState {
     installation_type: String,
     share_server_name: bool,
     display_name: Option<String>,
+    region_enabled: bool,
+    region_code: Option<String>,
+    share_server_address: bool,
+    server_address: Option<String>,
     started_at: Instant,
     staff: SatelliteSlot,
     ban: SatelliteSlot,
@@ -155,6 +176,8 @@ struct TelemetryState {
     last_message: String,
     last_action: Option<String>,
     last_display_name: Option<String>,
+    last_server_address: Option<String>,
+    last_server_status: String,
     last_installation_type: Option<String>,
     last_pulse_processed: bool,
     last_uptime_added_minutes: u64,
@@ -176,10 +199,14 @@ impl Default for TelemetryState {
             enabled: false,
             interval_minutes: DEFAULT_INTERVAL_MINUTES,
             installation_id: Uuid::new_v4().to_string(),
-            gate_version: "1.2".to_owned(),
+            gate_version: "1.8".to_owned(),
             installation_type: "Network".to_owned(),
             share_server_name: false,
             display_name: None,
+            region_enabled: false,
+            region_code: None,
+            share_server_address: false,
+            server_address: None,
             started_at: Instant::now(),
             staff: SatelliteSlot::default(),
             ban: SatelliteSlot::default(),
@@ -191,6 +218,8 @@ impl Default for TelemetryState {
             last_message: "Telemetry has not sent a pulse yet.".to_owned(),
             last_action: None,
             last_display_name: None,
+            last_server_address: None,
+            last_server_status: "online".to_owned(),
             last_installation_type: None,
             last_pulse_processed: false,
             last_uptime_added_minutes: 0,
@@ -219,11 +248,28 @@ struct ConsolidatedPayload {
     uptime_total_minutes: u64,
     uptime_interval_minutes: u64,
     installation_type: String,
+    server_status: &'static str,
+    region: RegionPayload,
     share_server_name: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     display_name: Option<String>,
+    server_address: AddressPayload,
     online_players: u64,
     ecosystem: EcosystemPayload,
+}
+
+#[derive(Serialize)]
+struct RegionPayload {
+    enabled: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    code: Option<String>,
+}
+
+#[derive(Serialize)]
+struct AddressPayload {
+    enabled: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    address: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -280,12 +326,32 @@ pub fn configure_gate(settings: GateTelemetrySettings) {
         } else {
             None
         };
+        let next_region = if settings.region_enabled {
+            settings
+                .region_code
+                .map(|raw| raw.trim().to_owned())
+                .filter(|cleaned| !cleaned.is_empty())
+        } else {
+            None
+        };
+        let next_address = if settings.share_server_address {
+            settings
+                .server_address
+                .map(|raw| raw.trim().to_owned())
+                .filter(|cleaned| !cleaned.is_empty())
+        } else {
+            None
+        };
 
         let changed = state.enabled != settings.enabled
             || state.interval_minutes != interval
             || state.installation_type != next_type
             || state.share_server_name != settings.share_server_name
-            || state.display_name != next_display;
+            || state.display_name != next_display
+            || state.region_enabled != settings.region_enabled
+            || state.region_code != next_region
+            || state.share_server_address != settings.share_server_address
+            || state.server_address != next_address;
 
         state.enabled = settings.enabled;
         state.interval_minutes = interval;
@@ -294,6 +360,10 @@ pub fn configure_gate(settings: GateTelemetrySettings) {
         state.installation_type = next_type;
         state.share_server_name = settings.share_server_name;
         state.display_name = next_display;
+        state.region_enabled = settings.region_enabled;
+        state.region_code = next_region;
+        state.share_server_address = settings.share_server_address;
+        state.server_address = next_address;
 
         if changed {
             state.config_revision = state.config_revision.saturating_add(1);
@@ -393,6 +463,8 @@ pub fn validate_now_json() -> String {
             message: "Telemetry signing secret is not embedded in this native binary.".to_owned(),
             action: Some("Use an official CraftersGate build.".to_owned()),
             display_name: None,
+            server_address: None,
+            server_status: None,
             installation_type: None,
             pulse_processed: false,
             uptime_added_minutes: 0,
@@ -415,7 +487,8 @@ pub fn validate_now_json() -> String {
 
     let pulse_id = Uuid::new_v4().to_string();
     let now_secs = unix_timestamp_secs();
-    let Some((body, signature)) = build_consolidated_pulse(secret, pulse_id, now_secs) else {
+    let pulse = build_consolidated_pulse(secret, pulse_id, now_secs, "online");
+    let Some((body, signature)) = pulse else {
         return status_json();
     };
 
@@ -424,12 +497,51 @@ pub fn validate_now_json() -> String {
     status_json()
 }
 
+/// Sends a best-effort `"offline"` shutdown pulse when the server stops cleanly.
+pub fn shutdown_telemetry() {
+    if !is_gate_enabled() {
+        return;
+    }
+    let Some(secret) = resolve_secret(option_env!("CRAFTERSGATE_SECRET")) else {
+        return;
+    };
+    let Some(runtime) = telemetry_runtime() else {
+        return;
+    };
+    let client = reqwest::Client::builder()
+        .connect_timeout(SHUTDOWN_TIMEOUT)
+        .timeout(SHUTDOWN_TIMEOUT)
+        .build();
+    let Ok(client) = client else {
+        return;
+    };
+
+    let pulse_id = Uuid::new_v4().to_string();
+    let now_secs = unix_timestamp_secs();
+    let pulse = build_consolidated_pulse(secret, pulse_id, now_secs, "offline");
+    let Some((body, signature)) = pulse else {
+        return;
+    };
+
+    GATE_ENABLED.store(false, Ordering::Release);
+    ONLINE_PLAYERS.store(0, Ordering::Relaxed);
+    let _ = runtime.block_on(send_once(&client, &body, &signature));
+}
+
 fn snapshot_view(state: &TelemetryState) -> TelemetryStatusView {
     let display_name = if state.share_server_name {
         state
             .last_display_name
             .clone()
             .or_else(|| state.display_name.clone())
+    } else {
+        None
+    };
+    let server_address = if state.share_server_address {
+        state
+            .last_server_address
+            .clone()
+            .or_else(|| state.server_address.clone())
     } else {
         None
     };
@@ -448,6 +560,9 @@ fn snapshot_view(state: &TelemetryState) -> TelemetryStatusView {
         action: state.last_action.clone(),
         share_server_name: state.share_server_name,
         display_name,
+        share_server_address: state.share_server_address,
+        server_address,
+        server_status: state.last_server_status.clone(),
         installation_type,
         pulse_processed: state.last_pulse_processed,
         uptime_added_minutes: state.last_uptime_added_minutes,
@@ -564,9 +679,14 @@ fn build_consolidated_pulse(
     secret: &str,
     pulse_id: String,
     now_secs: u64,
+    server_status: &'static str,
 ) -> Option<(String, String)> {
     let now_instant = Instant::now();
-    let online_players = ONLINE_PLAYERS.load(Ordering::Relaxed);
+    let online_players = if server_status == "offline" {
+        0
+    } else {
+        ONLINE_PLAYERS.load(Ordering::Relaxed)
+    };
 
     let payload = {
         let state = state_lock()
@@ -588,11 +708,28 @@ fn build_consolidated_pulse(
             uptime_total_minutes,
             uptime_interval_minutes: state.interval_minutes,
             installation_type: state.installation_type.clone(),
+            server_status,
+            region: RegionPayload {
+                enabled: state.region_enabled,
+                code: if state.region_enabled {
+                    state.region_code.clone()
+                } else {
+                    None
+                },
+            },
             share_server_name: state.share_server_name,
             display_name: if state.share_server_name {
                 state.display_name.clone()
             } else {
                 None
+            },
+            server_address: AddressPayload {
+                enabled: state.share_server_address,
+                address: if state.share_server_address {
+                    state.server_address.clone()
+                } else {
+                    None
+                },
             },
             online_players,
             ecosystem: EcosystemPayload {
@@ -654,7 +791,8 @@ async fn run_heartbeat_loop() {
 async fn dispatch_pulse(client: &reqwest::Client, secret: &'static str) {
     let pulse_id = Uuid::new_v4().to_string();
     let now_secs = unix_timestamp_secs();
-    let Some((body, signature)) = build_consolidated_pulse(secret, pulse_id, now_secs) else {
+    let pulse = build_consolidated_pulse(secret, pulse_id, now_secs, "online");
+    let Some((body, signature)) = pulse else {
         return;
     };
 
@@ -688,10 +826,13 @@ fn push_retry_debug() {
         level: "debug",
         code: "WORKER_RETRY".to_owned(),
         field: None,
-        message: "Telemetry Worker request failed temporarily; retrying asynchronously.".to_owned(),
+        message: "Telemetry Server request failed temporarily; retrying asynchronously.".to_owned(),
         action: None,
         share_server_name: state.share_server_name,
         display_name: state.display_name.clone(),
+        share_server_address: state.share_server_address,
+        server_address: state.server_address.clone(),
+        server_status: state.last_server_status.clone(),
         installation_type: state.installation_type.clone(),
         pulse_processed: false,
         uptime_added_minutes: 0,
@@ -716,6 +857,8 @@ fn worker_unreachable_verdict() -> WorkerVerdict {
         message: MSG_UNREACHABLE.to_owned(),
         action: Some("Check outbound HTTPS connectivity and try again later.".to_owned()),
         display_name: None,
+        server_address: None,
+        server_status: None,
         installation_type: None,
         pulse_processed: false,
         uptime_added_minutes: 0,
@@ -731,12 +874,14 @@ fn parse_worker_response(status: u16, body: &str) -> WorkerVerdict {
             code: "WORKER_ERROR".to_owned(),
             field: None,
             message: if status >= 500 {
-                "The telemetry Worker is temporarily unavailable.".to_owned()
+                "The telemetry Server is temporarily unavailable.".to_owned()
             } else {
-                "The Worker returned an unexpected response.".to_owned()
+                "The Server returned an unexpected response.".to_owned()
             },
-            action: Some("Try again later or inspect Worker deployment.".to_owned()),
+            action: Some("Try again later or inspect Server deployment.".to_owned()),
             display_name: None,
+            server_address: None,
+            server_status: None,
             installation_type: None,
             pulse_processed: false,
             uptime_added_minutes: 0,
@@ -762,7 +907,7 @@ fn parse_worker_response(status: u16, body: &str) -> WorkerVerdict {
     } else if code == "ACCEPTED" {
         "Telemetry pulse accepted.".to_owned()
     } else {
-        "Telemetry pulse was rejected by the Worker.".to_owned()
+        "Telemetry pulse was rejected by the Server.".to_owned()
     };
 
     WorkerVerdict {
@@ -773,6 +918,8 @@ fn parse_worker_response(status: u16, body: &str) -> WorkerVerdict {
         message,
         action: raw.action.filter(|val| !val.trim().is_empty()),
         display_name: raw.display_name.filter(|val| !val.trim().is_empty()),
+        server_address: raw.server_address.filter(|val| !val.trim().is_empty()),
+        server_status: raw.server_status.filter(|val| !val.trim().is_empty()),
         installation_type: raw.installation_type.filter(|val| !val.trim().is_empty()),
         pulse_processed: raw.pulse_processed,
         uptime_added_minutes: raw.uptime_added_minutes,
@@ -812,6 +959,10 @@ fn record_verdict_at(
     if verdict.code == "ACCEPTED" {
         state.last_success_unix_secs = Some(now_secs);
         state.last_display_name = verdict.display_name.clone();
+        state.last_server_address = verdict.server_address.clone();
+        if let Some(status) = &verdict.server_status {
+            state.last_server_status = status.clone();
+        }
         state.last_installation_type = verdict.installation_type.clone();
         reset_cooldown(&mut state);
     } else if verdict.code == "INVALID_DISPLAY_NAME" {
@@ -864,6 +1015,15 @@ fn record_verdict_at(
         None
     };
 
+    let server_address = if state.share_server_address {
+        verdict
+            .server_address
+            .clone()
+            .or_else(|| state.server_address.clone())
+    } else {
+        None
+    };
+
     let notice = TelemetryNotice {
         level,
         code: verdict.code.clone(),
@@ -872,6 +1032,9 @@ fn record_verdict_at(
         action: verdict.action.clone(),
         share_server_name: state.share_server_name,
         display_name,
+        share_server_address: state.share_server_address,
+        server_address,
+        server_status: state.last_server_status.clone(),
         installation_type: verdict
             .installation_type
             .clone()
@@ -948,10 +1111,14 @@ mod tests {
             enabled: false,
             interval_minutes: 5,
             installation_id: "11111111-2222-4333-8444-555555555555".to_owned(),
-            gate_version: "1.2".to_owned(),
+            gate_version: "1.8".to_owned(),
             installation_type: "Network".to_owned(),
             share_server_name: false,
             display_name: Some("SecretServer".to_owned()),
+            region_enabled: true,
+            region_code: Some("CL".to_owned()),
+            share_server_address: true,
+            server_address: Some("play.example.com:25565".to_owned()),
         });
         update_online_players(42);
         report_satellite("CraftersStaff", true, true, "3.0");
@@ -960,12 +1127,16 @@ mod tests {
             "test-secret",
             "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee".to_owned(),
             1_796_335_200,
+            "online",
         )
         .expect("payload builds");
 
         assert!(!body.contains("display_name"));
         assert!(!body.contains("SecretServer"));
         assert!(body.contains(r#""telemetry_version":2"#));
+        assert!(body.contains(r#""server_status":"online""#));
+        assert!(body.contains(r#""code":"CL""#));
+        assert!(body.contains(r#""address":"play.example.com:25565""#));
         assert!(body.contains(r#""session_id":"#));
         assert!(body.contains(r#""online_players":42"#));
         let staff_json = r#""CraftersStaff":{"installed":true,"enabled":true,"version":"3.0"}"#;
@@ -1011,10 +1182,14 @@ mod tests {
             enabled: false,
             interval_minutes: 5,
             installation_id: "11111111-2222-4333-8444-555555555555".to_owned(),
-            gate_version: "1.2".to_owned(),
+            gate_version: "1.8".to_owned(),
             installation_type: "Network".to_owned(),
             share_server_name: true,
             display_name: Some("play.example.com".to_owned()),
+            region_enabled: false,
+            region_code: None,
+            share_server_address: false,
+            server_address: None,
         });
 
         let invalid = WorkerVerdict {
@@ -1025,6 +1200,8 @@ mod tests {
             message: "The display name contains a URL or domain address.".to_owned(),
             action: Some("Update telemetry.display-name in config.yml and try again.".to_owned()),
             display_name: None,
+            server_address: None,
+            server_status: None,
             installation_type: None,
             pulse_processed: false,
             uptime_added_minutes: 0,
@@ -1045,6 +1222,8 @@ mod tests {
             message: "Your server name has been accepted.".to_owned(),
             action: None,
             display_name: Some("MiNetwork".to_owned()),
+            server_address: None,
+            server_status: Some("online".to_owned()),
             installation_type: Some("Network".to_owned()),
             pulse_processed: true,
             uptime_added_minutes: 5,

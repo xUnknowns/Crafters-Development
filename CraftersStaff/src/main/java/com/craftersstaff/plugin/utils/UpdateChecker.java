@@ -14,6 +14,7 @@ import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.util.function.Consumer;
 import java.util.logging.Level;
 
@@ -83,8 +84,8 @@ public final class UpdateChecker {
 
         verifyNotifyPermission();
 
-        getVersion(latest -> {
-            String current = localVersion();
+        String current = localVersion();
+        getVersion(current, latest -> {
             if (!isNewerVersion(latest, current)) {
                 ConsoleUtil.debug(plugin, "Update check: " + current + " is the current build.");
                 return;
@@ -128,12 +129,16 @@ public final class UpdateChecker {
     }
 
     /**
-     * Reads the highest version Modrinth publishes and hands it to {@code consumer}.
+     * Reads the latest active Modrinth release and hands it to {@code consumer}.
      *
      * <p>The call is asynchronous; the consumer runs off the main thread, so it must hop back
      * before it touches a player.</p>
      */
     public void getVersion(final Consumer<String> consumer) {
+        getVersion(localVersion(), consumer);
+    }
+
+    private void getVersion(final String current, final Consumer<String> consumer) {
         Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
             HttpURLConnection connection = null;
             try {
@@ -150,34 +155,17 @@ public final class UpdateChecker {
                     return;
                 }
 
-                String latest = null;
+                String latest;
                 try (InputStreamReader reader = new InputStreamReader(
                         connection.getInputStream(), StandardCharsets.UTF_8)) {
                     // Gson#fromJson(Reader, Class) is the one entry point every bundled Gson has;
                     // JsonParser#parseReader only exists from 2.8.6 and the 1.16 servers ship older.
                     JsonArray versions = new Gson().fromJson(reader, JsonArray.class);
-                    if (versions == null) {
-                        ConsoleUtil.debug(plugin, "Update check skipped: Modrinth returned no versions.");
-                        return;
-                    }
-                    for (JsonElement element : versions) {
-                        if (!element.isJsonObject()) {
-                            continue;
-                        }
-                        JsonObject version = element.getAsJsonObject();
-                        JsonElement number = version.get("version_number");
-                        if (number == null || number.isJsonNull()) {
-                            continue;
-                        }
-                        String candidate = number.getAsString();
-                        if (latest == null || isNewerVersion(candidate, latest)) {
-                            latest = candidate;
-                        }
-                    }
+                    latest = selectLatestVersion(versions, current);
                 }
 
                 if (latest == null) {
-                    ConsoleUtil.debug(plugin, "Update check skipped: Modrinth returned no versions.");
+                    ConsoleUtil.debug(plugin, "Update check skipped: no compatible Modrinth release found.");
                     return;
                 }
                 consumer.accept(latest);
@@ -193,6 +181,75 @@ public final class UpdateChecker {
         });
     }
 
+    /**
+     * Picks the newest compatible release from Modrinth's version array by {@code date_published}
+     * (ignoring archived {@code >= 10.x} tags from the pre-3.0 numbering era).
+     */
+    static String selectLatestVersion(JsonArray versions, String current) {
+        if (versions == null || versions.isEmpty()) {
+            return null;
+        }
+        int currentMajor = majorVersion(current);
+        String bestVersion = null;
+        Instant bestPublished = null;
+
+        for (JsonElement element : versions) {
+            if (!element.isJsonObject()) {
+                continue;
+            }
+            JsonObject version = element.getAsJsonObject();
+            JsonElement numberEl = version.get("version_number");
+            if (numberEl == null || numberEl.isJsonNull()) {
+                continue;
+            }
+            String candidate = numberEl.getAsString().trim();
+            if (candidate.isEmpty() || !isCompatibleGeneration(candidate, currentMajor)) {
+                continue;
+            }
+
+            Instant published = parsePublishedInstant(version.get("date_published"));
+            if (bestVersion == null) {
+                bestVersion = candidate;
+                bestPublished = published;
+                continue;
+            }
+            if (published != null && (bestPublished == null || published.isAfter(bestPublished))) {
+                bestVersion = candidate;
+                bestPublished = published;
+            } else if ((published == null && bestPublished == null
+                    || (published != null && published.equals(bestPublished)))
+                    && isNewerVersion(candidate, bestVersion)) {
+                bestVersion = candidate;
+            }
+        }
+        return bestVersion;
+    }
+
+    private static Instant parsePublishedInstant(JsonElement element) {
+        if (element == null || element.isJsonNull()) {
+            return null;
+        }
+        try {
+            return Instant.parse(element.getAsString().trim());
+        } catch (RuntimeException ignored) {
+            return null;
+        }
+    }
+
+    private static boolean isCompatibleGeneration(String candidate, int currentMajor) {
+        int candidateMajor = majorVersion(candidate);
+        // Ignore archived pre-rewrite v10-v12+ releases when running the 3.x generation.
+        return !(currentMajor > 0 && currentMajor < 10 && candidateMajor >= 10);
+    }
+
+    private static int majorVersion(String version) {
+        if (version == null || version.isBlank()) {
+            return 0;
+        }
+        String[] parts = version.trim().split("\\.");
+        return parts.length > 0 ? parseVersionPart(parts[0]) : 0;
+    }
+
     /** {@code true} when {@code remote} is a later release than {@code current}. */
     public static boolean isNewerVersion(String remote, String current) {
         if (remote == null || remote.isBlank()) {
@@ -200,6 +257,9 @@ public final class UpdateChecker {
         }
         if (current == null || current.isBlank()) {
             return true;
+        }
+        if (!isCompatibleGeneration(remote, majorVersion(current))) {
+            return false;
         }
         String[] remoteParts = remote.split("\\.");
         String[] currentParts = current.split("\\.");
