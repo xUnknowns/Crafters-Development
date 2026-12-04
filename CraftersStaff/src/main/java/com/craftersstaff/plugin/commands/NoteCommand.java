@@ -305,9 +305,9 @@ public class NoteCommand implements CommandExecutor, Listener, TabCompleter {
                         boolean hasPrevious = page > 0;
                         boolean hasNext = page + 1 < totalPages;
                         ChatNotice.sendNavigation(viewer,
-                                hasPrevious ? ColorUtils.translate("&a[Anterior] ") : null,
+                                hasPrevious ? ColorUtils.translate("&a[Previous] ") : null,
                                 hasPrevious ? "/note info " + targetInfo + " " + page : null,
-                                hasNext ? ColorUtils.translate("&a[Siguiente]") : null,
+                                hasNext ? ColorUtils.translate("&a[Next]") : null,
                                 hasNext ? "/note info " + targetInfo + " " + (page + 2) : null);
                     } else {
                         sender.sendMessage(ColorUtils.translate("&7Pages: /note info " + targetInfo + " <page>"));

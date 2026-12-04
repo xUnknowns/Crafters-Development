@@ -11,11 +11,13 @@
 - **Internal Satellite Status Protocol**: Added `TELEMETRY_STATUS` (`GateWire.EventKind` / `engine::event`) and JNI `reportPluginTelemetry`, `pollTelemetryNotice`, `getTelemetryStatus`, `validateTelemetry` and `shutdownTelemetry`.
 
 ### Fixed
+- **Java 17 Telemetry Colorizer Compilation**: Replaced invalid `Character.toLower(char)` call with `Character.toLowerCase(char)` in `GateTelemetryReporter#isLegacyCode` so `gate-plugin` compiles cleanly in CI.
 - **Double Console Prefix**: Removed duplicate `[CraftersGate] [CraftersGate]` log prefix in Paper and BungeeCord telemetry log sinks.
 - **Hex Color Comment Stripping**: Fixed `GateTelemetryConfig` comment stripping so `#` inside quoted `&#RRGGBB` / `<#RRGGBB>` strings is preserved cleanly.
 - **Unmodified Config Preservation**: Preserved configured `installation_type` values verbatim instead of silently coercing typos to `Standalone`, allowing authoritative Server validation.
 
 ### Improvements
+- **English Localization Standardization**: Translated all default `telemetry.messages`, placeholder labels (`Not shared`, `Connected`/`Pending`, `Enabled`/`Disabled`, `Accepted`/`Anonymous`), default fallback action hints, sample `display-name` (`MyNetwork`), and test fixtures to English.
 - **Non-Blocking Validation & Retries**: Background heartbeat loop uses async Tokio requests with 60s startup delay, bounded 5s/15s retries reusing the same `pulse_id`, and non-blocking sample updates.
 - **Anti-Spam Console Reporting**: Categorized diagnostic output (critical rejections vs `debug`-only duplicates/retries) with a 20-minute cooldown per identical error that automatically resets when config changes or `ACCEPTED` is received.
 - **Unified Multi-Platform Telemetry Loader**: Consolidated Paper, BungeeCord and Velocity startup/reload handling through `GateTelemetryReporter`.

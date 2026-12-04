@@ -192,11 +192,11 @@ public final class GateTelemetryReporter {
         boolean publicListed = view.shareServerName() && !view.displayName().isBlank();
         String serverAddress = view.shareServerAddress() && !view.serverAddress().isBlank()
                 ? view.serverAddress()
-                : "No compartida";
+                : "Not shared";
         String installationType = view.installationType().isBlank() ? "Network" : view.installationType();
         String serverStatus = "offline".equalsIgnoreCase(view.serverStatus()) ? "Offline" : "Online";
-        String serverConn = view.workerReachable() ? "Conectado" : "Pendiente";
-        String telemetryState = view.enabled() ? "Habilitada" : "Deshabilitada";
+        String serverConn = view.workerReachable() ? "Connected" : "Pending";
+        String telemetryState = view.enabled() ? "Enabled" : "Disabled";
         String actionFallback = defaultActionFor(code);
         String reason = view.message().isBlank() ? code : view.message();
         String action = view.action().isBlank() ? actionFallback : view.action();
@@ -209,8 +209,8 @@ public final class GateTelemetryReporter {
                     code,
                     reason,
                     action,
-                    publicListed ? "Aceptado" : "Anonimo (share-server-name: false)",
-                    publicListed ? view.displayName() : "Anonimo",
+                    publicListed ? "Accepted" : "Anonymous (share-server-name: false)",
+                    publicListed ? view.displayName() : "Anonymous",
                     serverAddress,
                     installationType,
                     serverStatus,
@@ -350,12 +350,12 @@ public final class GateTelemetryReporter {
 
     private static String defaultActionFor(String code) {
         if ("INVALID_DISPLAY_NAME".equals(code)) {
-            return "Actualiza telemetry.display-name en config.yml e intentalo de nuevo.";
+            return "Update telemetry.display-name in config.yml and try again.";
         }
         if ("INVALID_INSTALLATION_TYPE".equals(code)) {
-            return "Usa Organization, Network o Standalone en telemetry.type-name.";
+            return "Use Organization, Network or Standalone in telemetry.type-name.";
         }
-        return "Revisa config.yml e intentalo de nuevo.";
+        return "Check config.yml and try again.";
     }
 
     /** Background console/admin notices remain hardcoded in code (independent of config.yml). */

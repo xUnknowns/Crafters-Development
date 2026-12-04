@@ -5,6 +5,7 @@ updates:
     description:
       - "ADDED: Internal telemetry status forwarding to CraftersGate across Bukkit/Paper, BungeeCord and Velocity."
       - "FIXED: Eliminated false update alerts comparing legacy Modrinth v12.0.0 builds against 3.x releases by filtering by publish date and active generation."
+      - "FIXED: Translated remaining Spanish Note pagination labels and ClearChat Discord embed text to English."
       - "IMPROVEMENT: Removed direct outbound telemetry HTTP calls from CraftersStaff; CraftersGate now consolidates ecosystem metrics safely."
 
   3.0:

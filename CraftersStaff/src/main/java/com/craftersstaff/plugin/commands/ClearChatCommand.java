@@ -53,8 +53,8 @@ public class ClearChatCommand implements CommandExecutor {
                     com.craftersstaff.plugin.utils.DiscordWebhook webhook = new com.craftersstaff.plugin.utils.DiscordWebhook(webhookUrl);
                     if (useEmbed) {
                         com.craftersstaff.plugin.utils.DiscordWebhook.EmbedObject embed = new com.craftersstaff.plugin.utils.DiscordWebhook.EmbedObject()
-                            .setTitle("Chat Limpiado")
-                            .setDescription("**" + broadcaster + "** ha limpiado el chat.")
+                            .setTitle("Chat Cleared")
+                            .setDescription("**" + broadcaster + "** cleared the chat.")
                             .setColor(new java.awt.Color(color));
                         webhook.addEmbed(embed);
                     } else {

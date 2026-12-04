@@ -31,7 +31,7 @@ final class GateTelemetryReporterTest {
                 "  messages:",
                 "    prefix: \"&#34d399[CraftersGate] &7>> &r\"",
                 "    accepted:",
-                "      - \"{prefix}<green>Servidor conectado ({public_name})\""
+                "      - \"{prefix}<green>Server connected ({public_name})\""
         );
 
         GateTelemetryConfig.Settings settings = GateTelemetryConfig.parseSettings(
