@@ -315,7 +315,7 @@ public final class GateTelemetryReporter {
     }
 
     private static boolean isLegacyCode(char c) {
-        return "0123456789abcdefklmnorx".indexOf(Character.toLower(c)) >= 0;
+        return "0123456789abcdefklmnorx".indexOf(Character.toLowerCase(c)) >= 0;
     }
 
     private static String applyPlaceholders(
