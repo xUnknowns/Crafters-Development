@@ -132,17 +132,17 @@ public final class CraftersGateBungee extends Plugin {
         return new GateTelemetryReporter.LogSink() {
             @Override
             public void info(String message) {
-                GateConsole.info(getLogger(), message);
+                getLogger().info(message);
             }
 
             @Override
             public void warn(String message) {
-                GateConsole.warn(getLogger(), message);
+                getLogger().warning("[!] " + message);
             }
 
             @Override
             public void debug(String message) {
-                GateConsole.debug(getLogger(), message);
+                getLogger().fine("[debug] " + message);
             }
         };
     }
