@@ -248,17 +248,15 @@ impl BanQueryCache {
         key: &str,
         now_ms: i64,
     ) -> Option<Option<&PunishmentSnapshot>> {
-        let expired = match self.active_punishments.get(key) {
-            Some(entry) => {
-                let ttl_expired = now_ms < entry.inserted_at_ms
-                    || now_ms.saturating_sub(entry.inserted_at_ms) >= ACTIVE_CACHE_TTL_MS;
-                let punishment_expired = matches!(
-                    entry.record.as_ref(),
-                    Some(rec) if !rec.is_active_at(now_ms)
-                );
-                ttl_expired || punishment_expired
-            }
-            None => return None,
+        let expired = {
+            let entry = self.active_punishments.get(key)?;
+            let ttl_expired = now_ms < entry.inserted_at_ms
+                || now_ms.saturating_sub(entry.inserted_at_ms) >= ACTIVE_CACHE_TTL_MS;
+            let punishment_expired = matches!(
+                entry.record.as_ref(),
+                Some(rec) if !rec.is_active_at(now_ms)
+            );
+            ttl_expired || punishment_expired
         };
         if expired {
             self.active_punishments.remove(key);
@@ -296,12 +294,10 @@ impl BanQueryCache {
     }
 
     pub fn get_known_ips(&mut self, uuid: &str, now_ms: i64) -> Option<Vec<Effect>> {
-        let expired = match self.known_ips.get(uuid) {
-            Some(entry) => {
-                now_ms < entry.inserted_at_ms
-                    || now_ms.saturating_sub(entry.inserted_at_ms) >= KNOWN_IPS_CACHE_TTL_MS
-            }
-            None => return None,
+        let expired = {
+            let entry = self.known_ips.get(uuid)?;
+            now_ms < entry.inserted_at_ms
+                || now_ms.saturating_sub(entry.inserted_at_ms) >= KNOWN_IPS_CACHE_TTL_MS
         };
         if expired {
             self.known_ips.remove(uuid);
