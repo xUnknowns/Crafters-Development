@@ -92,11 +92,11 @@ public final class ProxyRustBridge {
         if (mysql) {
             GateDecision mysqlDecision = send(BanEnvelopes.storeConfig(
                     GateWire.RecordsBackend.MYSQL,
-                    config.getDatabaseHost(),
-                    config.getDatabasePort(),
-                    config.getDatabaseName(),
-                    config.getDatabaseUsername(),
-                    config.getDatabasePassword(),
+                    config.getHost(),
+                    config.getPort(),
+                    config.getName(),
+                    config.getUsername(),
+                    config.getPassword(),
                     false,
                     sqlitePath.toString()));
             if (mysqlDecision.allowed()) {
@@ -149,13 +149,13 @@ public final class ProxyRustBridge {
             return;
         }
         UUID targetUuid = safeUuid(payload.getPlayerUuid());
-        UUID removedBy = safeUuid(payload.getRemovedByUuid());
+        UUID removedBy = safeUuid(payload.getStaffUuid());
         send(BanEnvelopes.punishDeactivateActive(
                 targetUuid,
                 type,
                 payload.getPlayerIp(),
                 removedBy,
-                payload.getRemovedByName(),
+                payload.getStaff(),
                 System.currentTimeMillis()));
     }
 

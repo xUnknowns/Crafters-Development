@@ -21,10 +21,10 @@ use jni::objects::{JByteArray, JClass, JString};
 use jni::sys::{jboolean, jbyteArray, jint, jstring};
 use jni::JNIEnv;
 
-use gate_protocol::ban::{self, BanQueryCache, BanState, PunishmentSnapshot, punishment_type};
+use gate_protocol::ban::{self, punishment_type, BanQueryCache, BanState, PunishmentSnapshot};
 use gate_protocol::records;
 use gate_protocol::staff::{self, StaffState};
-use gate_protocol::wire::{Arg, Decision, Envelope};
+use gate_protocol::wire::{Arg, Decision, Effect, Envelope};
 use gate_protocol::{core_failure, engine, evaluate, malformed, ping_message, PROTOCOL_VERSION};
 use gate_store::{Store, StoreConfig, StoreError};
 use telemetry::GateTelemetrySettings;
@@ -234,7 +234,12 @@ fn configure_ban_store(envelope: &Envelope) -> Decision {
 fn ban_active_cache_key(envelope: &Envelope) -> String {
     let type_code = ban::arg_int(&envelope.args, 0);
     let ip = ban::arg_text(&envelope.args, 1);
-    if !ip.is_empty() && matches!(type_code, punishment_type::IP_BAN | punishment_type::IP_MUTE) {
+    if !ip.is_empty()
+        && matches!(
+            type_code,
+            punishment_type::IP_BAN | punishment_type::IP_MUTE
+        )
+    {
         BanQueryCache::active_key(&format!("ip:{ip}"), type_code)
     } else {
         BanQueryCache::active_key(&envelope.subject.to_string(), type_code)
@@ -267,7 +272,11 @@ fn handle_ban_store(envelope: &Envelope) -> Decision {
     if envelope.kind == ban::event::PUNISH_GET_ACTIVE {
         let key = ban_active_cache_key(envelope);
         let raw_now = ban::arg_int(&envelope.args, 2);
-        let now_ms = if raw_now > 0 { raw_now } else { wall_clock_ms() };
+        let now_ms = if raw_now > 0 {
+            raw_now
+        } else {
+            wall_clock_ms()
+        };
         let mut guard = ban_state()
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
@@ -312,16 +321,18 @@ fn handle_ban_store(envelope: &Envelope) -> Decision {
                 .find_map(PunishmentSnapshot::from_effect);
             guard.cache.put_active(key, now_ms, snap);
         } else if let Some((uuid_key, now_ms)) = known_ips_key {
-            guard.cache.put_known_ips(uuid_key, now_ms, decision.effects.clone());
+            let effects = decision.effects.clone();
+            guard.cache.put_known_ips(uuid_key, now_ms, effects);
         } else {
+            let cache = &mut guard.cache;
             match envelope.kind {
                 ban::event::PUNISH_APPLY => {
                     for effect in &decision.effects {
                         if let Some(snap) = PunishmentSnapshot::from_effect(effect) {
-                            guard.cache.invalidate_active_target(&snap.uuid, snap.type_code);
+                            cache.invalidate_active_target(&snap.uuid, snap.type_code);
                             if !snap.ip.is_empty() {
                                 let ip_key = format!("ip:{}", snap.ip);
-                                guard.cache.invalidate_active_target(&ip_key, snap.type_code);
+                                cache.invalidate_active_target(&ip_key, snap.type_code);
                             }
                         }
                     }
@@ -330,13 +341,14 @@ fn handle_ban_store(envelope: &Envelope) -> Decision {
                 | ban::event::PUNISH_DEACTIVATE_ACTIVE
                 | ban::event::PUNISH_DEACTIVATE_BY_STAFF
                 | ban::event::PUNISH_EXPIRE_SCAN => {
-                    guard.cache.invalidate_all_active();
+                    cache.invalidate_all_active();
                 }
                 ban::event::PLAYER_IP_UPSERT => {
-                    guard.cache.invalidate_known_ips(&envelope.subject.to_string());
+                    let subject_uuid = envelope.subject.to_string();
+                    cache.invalidate_known_ips(&subject_uuid);
                 }
                 ban::event::DB_RESET => {
-                    guard.cache.clear();
+                    cache.clear();
                 }
                 _ => {}
             }
@@ -393,12 +405,17 @@ fn csv_contains_case_insensitive(csv: &str, needle: &str) -> bool {
 fn evaluate_external_form(envelope: &Envelope) -> Decision {
     let seq = envelope.seq;
     if envelope.flags & ban::flags::FORM_API_ENABLED == 0 {
-        return form_failure(seq, "ban.form.disabled", "Sanction API is disabled in modules.yml");
+        let detail = "Sanction API is disabled in modules.yml";
+        return form_failure(seq, "ban.form.disabled", detail);
     }
 
     let raw_envelope = ban::arg_text(&envelope.args, 0);
     let raw_now = ban::arg_int(&envelope.args, 1);
-    let now_ms = if raw_now > 0 { raw_now } else { wall_clock_ms() };
+    let now_ms = if raw_now > 0 {
+        raw_now
+    } else {
+        wall_clock_ms()
+    };
     let allowed_csv = ban::arg_text(&envelope.args, 2);
     let max_hours = ban::arg_int(&envelope.args, 3);
     let authorized_csv = ban::arg_text(&envelope.args, 4);
@@ -421,7 +438,11 @@ fn evaluate_external_form(envelope: &Envelope) -> Decision {
             "Invalid envelope: must contain 'payload' (string) and 'signature' (string).",
         );
     };
-    if outer.get("signature").and_then(serde_json::Value::as_str).is_none() {
+    if outer
+        .get("signature")
+        .and_then(serde_json::Value::as_str)
+        .is_none()
+    {
         return form_failure(
             seq,
             "ban.form.invalid-envelope",
@@ -441,7 +462,11 @@ fn evaluate_external_form(envelope: &Envelope) -> Decision {
     };
 
     let Some(sender) = data.get("sender").and_then(serde_json::Value::as_str) else {
-        return form_failure(seq, "ban.form.missing-sender", "Payload missing 'sender' field.");
+        return form_failure(
+            seq,
+            "ban.form.missing-sender",
+            "Payload missing 'sender' field.",
+        );
     };
 
     let auth_trimmed = authorized_csv.trim();
@@ -579,7 +604,11 @@ fn route(envelope: &Envelope) -> Decision {
     }
 
     if envelope.kind == ban::event::CONFIG {
-        let version = envelope.args.first().and_then(Arg::as_text).unwrap_or("3.0");
+        let version = envelope
+            .args
+            .first()
+            .and_then(Arg::as_text)
+            .unwrap_or("3.0");
         let telemetry_enabled = !matches!(envelope.args.get(1), Some(Arg::Int(0)));
         telemetry::report_satellite("CraftersBan", true, telemetry_enabled, version);
         return Decision::allow(envelope.seq);
