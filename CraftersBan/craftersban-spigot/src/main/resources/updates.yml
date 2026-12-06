@@ -3,6 +3,14 @@
 # =====================================================
 
 updates:
+  "3.0":
+    date: "06/12/2026"
+    title: "RECODING"
+    description: |
+      - Migrated CraftersBan core persistence, negative caching, policy rules, validation, track scaling, and external form evaluation to Rust via CraftersGate.
+      - Replaced HikariCP, H2, MySQL Connector/J, Caffeine, and Jedis with a dedicated Rust SQLite/MySQL pool and in-memory negative cache.
+      - Connected Spigot, BungeeCord, and Velocity modules to CraftersGate's native Rust core through a thin byte[] envelope bridge.
+      - Upgraded RollbackCommand to perform atomic staff rollbacks in Rust SQL and integrated consolidated CraftersGate telemetry reporting.
   "2.9":
     date: "24/10/2026"
     title: "Sanction Isolation & Global Counters Upgrade"

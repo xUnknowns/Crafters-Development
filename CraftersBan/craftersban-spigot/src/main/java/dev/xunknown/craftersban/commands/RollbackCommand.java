@@ -6,6 +6,8 @@ import dev.xunknown.craftersban.CraftersBan;
 import dev.xunknown.craftersban.api.CraftersBanAPI;
 import dev.xunknown.craftersban.api.models.PlayerData;
 import dev.xunknown.craftersban.api.models.Punishment;
+import dev.xunknown.craftersban.events.PlayerPunishEvent;
+import dev.xunknown.craftersban.gate.RustPunishmentRepository;
 import dev.xunknown.craftersban.utils.DurationParser;
 import org.bukkit.Bukkit;
 import org.bukkit.command.Command;
@@ -74,27 +76,39 @@ public class RollbackCommand implements CommandExecutor {
                 return;
             }
 
-            List<Punishment> recentPunishments = punishmentRepository.getPunishmentsByStaff(staffUuid, 1000);
-            recentPunishments = recentPunishments.stream()
-                    .filter(p -> p.getStart() >= since)
-                    .collect(java.util.stream.Collectors.toList());
-            
-            int revertedCount = 0;
-            org.bukkit.plugin.RegisteredServiceProvider<CraftersBanAPI> rsp = Bukkit.getServicesManager().getRegistration(CraftersBanAPI.class);
-            if (rsp == null) {
-                plugin.getLogger().severe("CraftersBanAPI is not registered! Cannot perform rollback.");
-                return;
-            }
-            CraftersBanAPI api = rsp.getProvider();
-            
             UUID revokerUuid = sender instanceof Player ? ((Player) sender).getUniqueId() : null;
             String revokerName = sender.getName();
+            int revertedCount = 0;
 
-            for (Punishment p : recentPunishments) {
-                if (p.isActive()) {
-                    // Esperar cada revocación secuencialmente para no ahogar la base de datos si hay miles
-                    api.revokeActivePunishment(p.getUuid(), p.getType(), revokerUuid, revokerName).join();
-                    revertedCount++;
+            if (punishmentRepository instanceof RustPunishmentRepository rustRepo) {
+                List<Punishment> reverted = rustRepo.rollbackByStaff(staffUuid, since, revokerUuid, revokerName);
+                revertedCount = reverted.size();
+                if (!reverted.isEmpty()) {
+                    Bukkit.getScheduler().runTask(plugin, () -> {
+                        for (Punishment p : reverted) {
+                            Bukkit.getPluginManager().callEvent(
+                                    new PlayerPunishEvent(p, Bukkit.getConsoleSender(), true));
+                        }
+                    });
+                }
+            } else {
+                List<Punishment> recentPunishments = punishmentRepository.getPunishmentsByStaff(staffUuid, 1000);
+                recentPunishments = recentPunishments.stream()
+                        .filter(p -> p.getStart() >= since)
+                        .collect(java.util.stream.Collectors.toList());
+
+                org.bukkit.plugin.RegisteredServiceProvider<CraftersBanAPI> rsp = Bukkit.getServicesManager().getRegistration(CraftersBanAPI.class);
+                if (rsp == null) {
+                    plugin.getLogger().severe("CraftersBanAPI is not registered! Cannot perform rollback.");
+                    return;
+                }
+                CraftersBanAPI api = rsp.getProvider();
+
+                for (Punishment p : recentPunishments) {
+                    if (p.isActive()) {
+                        api.revokeActivePunishment(p.getUuid(), p.getType(), revokerUuid, revokerName).join();
+                        revertedCount++;
+                    }
                 }
             }
 

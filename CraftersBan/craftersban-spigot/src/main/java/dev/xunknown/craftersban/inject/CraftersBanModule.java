@@ -7,6 +7,8 @@ import dev.xunknown.craftersban.api.CraftersBanAPI;
 import dev.xunknown.craftersban.api.CraftersBanAPIImpl;
 import dev.xunknown.craftersban.api.PunishmentRepository;
 import dev.xunknown.craftersban.config.ConfigManager;
+import dev.xunknown.craftersban.gate.BanGate;
+import dev.xunknown.craftersban.gate.RustLockdownManager;
 import dev.xunknown.craftersban.managers.DiscordWebhookManager;
 import dev.xunknown.craftersban.managers.GeoIpManager;
 import dev.xunknown.craftersban.managers.LockdownManager;
@@ -31,7 +33,8 @@ public class CraftersBanModule extends AbstractModule {
         bind(CraftersBan.class).toInstance(plugin);
         bind(ConfigManager.class).toInstance(plugin.getConfigManager());
 
-        // Repository is already built by CraftersBan.onEnable() — expose it via Guice
+        // Repository & Rust Gate Bridge are built by CraftersBan.onEnable()
+        bind(BanGate.class).toInstance(plugin.getBanGate());
         bind(PunishmentRepository.class).toInstance(plugin.getPunishmentRepository());
 
         bind(MessageManager.class).in(Singleton.class);
@@ -40,7 +43,7 @@ public class CraftersBanModule extends AbstractModule {
         bind(TrackManager.class).in(Singleton.class);
         bind(UUIDFetcher.class).in(Singleton.class);
         bind(DiscordWebhookManager.class).in(Singleton.class);
-        bind(LockdownManager.class).in(Singleton.class);
+        bind(LockdownManager.class).to(RustLockdownManager.class).in(Singleton.class);
         bind(GeoIpManager.class).in(Singleton.class);
         bind(BackendNetworkBridge.class).in(Singleton.class);
 

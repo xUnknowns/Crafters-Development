@@ -1,12 +1,15 @@
 package dev.xunknown.craftersban.utils;
 
+import com.craftersgate.api.wire.GateDecision;
+import com.craftersgate.api.wire.GateWire;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import com.google.gson.JsonSyntaxException;
 import dev.xunknown.craftersban.api.PunishmentRequest;
-import dev.xunknown.craftersban.api.models.PunishmentType;
 import dev.xunknown.craftersban.config.ConfigManager;
+import dev.xunknown.craftersban.gate.BanEnvelopes;
+import dev.xunknown.craftersban.gate.BanGate;
 import org.bukkit.Bukkit;
+import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
 
 import java.security.PublicKey;
@@ -15,133 +18,118 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * Parses external JSON forms into PunishmentRequests and verifies RSA signatures.
+ * Verifies RSA signature (JVM X.509) and delegates JSON envelope parsing, sender authorization,
+ * anti-replay check, sanction limits, and duration limits to Rust ({@code EVALUATE_EXTERNAL_FORM}).
  */
 public class ExternalFormParser {
 
-    public static CompletableFuture<PunishmentRequest> parseForm(String jsonEnvelope, ConfigManager configManager) {
+    public static CompletableFuture<PunishmentRequest> parseForm(
+            String jsonEnvelope, ConfigManager configManager) {
         return CompletableFuture.supplyAsync(() -> {
-            if (!configManager.isSanctionApiEnabled()) {
-                throw new IllegalStateException("Sanction API is disabled in modules.yml");
+            BanGate gate = BanGate.active();
+            if (gate == null) {
+                throw new IllegalStateException("CraftersGate native core is offline.");
             }
 
-            try {
-                // 1. Parse outer envelope
-                JsonObject envelope = JsonParser.parseString(jsonEnvelope).getAsJsonObject();
-                if (!envelope.has("payload") || !envelope.has("signature")) {
-                    throw new IllegalArgumentException("Invalid envelope: must contain 'payload' (string) and 'signature' (string).");
-                }
-
-                String rawPayload = envelope.get("payload").getAsString();
-                String signatureBase64 = envelope.get("signature").getAsString();
-
-                // 2. Parse inner payload
-                JsonObject data = JsonParser.parseString(rawPayload).getAsJsonObject();
-
-                // 3. Sender & Signature Verification
-                if (!data.has("sender")) {
-                    throw new IllegalArgumentException("Payload missing 'sender' field.");
-                }
-                String sender = data.get("sender").getAsString();
-
-                if (configManager.isSanctionApiSignatureRequired()) {
-                    String publicKeyStr = configManager.getSanctionApiPublicKey(sender);
-                    if (publicKeyStr == null || publicKeyStr.isEmpty()) {
-                        throw new IllegalArgumentException("Rejected: Sender '" + sender + "' is not authorized in modules.yml.");
-                    }
-
-                    try {
-                        PublicKey pubKey = RSAUtils.getPublicKeyFromString(publicKeyStr);
-                        if (!RSAUtils.verify(rawPayload, signatureBase64, pubKey)) {
-                            throw new IllegalArgumentException("Rejected: RSA Signature Verification Failed.");
-                        }
-                    } catch (Exception e) {
-                        throw new IllegalArgumentException("Rejected: Invalid public key configured for sender '" + sender + "'.");
-                    }
-                }
-
-                // 4. Anti-Replay Timestamp Check
-                if (!data.has("timestamp")) {
-                    throw new IllegalArgumentException("Rejected: Payload missing 'timestamp' (epoch millis) for replay protection.");
-                }
-                long timestamp = data.get("timestamp").getAsLong();
-                long now = System.currentTimeMillis();
-                if (Math.abs(now - timestamp) > 60_000) { // 60 seconds tolerance
-                    throw new IllegalArgumentException("Rejected: Form timestamp is expired or too far in the future (Replay Protection).");
-                }
-
-                // 5. Extract core data
-                if (!data.has("username")) throw new IllegalArgumentException("Missing 'username' in payload.");
-                String username = data.get("username").getAsString();
-
-                if (!data.has("action")) throw new IllegalArgumentException("Missing 'action' (e.g. 'ban', 'mute', 'kick') in payload.");
-                String actionRaw = data.get("action").getAsString().toLowerCase();
-
-                PunishmentType type;
-                if (actionRaw.contains("ban")) type = PunishmentType.BAN;
-                else if (actionRaw.contains("mute")) type = PunishmentType.MUTE;
-                else if (actionRaw.contains("kick")) type = PunishmentType.KICK;
-                else if (actionRaw.contains("warn")) type = PunishmentType.WARN;
-                else throw new IllegalArgumentException("Unknown action type: " + actionRaw);
-
-                // 6. Check Allowed Sanctions Limits
-                List<String> allowedSanctions = configManager.getSanctionApiAllowedSanctions(sender);
-                if (allowedSanctions != null && !allowedSanctions.isEmpty()) {
-                    if (!allowedSanctions.contains(type.name().toLowerCase())) {
-                        throw new IllegalArgumentException("Rejected: Sender '" + sender + "' is not allowed to issue " + type.name() + "s.");
-                    }
-                }
-
-                // 7. Resolve Duration & Max Duration Limits
-                long duration = -1L;
-                if (type == PunishmentType.BAN || type == PunishmentType.MUTE) {
-                    if (data.has("duration")) {
-                        String durStr = data.get("duration").getAsString();
-                        long parsed = DurationParser.parse(durStr);
-                        if (parsed != -2L) {
-                            duration = parsed;
-                        }
-                    }
-
-                    int maxHours = configManager.getSanctionApiMaxDurationHours(sender);
-                    if (maxHours > 0) {
-                        long maxMillis = (long) maxHours * 60 * 60 * 1000;
-                        if (duration == -1L || duration > maxMillis) {
-                            throw new IllegalArgumentException("Rejected: Exceeds max duration of " + maxHours + " hours for sender '" + sender + "'.");
-                        }
-                    }
-                }
-
-                // 8. Target UUID Resolution
-                UUID targetUuid = null;
-                Player targetOnline = Bukkit.getPlayerExact(username);
-                if (targetOnline != null) {
-                    targetUuid = targetOnline.getUniqueId();
-                } else {
-                    targetUuid = UUIDFetcher.getUUID(username);
-                }
-
-                if (targetUuid == null) {
-                    throw new IllegalArgumentException("Could not resolve UUID for username: " + username);
-                }
-
-                // 9. Build Request
-                String reason = data.has("reason") ? data.get("reason").getAsString() : "No reason provided (External Form)";
-
-                return PunishmentRequest.builder()
-                        .target(targetUuid)
-                        .targetName(username)
-                        .executor(null) // API requests don't have a direct player executor
-                        .executorName(sender) // Show the Anticheat/Plugin name as the sender
-                        .type(type)
-                        .duration(duration)
-                        .reason(reason)
-                        .startDate(timestamp) // Use the timestamp of the event as the start date
-                        .build();
-
-            } catch (JsonSyntaxException e) {
-                throw new IllegalArgumentException("Invalid JSON format: " + e.getMessage());
+            int flags = 0;
+            if (configManager.isSanctionApiEnabled()) {
+                flags |= GateWire.BanFlags.FORM_API_ENABLED;
             }
+            boolean sigRequired = configManager.isSanctionApiSignatureRequired();
+            if (sigRequired) {
+                flags |= GateWire.BanFlags.FORM_SIGNATURE_REQUIRED;
+            }
+
+            String senderName = extractSenderHint(jsonEnvelope);
+            if (sigRequired && senderName != null) {
+                if (verifySignature(jsonEnvelope, configManager.getSanctionApiPublicKey(senderName))) {
+                    flags |= GateWire.BanFlags.FORM_SIGNATURE_VERIFIED;
+                }
+            }
+
+            String allowedCsv = "";
+            int maxHours = -1;
+            if (senderName != null) {
+                List<String> allowed = configManager.getSanctionApiAllowedSanctions(senderName);
+                if (allowed != null && !allowed.isEmpty()) {
+                    allowedCsv = String.join(",", allowed);
+                }
+                maxHours = configManager.getSanctionApiMaxDurationHours(senderName);
+            }
+
+            String authorizedCsv = authorizedSendersCsv(configManager);
+            GateDecision decision = gate.send(BanEnvelopes.evaluateExternalForm(
+                    flags, jsonEnvelope, System.currentTimeMillis(), allowedCsv, maxHours, authorizedCsv));
+
+            if (!decision.allowed()) {
+                throw new IllegalArgumentException(
+                        BanEnvelopes.extractFailureDetail(decision, decision.reason()));
+            }
+
+            BanEnvelopes.ExternalFormData form = BanEnvelopes.extractExternalForm(decision)
+                    .orElseThrow(() -> new IllegalStateException("Missing parsed form data from core."));
+
+            UUID targetUuid = null;
+            Player targetOnline = Bukkit.getPlayerExact(form.username());
+            if (targetOnline != null) {
+                targetUuid = targetOnline.getUniqueId();
+            } else {
+                targetUuid = UUIDFetcher.getUUID(form.username());
+            }
+            if (targetUuid == null) {
+                throw new IllegalArgumentException("Could not resolve UUID for username: " + form.username());
+            }
+
+            return PunishmentRequest.builder()
+                    .target(targetUuid)
+                    .targetName(form.username())
+                    .executor(null)
+                    .executorName(form.sender())
+                    .type(form.type())
+                    .duration(form.durationMs())
+                    .reason(form.reason())
+                    .startDate(form.timestampMs())
+                    .build();
         });
+    }
+
+    private static String extractSenderHint(String jsonEnvelope) {
+        try {
+            JsonObject outer = JsonParser.parseString(jsonEnvelope).getAsJsonObject();
+            if (!outer.has("payload")) {
+                return null;
+            }
+            JsonObject data = JsonParser.parseString(outer.get("payload").getAsString()).getAsJsonObject();
+            return data.has("sender") ? data.get("sender").getAsString() : null;
+        } catch (RuntimeException ignored) {
+            return null;
+        }
+    }
+
+    private static boolean verifySignature(String jsonEnvelope, String publicKeyStr) {
+        if (publicKeyStr == null || publicKeyStr.isEmpty()) {
+            return false;
+        }
+        try {
+            JsonObject outer = JsonParser.parseString(jsonEnvelope).getAsJsonObject();
+            String rawPayload = outer.get("payload").getAsString();
+            String signatureBase64 = outer.get("signature").getAsString();
+            PublicKey pubKey = RSAUtils.getPublicKeyFromString(publicKeyStr);
+            return RSAUtils.verify(rawPayload, signatureBase64, pubKey);
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
+    private static String authorizedSendersCsv(ConfigManager configManager) {
+        if (configManager.getModulesConfig() == null) {
+            return "";
+        }
+        ConfigurationSection section = configManager.getModulesConfig()
+                .getConfigurationSection("sanction-api.authorized-signers");
+        if (section == null) {
+            return "";
+        }
+        return String.join(",", section.getKeys(false));
     }
 }

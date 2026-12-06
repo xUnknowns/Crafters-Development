@@ -66,7 +66,13 @@ public class PlayerChatListener implements Listener {
             return;
         }
 
-        if (plugin.getLockdownManager().isChatMuted() && !player.hasPermission("craftersban.chat.bypass")) {
+        boolean chatAllowed;
+        if (plugin.getLockdownManager() instanceof dev.xunknown.craftersban.gate.RustLockdownManager rustLockdown) {
+            chatAllowed = rustLockdown.canChat(playerUuid, "", player.hasPermission("craftersban.chat.bypass"), true);
+        } else {
+            chatAllowed = player.hasPermission("craftersban.chat.bypass") || !plugin.getLockdownManager().isChatMuted();
+        }
+        if (!chatAllowed) {
             event.setCancelled(true);
             messageManager.sendComponent(player, "mutechat.blocked");
         }

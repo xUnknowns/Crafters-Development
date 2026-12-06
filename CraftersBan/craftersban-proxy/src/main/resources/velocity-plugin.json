@@ -1,7 +1,13 @@
 {
   "id": "craftersban",
   "name": "CraftersBan",
-  "version": "2.1",
+  "version": "3.0",
   "authors": ["xUnknown"],
+  "dependencies": [
+    {
+      "id": "craftersgate",
+      "optional": false
+    }
+  ],
   "main": "dev.xunknown.craftersban.proxy.velocity.CraftersBanVelocityBootstrap"
 }

@@ -282,7 +282,8 @@ public final class ConfigManager {
      * the Plugin Messaging Channel synchronization layer.
      */
     public boolean isLocalDatabase() {
-        return "h2".equals(getDatabaseType());
+        String type = getDatabaseType();
+        return "h2".equals(type) || "sqlite".equals(type);
     }
 
     public String getDatabaseHost()     { return databaseConfig.getString("host", "localhost"); }

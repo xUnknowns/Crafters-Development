@@ -393,8 +393,26 @@ public final class GateWire {
         public static final int MUTECHAT_BYPASS = 1 << 21;
         /** Subject is immune to shadowban restrictions. */
         public static final int SHADOWBAN_IMMUNE = 1 << 22;
+        /** Sanction API external form parsing is enabled. */
+        public static final int FORM_API_ENABLED = 1 << 23;
+        /** RSA signature check is required for external forms. */
+        public static final int FORM_SIGNATURE_REQUIRED = 1 << 24;
+        /** External form RSA signature was pre-verified by the JVM bridge. */
+        public static final int FORM_SIGNATURE_VERIFIED = 1 << 25;
 
         private BanFlags() {
+            throw new AssertionError("No instances.");
+        }
+    }
+
+    /** Validation kinds used by {@link BanEvent#VALIDATE_INPUT}. */
+    public static final class BanValidationKind {
+        public static final int UUID = 1;
+        public static final int IP = 2;
+        public static final int USERNAME = 3;
+        public static final int DURATION = 4;
+
+        private BanValidationKind() {
             throw new AssertionError("No instances.");
         }
     }
@@ -446,6 +464,16 @@ public final class GateWire {
         public static final int PARSE_DURATION = 0x0205;
         /** {@code Int(typeCode), Int(isPermanent)} - validates protection flags before DB write. */
         public static final int PUNISH_PREFLIGHT = 0x0206;
+        /** {@code Int(kind), Text(value)} - validates UUID, IP, username or duration. */
+        public static final int VALIDATE_INPUT = 0x0207;
+        /** {@code Int(millis)} - formats duration into human-readable string. */
+        public static final int FORMAT_DURATION = 0x0208;
+        /** {@code Int(pastOffenses), Text(levelsSpec)} - resolves track escalation tier. */
+        public static final int RESOLVE_TRACK = 0x0209;
+        /** {@code Text(jsonEnvelope), Int(nowMs), Text(allowedCsv), Int(maxHours), Text(authorizedCsv)} */
+        public static final int EVALUATE_EXTERNAL_FORM = 0x020a;
+        /** {@code Text(version), Int(telemetryEnabled)} - registers CraftersBan satellite telemetry. */
+        public static final int CONFIG = 0x020b;
 
         // Database-backed operations (0x0220..0x023F)
         /** {@code Int(typeCode), Text(targetName), Text(ip), Text(reason), Text(staffUuid), Text(staffName), Text(server), Int(durationMs), Int(nowMs), Int(silent)} */
@@ -474,6 +502,22 @@ public final class GateWire {
         public static final int PLAYER_ALTS = 0x022b;
         /** No arguments. */
         public static final int DB_RESET = 0x022c;
+        /** {@code Int(backend), Text(host), Int(port), Text(database), Text(user), Text(password), Int(useSsl), Text(sqlitePath)} */
+        public static final int STORE_CONFIG = 0x022d;
+        /** {@code Int(page), Int(pageSize)} */
+        public static final int PUNISH_RECENT_HISTORY = 0x022e;
+        /** {@code Int(limit), Int(sinceMs), Text(staffUuidFallback)} */
+        public static final int PUNISH_BY_STAFF = 0x022f;
+        /** {@code Int(sinceMs), Text(removedByUuid), Text(removedByName), Int(nowMs), Text(staffUuidFallback)} */
+        public static final int PUNISH_DEACTIVATE_BY_STAFF = 0x0230;
+        /** {@code Int(nowMs)} */
+        public static final int PUNISH_MOST_RECENT_WARN = 0x0231;
+        /** No arguments; uses {@code subject} UUID. */
+        public static final int PLAYER_KNOWN_IPS = 0x0232;
+        /** {@code Int(typeCode), Int(nowMs)} */
+        public static final int PUNISH_COUNTS = 0x0233;
+        /** {@code Int(typeCode), Int(permanentFlag)} */
+        public static final int PUNISH_NEXT_TYPE_ID = 0x0234;
 
         private BanEvent() {
             throw new AssertionError("No instances.");
@@ -502,6 +546,12 @@ public final class GateWire {
         public static final int ACK = 0x0208;
         /** {@code Text(code), Text(detail)} */
         public static final int FAILURE = 0x0209;
+        /** {@code Int(activeOfType), Int(playerHistoryTotal), Int(playerOfTypeTotal)} */
+        public static final int BAN_COUNT = 0x020a;
+        /** {@code Int(level), Int(typeCode), Int(durationMs), Int(permanentFlag), Text(reason)} */
+        public static final int TRACK_RESOLVED = 0x020b;
+        /** {@code Text(sender), Text(username), Int(typeCode), Int(durationMs), Text(reason), Int(timestampMs)} */
+        public static final int EXTERNAL_FORM_PARSED = 0x020c;
 
         private BanEffect() {
             throw new AssertionError("No instances.");

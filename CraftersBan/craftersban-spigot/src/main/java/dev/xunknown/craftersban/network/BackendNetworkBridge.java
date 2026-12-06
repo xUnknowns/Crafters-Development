@@ -162,15 +162,8 @@ public class BackendNetworkBridge implements PluginMessageListener {
             return;
         }
 
-        // Invalidate the local Caffeine cache so next login check pulls from DB
-        dev.xunknown.craftersban.core.repository.CachedPunishmentRepository cachedRepo =
-            (dev.xunknown.craftersban.core.repository.CachedPunishmentRepository) plugin.getPunishmentRepository();
-        if (punishment.getUuid() != null) {
-            cachedRepo.invalidateLocalCache(punishment.getUuid().toString(), punishment.getType());
-        }
-        if (punishment.getIp() != null) {
-            cachedRepo.invalidateLocalCache(punishment.getIp(), punishment.getType());
-        }
+        // Refresh expired entries / trigger cache coherence cleanly via Rust store
+        plugin.getPunishmentRepository().expireActivePunishments();
 
         switch (punishment.getType()) {
             case BAN:
@@ -200,15 +193,7 @@ public class BackendNetworkBridge implements PluginMessageListener {
             return;
         }
 
-        // Invalidate local cache
-        dev.xunknown.craftersban.core.repository.CachedPunishmentRepository cachedRepo =
-            (dev.xunknown.craftersban.core.repository.CachedPunishmentRepository) plugin.getPunishmentRepository();
-        if (punishment.getUuid() != null) {
-            cachedRepo.invalidateLocalCache(punishment.getUuid().toString(), punishment.getType());
-        }
-        if (punishment.getIp() != null) {
-            cachedRepo.invalidateLocalCache(punishment.getIp(), punishment.getType());
-        }
+        plugin.getPunishmentRepository().expireActivePunishments();
 
         broadcastIfPresent(payload.getBroadcastMessage());
     }

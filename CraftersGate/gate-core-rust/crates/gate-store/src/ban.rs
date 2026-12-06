@@ -2,7 +2,9 @@
 
 use sqlx::Row;
 
-use gate_protocol::ban::{ack, arg_int, arg_text, effect, event, failure, punishment_type};
+use gate_protocol::ban::{
+    ack, arg_int, arg_text, effect, event, failure, punishment_type, PunishmentSnapshot,
+};
 use gate_protocol::wire::{Arg, Decision, Effect, Envelope, Subject};
 
 use crate::{schema, Store, StoreError};
@@ -58,24 +60,55 @@ impl PunishmentRow {
     }
 
     fn to_effect(&self) -> Effect {
-        Effect::new(effect::PUNISHMENT_RECORD)
-            .with_arg(Arg::Int(self.id))
-            .with_arg(Arg::Int(self.type_id))
-            .with_arg(Arg::Int(punishment_type::from_str(&self.kind)))
-            .with_arg(Arg::Text(self.uuid.clone()))
-            .with_arg(Arg::Text(self.name.clone()))
-            .with_arg(Arg::Text(self.ip.clone()))
-            .with_arg(Arg::Text(self.reason.clone()))
-            .with_arg(Arg::Text(self.staff_uuid.clone()))
-            .with_arg(Arg::Text(self.staff_name.clone()))
-            .with_arg(Arg::Text(self.server.clone()))
-            .with_arg(Arg::Int(self.duration))
-            .with_arg(Arg::Int(self.start_time))
-            .with_arg(Arg::Int(self.end_time))
-            .with_arg(Arg::Int(self.active))
-            .with_arg(Arg::Int(self.silent))
-            .with_arg(Arg::Text(self.removed_by.clone()))
-            .with_arg(Arg::Int(self.removed_at))
+        PunishmentSnapshot {
+            id: self.id,
+            type_id: self.type_id,
+            type_code: punishment_type::from_str(&self.kind),
+            uuid: self.uuid.clone(),
+            name: self.name.clone(),
+            ip: self.ip.clone(),
+            reason: self.reason.clone(),
+            staff_uuid: self.staff_uuid.clone(),
+            staff_name: self.staff_name.clone(),
+            server: self.server.clone(),
+            duration: self.duration,
+            start_time: self.start_time,
+            end_time: self.end_time,
+            active: self.active,
+            silent: self.silent,
+            removed_by: self.removed_by.clone(),
+            removed_at: self.removed_at,
+        }
+        .to_effect()
+    }
+}
+
+fn paged_records_decision(
+    seq: u64,
+    page: i64,
+    page_size: i64,
+    total_res: Result<i64, sqlx::Error>,
+    rows_res: Result<Vec<sqlx::any::AnyRow>, sqlx::Error>,
+) -> Decision {
+    match (total_res, rows_res) {
+        (Ok(total), Ok(rows)) => {
+            let total_pages = ((total + page_size - 1) / page_size).max(1);
+            let mut decision = Decision::allow(seq)
+                .with_effect(page_effect(page, total_pages, total, page_size));
+            for row in rows {
+                decision = decision.with_effect(PunishmentRow::from_row(&row).to_effect());
+            }
+            decision
+        }
+        (Err(e), _) | (_, Err(e)) => failed(seq, StoreError::Database(e)),
+    }
+}
+
+fn resolve_actor_uuid(envelope: &Envelope, fallback_arg_index: usize) -> String {
+    if envelope.subject == Subject::ZERO {
+        arg_text(&envelope.args, fallback_arg_index).to_owned()
+    } else {
+        envelope.subject.to_string()
     }
 }
 
@@ -368,18 +401,7 @@ pub async fn handle(store: &Store, envelope: &Envelope) -> Decision {
                 (total, rows)
             };
 
-            match (total_res, rows_res) {
-                (Ok(total), Ok(rows)) => {
-                    let total_pages = ((total + page_size - 1) / page_size).max(1);
-                    let mut decision = Decision::allow(seq)
-                        .with_effect(page_effect(page, total_pages, total, page_size));
-                    for row in rows {
-                        decision = decision.with_effect(PunishmentRow::from_row(&row).to_effect());
-                    }
-                    decision
-                }
-                (Err(e), _) | (_, Err(e)) => failed(seq, StoreError::Database(e)),
-            }
+            paged_records_decision(seq, page, page_size, total_res, rows_res)
         }
 
         event::PUNISH_ACTIVE_LIST => {
@@ -413,18 +435,7 @@ pub async fn handle(store: &Store, envelope: &Envelope) -> Decision {
             .fetch_all(store.pool())
             .await;
 
-            match (total_res, rows_res) {
-                (Ok(total), Ok(rows)) => {
-                    let total_pages = ((total + page_size - 1) / page_size).max(1);
-                    let mut decision = Decision::allow(seq)
-                        .with_effect(page_effect(page, total_pages, total, page_size));
-                    for row in rows {
-                        decision = decision.with_effect(PunishmentRow::from_row(&row).to_effect());
-                    }
-                    decision
-                }
-                (Err(e), _) | (_, Err(e)) => failed(seq, StoreError::Database(e)),
-            }
+            paged_records_decision(seq, page, page_size, total_res, rows_res)
         }
 
         event::PUNISH_EXPIRE_SCAN => {
@@ -608,7 +619,8 @@ pub async fn handle(store: &Store, envelope: &Envelope) -> Decision {
             let rows_res = if !ip.is_empty() {
                 sqlx::query(
                     "SELECT uuid, name, ip, MAX(last_seen) AS last_seen \
-                     FROM craftersban_player_ips WHERE ip = ? GROUP BY uuid, name, ip",
+                     FROM craftersban_player_ips WHERE ip = ? GROUP BY uuid, name, ip \
+                     ORDER BY last_seen DESC",
                 )
                 .bind(ip)
                 .fetch_all(store.pool())
@@ -618,7 +630,7 @@ pub async fn handle(store: &Store, envelope: &Envelope) -> Decision {
                     "SELECT DISTINCT p2.uuid, p2.name, p2.ip, p2.last_seen \
                      FROM craftersban_player_ips p1 \
                      JOIN craftersban_player_ips p2 ON p1.ip = p2.ip \
-                     WHERE p1.uuid = ?",
+                     WHERE p1.uuid = ? ORDER BY p2.last_seen DESC",
                 )
                 .bind(envelope.subject.to_string())
                 .fetch_all(store.pool())
@@ -655,6 +667,233 @@ pub async fn handle(store: &Store, envelope: &Envelope) -> Decision {
                 return failed(seq, StoreError::Database(e));
             }
             Decision::allow(seq).with_effect(ack("ban.db-reset", 0, 0))
+        }
+
+        event::PUNISH_RECENT_HISTORY => {
+            let page = arg_int(args, 0).max(0);
+            let page_size = arg_int(args, 1).clamp(1, 50);
+            let offset = page * page_size;
+
+            let total_res = scalar_count(store, "SELECT COUNT(*) FROM craftersban_punishments").await;
+            let rows_res = sqlx::query(
+                "SELECT * FROM craftersban_punishments ORDER BY id DESC LIMIT ? OFFSET ?",
+            )
+            .bind(page_size)
+            .bind(offset)
+            .fetch_all(store.pool())
+            .await;
+
+            match (total_res, rows_res) {
+                (Ok(total), Ok(rows)) => {
+                    paged_records_decision(seq, page, page_size, Ok(total), Ok(rows))
+                }
+                (Err(e), _) => failed(seq, e),
+                (_, Err(e)) => failed(seq, StoreError::Database(e)),
+            }
+        }
+
+        event::PUNISH_BY_STAFF => {
+            let limit = arg_int(args, 0).clamp(1, 1000);
+            let since_ms = arg_int(args, 1);
+            let staff_uuid = resolve_actor_uuid(envelope, 2);
+
+            let rows_res = if since_ms > 0 {
+                sqlx::query(
+                    "SELECT * FROM craftersban_punishments \
+                     WHERE staff_uuid = ? AND start_time >= ? ORDER BY id DESC LIMIT ?",
+                )
+                .bind(&staff_uuid)
+                .bind(since_ms)
+                .bind(limit)
+                .fetch_all(store.pool())
+                .await
+            } else {
+                sqlx::query(
+                    "SELECT * FROM craftersban_punishments \
+                     WHERE staff_uuid = ? ORDER BY id DESC LIMIT ?",
+                )
+                .bind(&staff_uuid)
+                .bind(limit)
+                .fetch_all(store.pool())
+                .await
+            };
+
+            match rows_res {
+                Ok(rows) => {
+                    let mut decision = Decision::allow(seq);
+                    for row in rows {
+                        decision = decision.with_effect(PunishmentRow::from_row(&row).to_effect());
+                    }
+                    decision
+                }
+                Err(e) => failed(seq, StoreError::Database(e)),
+            }
+        }
+
+        event::PUNISH_DEACTIVATE_BY_STAFF => {
+            let since_ms = arg_int(args, 0).max(0);
+            let removed_by = arg_text(args, 1);
+            let now = arg_int(args, 3);
+            let staff_uuid = resolve_actor_uuid(envelope, 4);
+
+            let rows_res = sqlx::query(
+                "SELECT * FROM craftersban_punishments \
+                 WHERE staff_uuid = ? AND active = 1 AND start_time >= ? ORDER BY id DESC",
+            )
+            .bind(&staff_uuid)
+            .bind(since_ms)
+            .fetch_all(store.pool())
+            .await;
+
+            let rows = match rows_res {
+                Ok(r) => r,
+                Err(e) => return failed(seq, StoreError::Database(e)),
+            };
+
+            let update_res = sqlx::query(
+                "UPDATE craftersban_punishments SET active = 0, removed_by = ?, removed_at = ? \
+                 WHERE staff_uuid = ? AND active = 1 AND start_time >= ?",
+            )
+            .bind(if removed_by.is_empty() { None::<&str> } else { Some(removed_by) })
+            .bind(now)
+            .bind(&staff_uuid)
+            .bind(since_ms)
+            .execute(store.pool())
+            .await;
+
+            match update_res {
+                Ok(done) => {
+                    let mut decision = Decision::allow(seq);
+                    for row in rows {
+                        let mut snap = PunishmentRow::from_row(&row);
+                        snap.active = 0;
+                        snap.removed_by = removed_by.to_owned();
+                        snap.removed_at = now;
+                        decision = decision.with_effect(snap.to_effect());
+                    }
+                    decision.with_effect(ack("ban.rollback", done.rows_affected() as i64, 0))
+                }
+                Err(e) => failed(seq, StoreError::Database(e)),
+            }
+        }
+
+        event::PUNISH_MOST_RECENT_WARN => {
+            let now = arg_int(args, 0);
+            let uuid_str = envelope.subject.to_string();
+            match sqlx::query(
+                "SELECT * FROM craftersban_punishments \
+                 WHERE uuid = ? AND type = 'WARN' AND active = 1 AND (end_time = -1 OR end_time > ?) \
+                 ORDER BY id DESC LIMIT 1",
+            )
+            .bind(uuid_str)
+            .bind(now)
+            .fetch_optional(store.pool())
+            .await
+            {
+                Ok(Some(row)) => Decision::allow(seq).with_effect(PunishmentRow::from_row(&row).to_effect()),
+                Ok(None) => Decision::allow(seq),
+                Err(e) => failed(seq, StoreError::Database(e)),
+            }
+        }
+
+        event::PLAYER_KNOWN_IPS => {
+            let uuid_str = envelope.subject.to_string();
+            match sqlx::query(
+                "SELECT uuid, name, ip, last_seen FROM craftersban_player_ips \
+                 WHERE uuid = ? ORDER BY last_seen DESC",
+            )
+            .bind(uuid_str)
+            .fetch_all(store.pool())
+            .await
+            {
+                Ok(rows) => {
+                    let mut decision = Decision::allow(seq);
+                    for row in rows {
+                        let uuid: String = row.try_get("uuid").unwrap_or_default();
+                        let name: String = row.try_get("name").unwrap_or_default();
+                        let ip: String = row.try_get("ip").unwrap_or_default();
+                        let last_seen: i64 = row.try_get("last_seen").unwrap_or(0);
+                        decision = decision.with_effect(player_data_effect(&uuid, &name, &ip, last_seen));
+                    }
+                    decision
+                }
+                Err(e) => failed(seq, StoreError::Database(e)),
+            }
+        }
+
+        event::PUNISH_COUNTS => {
+            let type_code = arg_int(args, 0);
+            let now = arg_int(args, 1);
+            let kind_opt = punishment_type::as_str(type_code);
+            let has_subject = envelope.subject != Subject::ZERO;
+            let uuid_str = envelope.subject.to_string();
+
+            let active_of_type = if let Some(kind_str) = kind_opt {
+                match sqlx::query_scalar::<_, i64>(
+                    "SELECT COUNT(*) FROM craftersban_punishments \
+                     WHERE type = ? AND active = 1 AND (end_time = -1 OR end_time > ?)",
+                )
+                .bind(kind_str)
+                .bind(now)
+                .fetch_one(store.pool())
+                .await
+                {
+                    Ok(v) => v,
+                    Err(e) => return failed(seq, StoreError::Database(e)),
+                }
+            } else {
+                0
+            };
+
+            let player_history_total = if has_subject {
+                match sqlx::query_scalar::<_, i64>(
+                    "SELECT COUNT(*) FROM craftersban_punishments WHERE uuid = ?",
+                )
+                .bind(&uuid_str)
+                .fetch_one(store.pool())
+                .await
+                {
+                    Ok(v) => v,
+                    Err(e) => return failed(seq, StoreError::Database(e)),
+                }
+            } else {
+                0
+            };
+
+            let player_of_type_total = if let (true, Some(kind_str)) = (has_subject, kind_opt) {
+                match sqlx::query_scalar::<_, i64>(
+                    "SELECT COUNT(*) FROM craftersban_punishments WHERE uuid = ? AND type = ?",
+                )
+                .bind(&uuid_str)
+                .bind(kind_str)
+                .fetch_one(store.pool())
+                .await
+                {
+                    Ok(v) => v,
+                    Err(e) => return failed(seq, StoreError::Database(e)),
+                }
+            } else {
+                0
+            };
+
+            Decision::allow(seq).with_effect(
+                Effect::new(effect::BAN_COUNT)
+                    .with_arg(Arg::Int(active_of_type))
+                    .with_arg(Arg::Int(player_history_total))
+                    .with_arg(Arg::Int(player_of_type_total)),
+            )
+        }
+
+        event::PUNISH_NEXT_TYPE_ID => {
+            let type_code = arg_int(args, 0);
+            let Some(kind_str) = punishment_type::as_str(type_code) else {
+                return Decision::deny(seq, "ban.invalid-type");
+            };
+            let permanent = arg_int(args, 1) != 0;
+            match next_type_id(store, kind_str, permanent).await {
+                Ok(next) => Decision::allow(seq).with_effect(ack("ban.next-type-id", next, type_code)),
+                Err(e) => failed(seq, e),
+            }
         }
 
         _ => Decision::allow(seq),
@@ -704,6 +943,81 @@ mod tests {
         .await;
         assert_eq!(stats.effects[0].args[0].as_int(), Some(1)); // total
         assert_eq!(stats.effects[0].args[1].as_int(), Some(1)); // perm_bans
+
+        let staff_uuid = Subject::from_bytes([2u8; 16]);
+        let temp_ban = Envelope::new(4, event::PUNISH_APPLY, subject)
+            .with_arg(Arg::Int(punishment_type::WARN))
+            .with_arg(Arg::Text("Griefer".into()))
+            .with_arg(Arg::Text("10.0.0.5".into()))
+            .with_arg(Arg::Text("Warning".into()))
+            .with_arg(Arg::Text(staff_uuid.to_string()))
+            .with_arg(Arg::Text("Mod".into()))
+            .with_arg(Arg::Text("survival".into()))
+            .with_arg(Arg::Int(60_000))
+            .with_arg(Arg::Int(2_500))
+            .with_arg(Arg::Int(0));
+        assert!(handle(&store, &temp_ban).await.is_allowed());
+
+        let warn_res = handle(
+            &store,
+            &Envelope::new(5, event::PUNISH_MOST_RECENT_WARN, subject).with_arg(Arg::Int(3_000)),
+        )
+        .await;
+        assert_eq!(warn_res.effects.len(), 1);
+        assert_eq!(warn_res.effects[0].args[6].as_text(), Some("Warning"));
+
+        let counts = handle(
+            &store,
+            &Envelope::new(6, event::PUNISH_COUNTS, subject)
+                .with_arg(Arg::Int(punishment_type::BAN))
+                .with_arg(Arg::Int(3_000)),
+        )
+        .await;
+        assert_eq!(counts.effects[0].kind, effect::BAN_COUNT);
+        assert_eq!(counts.effects[0].args[0].as_int(), Some(1)); // active BANs
+        assert_eq!(counts.effects[0].args[1].as_int(), Some(2)); // player history total
+        assert_eq!(counts.effects[0].args[2].as_int(), Some(1)); // player BAN total
+
+        let upsert = Envelope::new(7, event::PLAYER_IP_UPSERT, subject)
+            .with_arg(Arg::Text("Griefer".into()))
+            .with_arg(Arg::Text("10.0.0.5".into()))
+            .with_arg(Arg::Int(4_000));
+        assert!(handle(&store, &upsert).await.is_allowed());
+
+        let ips = handle(&store, &Envelope::new(8, event::PLAYER_KNOWN_IPS, subject)).await;
+        assert_eq!(ips.effects.len(), 1);
+        assert_eq!(ips.effects[0].args[2].as_text(), Some("10.0.0.5"));
+
+        let recent = handle(
+            &store,
+            &Envelope::new(9, event::PUNISH_RECENT_HISTORY, Subject::ZERO)
+                .with_arg(Arg::Int(0))
+                .with_arg(Arg::Int(10)),
+        )
+        .await;
+        assert_eq!(recent.effects[0].kind, effect::BAN_PAGE);
+        assert_eq!(recent.effects.len(), 3); // 1 page + 2 records
+
+        let rollback = handle(
+            &store,
+            &Envelope::new(10, event::PUNISH_DEACTIVATE_BY_STAFF, staff_uuid)
+                .with_arg(Arg::Int(2_000))
+                .with_arg(Arg::Text(staff_uuid.to_string()))
+                .with_arg(Arg::Text("Mod".into()))
+                .with_arg(Arg::Int(5_000)),
+        )
+        .await;
+        assert!(rollback.is_allowed());
+        assert_eq!(rollback.effects.last().and_then(|e| e.args[1].as_int()), Some(1));
+
+        let next_id = handle(
+            &store,
+            &Envelope::new(11, event::PUNISH_NEXT_TYPE_ID, Subject::ZERO)
+                .with_arg(Arg::Int(punishment_type::BAN))
+                .with_arg(Arg::Int(1)),
+        )
+        .await;
+        assert_eq!(next_id.effects[0].args[1].as_int(), Some(2));
 
         store.close().await;
         let _ = std::fs::remove_dir_all(path);

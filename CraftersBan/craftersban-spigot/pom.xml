@@ -7,7 +7,7 @@
     <parent>
         <groupId>dev.xunknown</groupId>
         <artifactId>craftersban-parent</artifactId>
-        <version>2.9</version>
+        <version>3.0</version>
     </parent>
 
     <artifactId>craftersban-spigot</artifactId>
@@ -19,6 +19,12 @@
         <dependency>
             <groupId>dev.xunknown</groupId>
             <artifactId>craftersban-core</artifactId>
+        </dependency>
+
+        <!-- CraftersGate wire contract -->
+        <dependency>
+            <groupId>com.craftersgate</groupId>
+            <artifactId>gate-api</artifactId>
         </dependency>
 
         <!-- Spigot / Paper -->
@@ -100,6 +106,32 @@
                                     <shadedPattern>dev.xunknown.craftersban.libs.fasterxml</shadedPattern>
                                 </relocation>
                             </relocations>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-dependency-plugin</artifactId>
+                <version>3.6.1</version>
+                <executions>
+                    <execution>
+                        <id>embed-gate-api</id>
+                        <phase>prepare-package</phase>
+                        <goals>
+                            <goal>unpack</goal>
+                        </goals>
+                        <configuration>
+                            <artifactItems>
+                                <artifactItem>
+                                    <groupId>com.craftersgate</groupId>
+                                    <artifactId>gate-api</artifactId>
+                                    <version>${craftersgate.api.version}</version>
+                                    <type>jar</type>
+                                    <outputDirectory>${project.build.outputDirectory}</outputDirectory>
+                                    <includes>com/craftersgate/api/**</includes>
+                                </artifactItem>
+                            </artifactItems>
                         </configuration>
                     </execution>
                 </executions>

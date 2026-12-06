@@ -1,6 +1,6 @@
 # =====================================================
 #   CraftersBan - Messages Configuration
-#   Version: 2.9 (Premium Edition)
+#   Version: 3.0 (Premium Edition)
 #   
 #   Formatting System: MiniMessage (Modern)
 #   Tags available: <gradient:#hex1:#hex2>, <color:#hex>, <bold>, <italic>, <hover:show_text:"...">, <click:open_url:"...">
@@ -19,7 +19,7 @@ prefix: "<dark_gray>[<gradient:#ff4b4b:#aa0000><bold>CraftersBan</bold></gradien
 #                  HELP MESSAGES
 # ###################################################
 help:
-  header: "<dark_gray><strikethrough>          </strikethrough></dark_gray> <gradient:#55ffff:#00aaaa><bold>CraftersBan v2.9</bold></gradient> <dark_gray><strikethrough>          </strikethrough></dark_gray>"
+  header: "<dark_gray><strikethrough>          </strikethrough></dark_gray> <gradient:#55ffff:#00aaaa><bold>CraftersBan v3.0</bold></gradient> <dark_gray><strikethrough>          </strikethrough></dark_gray>"
   description: "<gray>Advanced and elegant punishment system.</gray>\n"
   sections:
     punishment: "\n<color:#ffaa00><bold>»</bold></color> <yellow>Punishment Commands:</yellow>"

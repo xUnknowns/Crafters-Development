@@ -1,51 +1,66 @@
 package dev.xunknown.craftersban.managers;
 
+import com.craftersgate.api.wire.GateDecision;
 import com.google.inject.Inject;
-
 import dev.xunknown.craftersban.CraftersBan;
+import dev.xunknown.craftersban.gate.BanEnvelopes;
+import dev.xunknown.craftersban.gate.BanGate;
 
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Manages players who are currently shadow-banned.
- * Shadow-banned players can play normally, but their chat is hidden from others,
- * and they cannot drop items, pickup items, or damage other players.
+ * Delegates shadow-ban state to CraftersGate's Rust {@code BanState}.
  */
 public class ShadowBanManager {
-    
-    // Uses a ConcurrentHashMap key set for thread-safe operations
+
+    private final CraftersBan plugin;
     private final Set<UUID> shadowBannedPlayers = ConcurrentHashMap.newKeySet();
 
     @Inject
     public ShadowBanManager(CraftersBan plugin) {
+        this.plugin = plugin;
     }
 
-    /**
-     * Checks if a player is currently shadow-banned.
-     * @param uuid The UUID of the player.
-     * @return true if the player is shadow-banned, false otherwise.
-     */
+    /** Checks if a player is currently shadow-banned (backed by Rust {@code CHECK_CHAT}). */
     public boolean isShadowBanned(UUID uuid) {
+        if (uuid == null) {
+            return false;
+        }
+        BanGate gate = plugin.getBanGate();
+        if (gate != null) {
+            GateDecision decision = gate.send(BanEnvelopes.checkChat(uuid, "", true, false));
+            return !decision.allowed() && "ban.shadowban.chat".equals(decision.reason());
+        }
         return shadowBannedPlayers.contains(uuid);
     }
 
-    /**
-     * Adds a player to the shadow-ban list.
-     * @param uuid The UUID of the player.
-     * @return true if added, false if they were already shadow-banned.
-     */
+    /** Adds a player to the Rust shadow-ban state. */
     public boolean addShadowBan(UUID uuid) {
-        return shadowBannedPlayers.add(uuid);
+        if (uuid == null) {
+            return false;
+        }
+        boolean wasActive = isShadowBanned(uuid);
+        BanGate gate = plugin.getBanGate();
+        if (gate != null) {
+            gate.send(BanEnvelopes.setShadowban(uuid, true, "", ""));
+        }
+        shadowBannedPlayers.add(uuid);
+        return !wasActive;
     }
 
-    /**
-     * Removes a player from the shadow-ban list.
-     * @param uuid The UUID of the player.
-     * @return true if removed, false if they were not shadow-banned.
-     */
+    /** Removes a player from the Rust shadow-ban state. */
     public boolean removeShadowBan(UUID uuid) {
-        return shadowBannedPlayers.remove(uuid);
+        if (uuid == null) {
+            return false;
+        }
+        boolean wasActive = isShadowBanned(uuid);
+        BanGate gate = plugin.getBanGate();
+        if (gate != null) {
+            gate.send(BanEnvelopes.setShadowban(uuid, false, "", ""));
+        }
+        shadowBannedPlayers.remove(uuid);
+        return wasActive;
     }
 }

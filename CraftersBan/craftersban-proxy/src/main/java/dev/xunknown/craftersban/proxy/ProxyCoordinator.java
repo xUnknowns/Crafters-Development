@@ -16,11 +16,12 @@ import java.util.concurrent.ConcurrentHashMap;
 public class ProxyCoordinator {
     private final String environmentName;
     private final ClassLoader classLoader;
+    private final ClassLoader gateLoader;
     private final Path dataDirectory;
     private final ProxyLogger logger;
     private final LockdownManager lockdownManager = new LockdownManager();
     private ProxyConfig proxyConfig;
-    private ProxyDatabaseManager databaseManager;
+    private ProxyRustBridge rustBridge;
     private ProxyTcpServer tcpServer;
 
     // Cache for verified players (players who have been checked for bans)
@@ -34,8 +35,18 @@ public class ProxyCoordinator {
         = new java.util.concurrent.ConcurrentLinkedQueue<>();
 
     public ProxyCoordinator(String environmentName, ClassLoader classLoader, Path dataDirectory, ProxyLogger logger) {
+        this(environmentName, classLoader, null, dataDirectory, logger);
+    }
+
+    public ProxyCoordinator(
+            String environmentName,
+            ClassLoader classLoader,
+            ClassLoader gateLoader,
+            Path dataDirectory,
+            ProxyLogger logger) {
         this.environmentName = environmentName;
         this.classLoader = classLoader;
+        this.gateLoader = gateLoader;
         this.dataDirectory = dataDirectory;
         this.logger = logger;
     }
@@ -45,26 +56,21 @@ public class ProxyCoordinator {
         ProxyConfigLoader.ensureDefaultFiles(classLoader, dataDirectory);
         proxyConfig = ProxyConfigLoader.load(dataDirectory);
 
-        try {
-            databaseManager = new ProxyDatabaseManager(logger, dataDirectory, proxyConfig);
-            databaseManager.connect();
-            databaseManager.initTables();
-        } catch (Exception exception) {
-            throw new IOException("Failed to initialize proxy database", exception);
+        rustBridge = ProxyRustBridge.connect(gateLoader != null ? gateLoader : classLoader, logger);
+        if (rustBridge == null) {
+            throw new IOException("CraftersGate native core is required on the proxy for CraftersBan.");
         }
+        rustBridge.reportTelemetryConfig("3.0", true);
 
-        if ("h2".equalsIgnoreCase(databaseManager.getActiveDatabaseType())) {
-            logger.warn("[CraftersBan] Proxy is using local H2 storage. No MySQL server is required.");
+        String activeDb = rustBridge.configureStore(proxyConfig, dataDirectory);
+        if ("sqlite".equalsIgnoreCase(activeDb)) {
+            logger.warn("[CraftersBan] Proxy is using local SQLite storage in Rust. No MySQL server is required.");
         }
 
         // ── TCP internal server ───────────────────────────────────────────
         tcpServer = new ProxyTcpServer(logger, proxyConfig, payload -> {
             ProxyKickResult result = processInboundFull(
                 NetworkCodec.toBytes(payload), null, 0, 0);
-            // The TCP path bypasses plugin-messaging forwarding intentionally;
-            // Bungee/Velocity bootstraps still forward via their plugin-message
-            // handlers.  Here we only care about the proxy-DB write + ban cache
-            // which happens inside processInboundFull.
             if (result != null && result.forwardPayload != null) {
                 pendingTcpKickResults.offer(result);
             }
@@ -77,15 +83,12 @@ public class ProxyCoordinator {
         }
 
         logger.info("[CraftersBan] Environment detected: " + environmentName);
-        logger.info("[CraftersBan] CraftersBan v1.9 enabled successfully (proxy mode).");
+        logger.info("[CraftersBan] CraftersBan v3.0 enabled successfully (proxy + Rust mode).");
     }
 
     public void disable() {
         if (tcpServer != null) {
             tcpServer.stop();
-        }
-        if (databaseManager != null) {
-            databaseManager.disconnect();
         }
     }
 
@@ -148,10 +151,10 @@ public class ProxyCoordinator {
     }
 
     public Punishment findActiveNetworkBan(UUID uuid, String ip) {
-        if (databaseManager == null) {
+        if (rustBridge == null) {
             return null;
         }
-        return databaseManager.getActiveBan(uuid, ip);
+        return rustBridge.getActiveBan(uuid, ip);
     }
 
     public String createNetworkBanMessage(Punishment punishment) {
@@ -257,16 +260,17 @@ public class ProxyCoordinator {
     private ProxyKickResult processPunishmentMessageFull(NetworkPayload payload) {
         boolean isApplied = payload.getType() == NetworkMessage.PUNISHMENT_APPLIED;
 
-        if (isApplied) {
-            databaseManager.recordPunishment(payload);
-        } else {
-            databaseManager.deactivatePunishment(payload);
-            // Remove from cache so banned player can reconnect after unban
-            if (payload.getPlayerUuid() != null) {
-                try {
-                    removeCachedBan(UUID.fromString(payload.getPlayerUuid()));
-                } catch (IllegalArgumentException ignored) { }
+        if (rustBridge != null) {
+            if (isApplied) {
+                rustBridge.recordPunishment(payload);
+            } else {
+                rustBridge.deactivatePunishment(payload);
             }
+        }
+        if (!isApplied && payload.getPlayerUuid() != null) {
+            try {
+                removeCachedBan(UUID.fromString(payload.getPlayerUuid()));
+            } catch (IllegalArgumentException ignored) { }
         }
 
         if (!proxyConfig.isBroadcastNetworkWide()) {
@@ -319,6 +323,9 @@ public class ProxyCoordinator {
             lockdownManager.setLockdownStaff(server, payload.getStaff());
         } else {
             lockdownManager.unlockServer(server);
+        }
+        if (rustBridge != null) {
+            rustBridge.syncLockdown(enabled, server, payload.getReason(), payload.getStaff());
         }
 
         if (!proxyConfig.isBroadcastNetworkWide()) {

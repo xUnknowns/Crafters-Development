@@ -1,6 +1,6 @@
 # =====================================================
 #   CraftersBan - Discord Webhook Configuration
-#   Version: 2.9 (Premium Edition)
+#   Version: 3.0 (Premium Edition)
 #
 #   Configure webhook URLs, colors, and embed fields.
 #   The avatar URL is automatically fetched using the player's UUID.

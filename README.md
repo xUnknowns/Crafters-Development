@@ -6,7 +6,7 @@
 
 [![Discord](https://img.shields.io/badge/Discord-Join%20the%20community-5865F2?style=flat&logo=discord&logoColor=white)](https://discord.gg/5srYxV4Z4t)
 [![Website](https://img.shields.io/badge/Website-craftersdevelopment.pages.dev-2ea44f?style=flat)](https://craftersdevelopment.pages.dev)
-[![GitHub](https://img.shields.io/badge/Repository-GitHub-181717?style=flat&logo=github&logoColor=white)](https://github.com/xUnknowns/crafters-development-compilations)
+[![GitHub](https://img.shields.io/badge/Repository-GitHub-181717?style=flat&logo=github&logoColor=white)](https://github.com/xUnknowns/Crafters-Development)
 [![Java](https://img.shields.io/badge/Java-17%2B-orange?style=flat&logo=openjdk&logoColor=white)](#compatibility)
 
 Crafters Development creates focused tools for Minecraft server owners and staff teams. The ecosystem is designed for standalone servers and proxy networks using Paper, Spigot, Velocity or BungeeCord-compatible infrastructure.
@@ -170,7 +170,7 @@ Crafters Development does not authorize mirrors, repackaged JARs, leaked builds 
 | Resource | Link |
 | --- | --- |
 | Website | [craftersdevelopment.pages.dev](https://craftersdevelopment.pages.dev) |
-| GitHub repository | [xUnknowns/crafters-development-compilations](https://github.com/xUnknowns/crafters-development-compilations) |
+| GitHub repository | [xUnknowns/Crafters-Development](https://github.com/xUnknowns/Crafters-Development) |
 | Discord | [Join the community](https://discord.gg/5srYxV4Z4t) |
 | CraftersStaff wiki | [Open documentation](https://craftersdevelopment.pages.dev/wiki-craftersstaff.html) |
 | CraftersBan wiki | [Open documentation](https://craftersdevelopment.pages.dev/wiki-craftersban.html) |
@@ -205,7 +205,7 @@ Copyright © 2026 **Crafters Developments**. All rights reserved.
 
 > **All Rights Reserved.** No part of this software may be used, reproduced, copied, modified, adapted, translated, compiled, distributed, transmitted, displayed, published, or broadcast without the prior written permission of Crafters Developments.Viewing or forking this repository on GitHub is permitted solely in accordance with [GitHub's Terms of Service](https://docs.github.com/en/site-policy/github-terms/github-terms-of-service) and does not grant any license or right to execute, compile, deploy, or create derivative works from this software.This software is protected by copyright and other applicable intellectual property laws. Unauthorized use, redistribution, or creation of derivative works is strictly prohibited.Crafters Developments reserves all rights not expressly granted herein.
 
-The authoritative license text is available in [`LICENSE.txt`](LICENSE.txt) and on the [official license page](https://craftersdevelopment.pages.dev/license.html).
+The authoritative license text is available in [`LICENSE`](LICENSE) and on the [official license page](https://craftersdevelopment.pages.dev/license.html).
 
 ### Unauthorized use
 

@@ -29,9 +29,8 @@ import dev.xunknown.craftersban.commands.WarnListCommand;
 import dev.xunknown.craftersban.api.CraftersBanAPI;
 import dev.xunknown.craftersban.config.ConfigManager;
 import dev.xunknown.craftersban.api.PunishmentRepository;
-import dev.xunknown.craftersban.core.repository.CachedPunishmentRepository;
-import dev.xunknown.craftersban.core.repository.SqlPunishmentRepository;
-import dev.xunknown.craftersban.core.redis.RedisManager;
+import dev.xunknown.craftersban.gate.BanGate;
+import dev.xunknown.craftersban.gate.RustPunishmentRepository;
 import dev.xunknown.craftersban.inject.CraftersBanModule;
 import dev.xunknown.craftersban.listeners.AsyncPlayerChatListener;
 import dev.xunknown.craftersban.listeners.PlayerCommandListener;
@@ -69,9 +68,9 @@ public class CraftersBan extends JavaPlugin {
     private ConfigManager configManager;
     private Environment environment;
 
-    // ── Repository (JDBC + Caffeine cache) ────────────────────────────────
+    // ── Repository & Rust Gate Bridge ─────────────────────────────────────
+    private BanGate banGate;
     private PunishmentRepository punishmentRepository;
-    private RedisManager redisManager;
 
     // ── Guice-managed singletons ───────────────────────────────────────────
     private Injector injector;
@@ -101,28 +100,22 @@ public class CraftersBan extends JavaPlugin {
         // ── 3. Environment detection ───────────────────────────────────────
         environment = detectEnvironment();
 
-        // ── 4. Database & Repository (Core) ───────────────────────────────
+        // ── 4. Connect CraftersGate Rust Core & Native Repository ──────────
+        banGate = BanGate.connect(this);
+        if (banGate == null) {
+            Bukkit.getPluginManager().disablePlugin(this);
+            return;
+        }
+        BanGate.setActive(banGate);
+        banGate.reportTelemetryConfig(getPluginMeta().getVersion(), true);
+
         try {
-            String dbType = configManager.getDatabaseType();
-            String host = configManager.getMainConfig().getString("host", "localhost");
-            int port = configManager.getMainConfig().getInt("port", 3306);
-            String dbName = configManager.getMainConfig().getString("name", "craftersban");
-            String user = configManager.getMainConfig().getString("username", "root");
-            String pass = configManager.getMainConfig().getString("password", "");
-
-            SqlPunishmentRepository sqlRepo = new SqlPunishmentRepository(dbType, host, port, dbName, user, pass);
-            this.punishmentRepository = new CachedPunishmentRepository(sqlRepo);
+            this.punishmentRepository = new RustPunishmentRepository(
+                    banGate, configManager, getDataFolder().toPath());
             this.punishmentRepository.init();
-
-            // Redis (optional, future config flag)
-            boolean redisEnabled = false;
-            if (redisEnabled) {
-                redisManager = new RedisManager("localhost", 6379, "", "craftersban-sync",
-                        (CachedPunishmentRepository) this.punishmentRepository);
-                redisManager.connect();
-            }
         } catch (Exception exception) {
             getLogger().severe("Failed to initialize database: " + exception.getMessage());
+            BanGate.clearActive();
             Bukkit.getPluginManager().disablePlugin(this);
             return;
         }
@@ -178,7 +171,7 @@ public class CraftersBan extends JavaPlugin {
         }
 
         getLogger().info("--------------------------------------------------");
-        getLogger().info("CraftersBan v2.9 enabled. DB: "
+        getLogger().info("CraftersBan v3.0 enabled. DB: "
                 + configManager.getDatabaseType().toUpperCase()
                 + " | Env: " + environment.name());
     }
@@ -199,10 +192,8 @@ public class CraftersBan extends JavaPlugin {
                 getLogger().warning("Error closing repository: " + e.getMessage());
             }
         }
-        if (redisManager != null) {
-            redisManager.disconnect();
-        }
-        getLogger().info("CraftersBan v2.9 disabled.");
+        BanGate.clearActive();
+        getLogger().info("CraftersBan v3.0 disabled.");
     }
 
     private void registerCommands(Injector injector) {
@@ -380,6 +371,7 @@ public class CraftersBan extends JavaPlugin {
 
     public PunishmentLogger getPunishmentLogger()      { return new PunishmentLogger(); }
     public ConfigManager getConfigManager()             { return configManager; }
+    public BanGate getBanGate()                       { return banGate; }
     public PunishmentRepository getPunishmentRepository() { return punishmentRepository; }
     public MessageManager getMessageManager()           { return messageManager; }
     @SuppressWarnings("deprecation")

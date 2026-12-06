@@ -6,6 +6,7 @@ import com.velocitypowered.api.event.connection.PluginMessageEvent;
 import com.velocitypowered.api.event.player.ServerPreConnectEvent;
 import com.velocitypowered.api.event.proxy.ProxyInitializeEvent;
 import com.velocitypowered.api.event.proxy.ProxyShutdownEvent;
+import com.velocitypowered.api.plugin.Dependency;
 import com.velocitypowered.api.plugin.Plugin;
 import com.velocitypowered.api.plugin.annotation.DataDirectory;
 import com.velocitypowered.api.proxy.Player;
@@ -46,8 +47,9 @@ import org.slf4j.Logger;
 @Plugin(
     id = "craftersban",
     name = "CraftersBan",
-    version = "12.0.0",
-    authors = {"xUnknown"}
+    version = "3.0",
+    authors = {"xUnknown"},
+    dependencies = {@Dependency(id = "craftersgate")}
 )
 public class CraftersBanVelocityBootstrap {
     private final ProxyServer proxyServer;
@@ -65,9 +67,19 @@ public class CraftersBanVelocityBootstrap {
 
     @Subscribe
     public void onProxyInitialize(ProxyInitializeEvent event) {
+        ClassLoader gateLoader = proxyServer.getPluginManager()
+                .getPlugin("craftersgate")
+                .flatMap(container -> container.getInstance())
+                .map(instance -> instance.getClass().getClassLoader())
+                .orElse(null);
+        if (gateLoader == null) {
+            logger.error("[CraftersBan] CraftersGate is required on Velocity to run CraftersBan.");
+            return;
+        }
         coordinator = new ProxyCoordinator(
             "VELOCITY",
             getClass().getClassLoader(),
+            gateLoader,
             dataDirectory,
             new ProxyLogger() {
                 @Override public void info(String message)  { logger.info(message); }

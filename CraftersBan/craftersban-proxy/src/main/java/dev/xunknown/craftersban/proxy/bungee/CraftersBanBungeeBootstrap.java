@@ -40,9 +40,15 @@ public class CraftersBanBungeeBootstrap extends Plugin implements Listener {
 
     @Override
     public void onEnable() {
+        Plugin gatePlugin = getProxy().getPluginManager().getPlugin("CraftersGate");
+        if (gatePlugin == null) {
+            getLogger().severe("[CraftersBan] CraftersGate is required on BungeeCord/Waterfall to run CraftersBan.");
+            return;
+        }
         coordinator = new ProxyCoordinator(
             "BUNGEECORD",
             getClass().getClassLoader(),
+            gatePlugin.getClass().getClassLoader(),
             getDataFolder().toPath(),
             new ProxyLogger() {
                 @Override public void info(String message)  { getLogger().info(message); }

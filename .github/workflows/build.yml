@@ -168,6 +168,9 @@ jobs:
           java-version: '21'
           cache: maven
 
+      - name: Publish gate-api locally
+        run: mvn -B -ntp -q -DskipTests -Dskip.cargo=true -f CraftersGate/pom.xml install -pl gate-api -am
+
       - name: Maven build
         run: mvn -B -ntp -f CraftersBan/pom.xml clean package
 

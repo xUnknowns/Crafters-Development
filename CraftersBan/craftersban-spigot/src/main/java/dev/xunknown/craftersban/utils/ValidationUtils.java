@@ -1,29 +1,33 @@
 package dev.xunknown.craftersban.utils;
 
-import java.util.regex.Pattern;
+import com.craftersgate.api.wire.GateWire;
+import dev.xunknown.craftersban.gate.BanEnvelopes;
+import dev.xunknown.craftersban.gate.BanGate;
 
+/** Thin validation bridge delegating checks to Rust ({@code BanEvent.VALIDATE_INPUT}). */
 public class ValidationUtils {
-    
-    private static final Pattern UUID_PATTERN = Pattern.compile("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$");
-    private static final Pattern IP_PATTERN = Pattern.compile("^((25[0-5]|2[0-4]\\d|[01]?\\d\\d?)\\.){3}(25[0-5]|2[0-4]\\d|[01]?\\d\\d?)$");
-    private static final Pattern USERNAME_PATTERN = Pattern.compile("^[a-zA-Z0-9_]{1,16}$");
-    
+
     public static boolean isValidUUID(String uuid) {
-        return uuid != null && UUID_PATTERN.matcher(uuid).matches();
+        return check(GateWire.BanValidationKind.UUID, uuid);
     }
-    
+
     public static boolean isValidIP(String ip) {
-        return ip != null && IP_PATTERN.matcher(ip).matches();
+        return check(GateWire.BanValidationKind.IP, ip);
     }
-    
+
     public static boolean isValidUsername(String username) {
-        return username != null && USERNAME_PATTERN.matcher(username).matches();
+        return check(GateWire.BanValidationKind.USERNAME, username);
     }
-    
+
     public static boolean isValidDuration(String duration) {
-        if (duration == null) return false;
-        if (duration.equalsIgnoreCase("perm") || duration.equalsIgnoreCase("permanent")) return true;
-        
-        return duration.matches("(\\d+)([smhd])") && duration.length() >= 2;
+        return check(GateWire.BanValidationKind.DURATION, duration);
+    }
+
+    private static boolean check(int kind, String value) {
+        if (value == null) {
+            return false;
+        }
+        BanGate gate = BanGate.active();
+        return gate != null && gate.send(BanEnvelopes.validateInput(kind, value)).allowed();
     }
 }

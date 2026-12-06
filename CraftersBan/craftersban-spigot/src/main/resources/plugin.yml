@@ -1,11 +1,12 @@
 name: CraftersBan
 main: dev.xunknown.craftersban.CraftersBan
-version: "2.9"
+version: "3.0"
 api-version: "1.13"
 author: xUnknown
 description: A comprehensive punishment plugin for Minecraft servers
 website: https://craftersdevelopment.pages.dev/
 
+depend: [CraftersGate]
 softdepend: [LuckPerms, Vault, PlaceholderAPI]
 
 commands:

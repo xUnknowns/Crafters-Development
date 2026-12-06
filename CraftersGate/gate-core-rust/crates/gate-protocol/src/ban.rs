@@ -4,10 +4,11 @@
 //! Range `0x0220..0x023F` is routed to `gate-store` for SQL persistence.
 
 use std::collections::{HashMap, HashSet};
+use std::net::Ipv4Addr;
 
 use crate::wire::{Arg, Decision, Effect, Envelope, Subject};
 
-/// Pre-resolved permissions packed into [`Envelope::flags`], starting at bit 16.
+/// Pre-resolved permissions and form checks packed into [`Envelope::flags`], starting at bit 16.
 pub mod flags {
     pub const BYPASS_PROTECT: u32 = 1 << 16;
     pub const BYPASS_LIST_PROTECT: u32 = 1 << 17;
@@ -16,6 +17,17 @@ pub mod flags {
     pub const LOCKDOWN_BYPASS: u32 = 1 << 20;
     pub const MUTECHAT_BYPASS: u32 = 1 << 21;
     pub const SHADOWBAN_IMMUNE: u32 = 1 << 22;
+    pub const FORM_API_ENABLED: u32 = 1 << 23;
+    pub const FORM_SIGNATURE_REQUIRED: u32 = 1 << 24;
+    pub const FORM_SIGNATURE_VERIFIED: u32 = 1 << 25;
+}
+
+/// Validation kinds used by [`event::VALIDATE_INPUT`].
+pub mod validation_kind {
+    pub const UUID: i64 = 1;
+    pub const IP: i64 = 2;
+    pub const USERNAME: i64 = 3;
+    pub const DURATION: i64 = 4;
 }
 
 /// Punishment types mirrored from `GateWire.BanPunishmentType`.
@@ -70,6 +82,11 @@ pub mod event {
     pub const SET_SHADOWBAN: u16 = 0x0204;
     pub const PARSE_DURATION: u16 = 0x0205;
     pub const PUNISH_PREFLIGHT: u16 = 0x0206;
+    pub const VALIDATE_INPUT: u16 = 0x0207;
+    pub const FORMAT_DURATION: u16 = 0x0208;
+    pub const RESOLVE_TRACK: u16 = 0x0209;
+    pub const EVALUATE_EXTERNAL_FORM: u16 = 0x020a;
+    pub const CONFIG: u16 = 0x020b;
 
     // Database-backed (0x0220..0x023F)
     pub const PUNISH_APPLY: u16 = 0x0220;
@@ -85,6 +102,14 @@ pub mod event {
     pub const PLAYER_GET_DATA: u16 = 0x022a;
     pub const PLAYER_ALTS: u16 = 0x022b;
     pub const DB_RESET: u16 = 0x022c;
+    pub const STORE_CONFIG: u16 = 0x022d;
+    pub const PUNISH_RECENT_HISTORY: u16 = 0x022e;
+    pub const PUNISH_BY_STAFF: u16 = 0x022f;
+    pub const PUNISH_DEACTIVATE_BY_STAFF: u16 = 0x0230;
+    pub const PUNISH_MOST_RECENT_WARN: u16 = 0x0231;
+    pub const PLAYER_KNOWN_IPS: u16 = 0x0232;
+    pub const PUNISH_COUNTS: u16 = 0x0233;
+    pub const PUNISH_NEXT_TYPE_ID: u16 = 0x0234;
 }
 
 /// Effect kinds emitted by CraftersBan.
@@ -99,6 +124,9 @@ pub mod effect {
     pub const PLAYER_DATA: u16 = 0x0207;
     pub const ACK: u16 = 0x0208;
     pub const FAILURE: u16 = 0x0209;
+    pub const BAN_COUNT: u16 = 0x020a;
+    pub const TRACK_RESOLVED: u16 = 0x020b;
+    pub const EXTERNAL_FORM_PARSED: u16 = 0x020c;
 }
 
 pub fn is_state_kind(kind: u16) -> bool {
@@ -109,7 +137,222 @@ pub fn is_store_kind(kind: u16) -> bool {
     (0x0220..=0x023f).contains(&kind)
 }
 
-/// Authoritative in-memory state for lockdown, mutechat, and shadowban.
+const ACTIVE_CACHE_TTL_MS: i64 = 300_000;
+const KNOWN_IPS_CACHE_TTL_MS: i64 = 600_000;
+const MAX_ACTIVE_CACHE_ENTRIES: usize = 10_000;
+const MAX_KNOWN_IPS_ENTRIES: usize = 5_000;
+
+/// Wire snapshot of one row from `craftersban_punishments`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PunishmentSnapshot {
+    pub id: i64,
+    pub type_id: i64,
+    pub type_code: i64,
+    pub uuid: String,
+    pub name: String,
+    pub ip: String,
+    pub reason: String,
+    pub staff_uuid: String,
+    pub staff_name: String,
+    pub server: String,
+    pub duration: i64,
+    pub start_time: i64,
+    pub end_time: i64,
+    pub active: i64,
+    pub silent: i64,
+    pub removed_by: String,
+    pub removed_at: i64,
+}
+
+impl PunishmentSnapshot {
+    pub fn to_effect(&self) -> Effect {
+        Effect::new(effect::PUNISHMENT_RECORD)
+            .with_arg(Arg::Int(self.id))
+            .with_arg(Arg::Int(self.type_id))
+            .with_arg(Arg::Int(self.type_code))
+            .with_arg(Arg::Text(self.uuid.clone()))
+            .with_arg(Arg::Text(self.name.clone()))
+            .with_arg(Arg::Text(self.ip.clone()))
+            .with_arg(Arg::Text(self.reason.clone()))
+            .with_arg(Arg::Text(self.staff_uuid.clone()))
+            .with_arg(Arg::Text(self.staff_name.clone()))
+            .with_arg(Arg::Text(self.server.clone()))
+            .with_arg(Arg::Int(self.duration))
+            .with_arg(Arg::Int(self.start_time))
+            .with_arg(Arg::Int(self.end_time))
+            .with_arg(Arg::Int(self.active))
+            .with_arg(Arg::Int(self.silent))
+            .with_arg(Arg::Text(self.removed_by.clone()))
+            .with_arg(Arg::Int(self.removed_at))
+    }
+
+    pub fn from_effect(effect_val: &Effect) -> Option<Self> {
+        if effect_val.kind != effect::PUNISHMENT_RECORD || effect_val.args.len() < 17 {
+            return None;
+        }
+        let args = &effect_val.args;
+        Some(Self {
+            id: arg_int(args, 0),
+            type_id: arg_int(args, 1),
+            type_code: arg_int(args, 2),
+            uuid: arg_text(args, 3).to_owned(),
+            name: arg_text(args, 4).to_owned(),
+            ip: arg_text(args, 5).to_owned(),
+            reason: arg_text(args, 6).to_owned(),
+            staff_uuid: arg_text(args, 7).to_owned(),
+            staff_name: arg_text(args, 8).to_owned(),
+            server: arg_text(args, 9).to_owned(),
+            duration: arg_int(args, 10),
+            start_time: arg_int(args, 11),
+            end_time: arg_int(args, 12),
+            active: arg_int(args, 13),
+            silent: arg_int(args, 14),
+            removed_by: arg_text(args, 15).to_owned(),
+            removed_at: arg_int(args, 16),
+        })
+    }
+
+    pub fn is_active_at(&self, now_ms: i64) -> bool {
+        self.active != 0 && (self.end_time == -1 || self.end_time > now_ms)
+    }
+}
+
+#[derive(Clone, Debug)]
+struct CachedActiveEntry {
+    inserted_at_ms: i64,
+    record: Option<PunishmentSnapshot>,
+}
+
+#[derive(Clone, Debug)]
+struct CachedKnownIpsEntry {
+    inserted_at_ms: i64,
+    records: Vec<Effect>,
+}
+
+/// Bounded in-memory lookup & negative cache replacing `CachedPunishmentRepository`.
+#[derive(Clone, Debug, Default)]
+pub struct BanQueryCache {
+    active_punishments: HashMap<String, CachedActiveEntry>,
+    known_ips: HashMap<String, CachedKnownIpsEntry>,
+}
+
+impl BanQueryCache {
+    pub fn active_key(target: &str, type_code: i64) -> String {
+        format!("{target}:{type_code}")
+    }
+
+    /// Returns `Some(Some(record))` for positive hit, `Some(None)` for negative hit,
+    /// or `None` on cache miss / expiry.
+    pub fn get_active(
+        &mut self,
+        key: &str,
+        now_ms: i64,
+    ) -> Option<Option<&PunishmentSnapshot>> {
+        let expired = match self.active_punishments.get(key) {
+            Some(entry) => {
+                let ttl_expired = now_ms < entry.inserted_at_ms
+                    || now_ms.saturating_sub(entry.inserted_at_ms) >= ACTIVE_CACHE_TTL_MS;
+                let punishment_expired = matches!(
+                    entry.record.as_ref(),
+                    Some(rec) if !rec.is_active_at(now_ms)
+                );
+                ttl_expired || punishment_expired
+            }
+            None => return None,
+        };
+        if expired {
+            self.active_punishments.remove(key);
+            return None;
+        }
+        self.active_punishments
+            .get(key)
+            .map(|entry| entry.record.as_ref())
+    }
+
+    pub fn put_active(
+        &mut self,
+        key: String,
+        now_ms: i64,
+        record: Option<PunishmentSnapshot>,
+    ) {
+        if self.active_punishments.len() >= MAX_ACTIVE_CACHE_ENTRIES
+            && !self.active_punishments.contains_key(&key)
+        {
+            self.active_punishments.retain(|_, entry| {
+                now_ms >= entry.inserted_at_ms
+                    && now_ms.saturating_sub(entry.inserted_at_ms) < ACTIVE_CACHE_TTL_MS
+            });
+            if self.active_punishments.len() >= MAX_ACTIVE_CACHE_ENTRIES {
+                self.active_punishments.clear();
+            }
+        }
+        self.active_punishments.insert(
+            key,
+            CachedActiveEntry {
+                inserted_at_ms: now_ms,
+                record,
+            },
+        );
+    }
+
+    pub fn get_known_ips(&mut self, uuid: &str, now_ms: i64) -> Option<Vec<Effect>> {
+        let expired = match self.known_ips.get(uuid) {
+            Some(entry) => {
+                now_ms < entry.inserted_at_ms
+                    || now_ms.saturating_sub(entry.inserted_at_ms) >= KNOWN_IPS_CACHE_TTL_MS
+            }
+            None => return None,
+        };
+        if expired {
+            self.known_ips.remove(uuid);
+            return None;
+        }
+        self.known_ips.get(uuid).map(|entry| entry.records.clone())
+    }
+
+    pub fn put_known_ips(&mut self, uuid: String, now_ms: i64, records: Vec<Effect>) {
+        if self.known_ips.len() >= MAX_KNOWN_IPS_ENTRIES && !self.known_ips.contains_key(&uuid) {
+            self.known_ips.retain(|_, entry| {
+                now_ms >= entry.inserted_at_ms
+                    && now_ms.saturating_sub(entry.inserted_at_ms) < KNOWN_IPS_CACHE_TTL_MS
+            });
+            if self.known_ips.len() >= MAX_KNOWN_IPS_ENTRIES {
+                self.known_ips.clear();
+            }
+        }
+        self.known_ips.insert(
+            uuid,
+            CachedKnownIpsEntry {
+                inserted_at_ms: now_ms,
+                records,
+            },
+        );
+    }
+
+    pub fn invalidate_active_target(&mut self, target: &str, type_code: i64) {
+        if !target.is_empty() {
+            self.active_punishments
+                .remove(&Self::active_key(target, type_code));
+        }
+    }
+
+    pub fn invalidate_all_active(&mut self) {
+        self.active_punishments.clear();
+    }
+
+    pub fn invalidate_known_ips(&mut self, uuid: &str) {
+        if !uuid.is_empty() {
+            self.known_ips.remove(uuid);
+        }
+    }
+
+    pub fn clear(&mut self) {
+        self.active_punishments.clear();
+        self.known_ips.clear();
+    }
+}
+
+/// Authoritative in-memory state for lockdown, mutechat, shadowban, and query caching.
 #[derive(Clone, Debug, Default)]
 pub struct BanState {
     pub global_lockdown: bool,
@@ -118,6 +361,7 @@ pub struct BanState {
     pub lockdown_staff: HashMap<String, String>,
     pub chat_muted: bool,
     pub shadow_banned: HashSet<Subject>,
+    pub cache: BanQueryCache,
 }
 
 pub fn arg_int(args: &[Arg], index: usize) -> i64 {
@@ -266,6 +510,126 @@ pub fn format_duration(millis: i64) -> String {
     } else {
         parts.join(" ")
     }
+}
+
+/// Validates a canonical hyphenated UUID (`8-4-4-4-12` hex).
+pub fn is_valid_uuid(input: &str) -> bool {
+    let bytes = input.as_bytes();
+    if bytes.len() != 36 {
+        return false;
+    }
+    for (idx, byte) in bytes.iter().enumerate() {
+        if matches!(idx, 8 | 13 | 18 | 23) {
+            if *byte != b'-' {
+                return false;
+            }
+        } else if !byte.is_ascii_hexdigit() {
+            return false;
+        }
+    }
+    true
+}
+
+/// Validates a dotted-quad IPv4 address.
+pub fn is_valid_ip(input: &str) -> bool {
+    input.parse::<Ipv4Addr>().is_ok()
+}
+
+/// Validates a Minecraft username (`1..=16` `[A-Za-z0-9_]`).
+pub fn is_valid_username(input: &str) -> bool {
+    !input.is_empty()
+        && input.len() <= 16
+        && input
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_')
+}
+
+/// Validates a punishment duration string (`perm`, `permanent`, or compound duration).
+pub fn is_valid_duration(input: &str) -> bool {
+    let trimmed = input.trim();
+    if trimmed.eq_ignore_ascii_case("perm") || trimmed.eq_ignore_ascii_case("permanent") {
+        return true;
+    }
+    trimmed.len() >= 2 && parse_duration(trimmed) != -2
+}
+
+/// Resolved offense tier from a track specification.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TrackResolution {
+    pub level: i64,
+    pub type_code: i64,
+    pub duration_ms: i64,
+    pub permanent: bool,
+    pub reason: String,
+}
+
+/// Evaluates `TrackManager` escalation rules against line-separated track tiers:
+/// `<level>\t<TYPE>\t<durationStr>\t<reason>`.
+pub fn resolve_track(past_offenses: i64, spec: &str) -> Option<TrackResolution> {
+    let mut tiers: Vec<(i64, i64, i64, bool, String)> = Vec::new();
+    let mut max_level: i64 = 0;
+
+    for raw_line in spec.lines() {
+        let line = raw_line.trim();
+        if line.is_empty() {
+            continue;
+        }
+        let mut parts = line.splitn(4, '\t');
+        let Some(level_str) = parts.next() else {
+            continue;
+        };
+        let Ok(level) = level_str.trim().parse::<i64>() else {
+            continue;
+        };
+        if level <= 0 {
+            continue;
+        }
+        let type_raw = parts.next().unwrap_or("WARN").trim();
+        let parsed_type = punishment_type::from_str(type_raw);
+        let type_code = if parsed_type == 0 {
+            punishment_type::WARN
+        } else {
+            parsed_type
+        };
+        let dur_raw = parts.next().unwrap_or("0s").trim();
+        let parsed_dur = parse_duration(dur_raw);
+        let permanent = dur_raw.eq_ignore_ascii_case("perm")
+            || dur_raw.eq_ignore_ascii_case("permanent")
+            || parsed_dur == -1;
+        let duration_ms = if permanent {
+            -1
+        } else if parsed_dur == -2 {
+            0
+        } else {
+            parsed_dur
+        };
+        let reason_raw = parts.next().unwrap_or("").trim();
+        let reason = if reason_raw.is_empty() {
+            "Violated rules".to_owned()
+        } else {
+            reason_raw.to_owned()
+        };
+
+        max_level = max_level.max(level);
+        tiers.push((level, type_code, duration_ms, permanent, reason));
+    }
+
+    if max_level <= 0 || tiers.is_empty() {
+        return None;
+    }
+
+    let offense_level = past_offenses.max(0).saturating_add(1).min(max_level);
+    let chosen = tiers
+        .iter()
+        .find(|(lvl, _, _, _, _)| *lvl == offense_level)?;
+
+    Some(TrackResolution {
+        level: chosen.0,
+        type_code: chosen.1,
+        duration_ms: chosen.2,
+        permanent: chosen.3,
+        reason: chosen.4.clone(),
+    })
 }
 
 /// Evaluates one in-memory CraftersBan envelope against `state`.
@@ -451,6 +815,48 @@ pub fn handle(state: &mut BanState, envelope: &Envelope) -> Decision {
             Decision::allow(seq)
         }
 
+        event::VALIDATE_INPUT => {
+            let kind = arg_int(args, 0);
+            let value = arg_text(args, 1);
+            let valid = match kind {
+                validation_kind::UUID => is_valid_uuid(value),
+                validation_kind::IP => is_valid_ip(value),
+                validation_kind::USERNAME => is_valid_username(value),
+                validation_kind::DURATION => is_valid_duration(value),
+                _ => false,
+            };
+            if valid {
+                Decision::allow(seq).with_effect(ack("ban.valid", kind, 1))
+            } else {
+                Decision::deny(seq, "ban.validation.invalid")
+            }
+        }
+
+        event::FORMAT_DURATION => {
+            let millis = arg_int(args, 0);
+            Decision::allow(seq).with_effect(
+                Effect::new(effect::DURATION_PARSED)
+                    .with_arg(Arg::Int(millis))
+                    .with_arg(Arg::Text(format_duration(millis))),
+            )
+        }
+
+        event::RESOLVE_TRACK => {
+            let past_offenses = arg_int(args, 0);
+            let spec = arg_text(args, 1);
+            match resolve_track(past_offenses, spec) {
+                Some(resolved) => Decision::allow(seq).with_effect(
+                    Effect::new(effect::TRACK_RESOLVED)
+                        .with_arg(Arg::Int(resolved.level))
+                        .with_arg(Arg::Int(resolved.type_code))
+                        .with_arg(Arg::Int(resolved.duration_ms))
+                        .with_arg(Arg::Int(i64::from(resolved.permanent)))
+                        .with_arg(Arg::Text(resolved.reason)),
+                ),
+                None => Decision::deny(seq, "ban.track.not-found"),
+            }
+        }
+
         _ => Decision::allow(seq),
     }
 }
@@ -506,5 +912,97 @@ mod tests {
 
         let allowed = req.with_flags(flags::TARGET_LIST_PROTECTED | flags::BYPASS_LIST_PROTECT);
         assert!(handle(&mut state, &allowed).is_allowed());
+    }
+
+    #[test]
+    fn ban_query_cache_handles_positive_negative_expiry_and_invalidation() {
+        let mut cache = BanQueryCache::default();
+        let neg_key = BanQueryCache::active_key("user-1", punishment_type::BAN);
+        assert!(cache.get_active(&neg_key, 1_000).is_none());
+
+        cache.put_active(neg_key.clone(), 1_000, None);
+        assert_eq!(cache.get_active(&neg_key, 2_000), Some(None));
+        // Expires after 5 minutes
+        assert!(cache.get_active(&neg_key, 301_000).is_none());
+
+        let pos_key = BanQueryCache::active_key("user-2", punishment_type::MUTE);
+        let snap = PunishmentSnapshot {
+            id: 42,
+            type_id: 7,
+            type_code: punishment_type::MUTE,
+            uuid: "user-2".to_owned(),
+            name: "Player".to_owned(),
+            ip: "127.0.0.1".to_owned(),
+            reason: "Spam".to_owned(),
+            staff_uuid: String::new(),
+            staff_name: "Admin".to_owned(),
+            server: "lobby".to_owned(),
+            duration: 5_000,
+            start_time: 1_000,
+            end_time: 6_000,
+            active: 1,
+            silent: 0,
+            removed_by: String::new(),
+            removed_at: 0,
+        };
+        let decoded = PunishmentSnapshot::from_effect(&snap.to_effect()).expect("roundtrip");
+        assert_eq!(decoded, snap);
+
+        cache.put_active(pos_key.clone(), 1_000, Some(snap));
+        assert!(matches!(cache.get_active(&pos_key, 5_000), Some(Some(_))));
+        // Punishment expired at end_time = 6_000
+        assert!(cache.get_active(&pos_key, 6_000).is_none());
+
+        cache.invalidate_known_ips("user-2");
+    }
+
+    #[test]
+    fn validation_and_track_scaling_match_legacy_rules() {
+        let mut state = BanState::default();
+
+        let good_uuid = Envelope::new(1, event::VALIDATE_INPUT, Subject::ZERO)
+            .with_arg(Arg::Int(validation_kind::UUID))
+            .with_arg(Arg::Text("11111111-2222-4333-8444-555555555555".into()));
+        assert!(handle(&mut state, &good_uuid).is_allowed());
+
+        let bad_ip = Envelope::new(2, event::VALIDATE_INPUT, Subject::ZERO)
+            .with_arg(Arg::Int(validation_kind::IP))
+            .with_arg(Arg::Text("999.0.0.1".into()));
+        assert!(!handle(&mut state, &bad_ip).is_allowed());
+
+        let good_user = Envelope::new(3, event::VALIDATE_INPUT, Subject::ZERO)
+            .with_arg(Arg::Int(validation_kind::USERNAME))
+            .with_arg(Arg::Text("Player_01".into()));
+        assert!(handle(&mut state, &good_user).is_allowed());
+
+        let fmt_res = handle(
+            &mut state,
+            &Envelope::new(4, event::FORMAT_DURATION, Subject::ZERO).with_arg(Arg::Int(90_000)),
+        );
+        assert_eq!(fmt_res.effects[0].args[1].as_text(), Some("1m 30s"));
+
+        let spec = "1\tWARN\t0s\tFirst warning\n2\tMUTE\t1h\tSecond offense\n3\tBAN\tperm\tMax tier";
+        let tier2 = handle(
+            &mut state,
+            &Envelope::new(5, event::RESOLVE_TRACK, Subject::ZERO)
+                .with_arg(Arg::Int(1))
+                .with_arg(Arg::Text(spec.into())),
+        );
+        assert!(tier2.is_allowed());
+        assert_eq!(tier2.effects[0].args[0].as_int(), Some(2));
+        assert_eq!(tier2.effects[0].args[1].as_int(), Some(punishment_type::MUTE));
+        assert_eq!(tier2.effects[0].args[2].as_int(), Some(3_600_000));
+        assert_eq!(tier2.effects[0].args[3].as_int(), Some(0));
+
+        // Excess past offenses clamp to highest tier
+        let clamped = handle(
+            &mut state,
+            &Envelope::new(6, event::RESOLVE_TRACK, Subject::ZERO)
+                .with_arg(Arg::Int(99))
+                .with_arg(Arg::Text(spec.into())),
+        );
+        assert_eq!(clamped.effects[0].args[0].as_int(), Some(3));
+        assert_eq!(clamped.effects[0].args[1].as_int(), Some(punishment_type::BAN));
+        assert_eq!(clamped.effects[0].args[3].as_int(), Some(1));
     }
 }

@@ -68,11 +68,19 @@ public class PlayerLoginListener implements Listener {
     public void onPlayerLogin(PlayerLoginEvent event) {
         Player player = event.getPlayer();
         String serverName = plugin.getConfigManager().getServerName();
-        if ((plugin.getLockdownManager().isGlobalLockdown() || plugin.getLockdownManager().isServerLocked(serverName)) && !player.hasPermission("craftersban.lockdown.bypass")) {
-            // ... (keep lockdown logic simple for now)
+        boolean bypass = player.hasPermission("craftersban.lockdown.bypass");
+        boolean allowed;
+        if (plugin.getLockdownManager() instanceof dev.xunknown.craftersban.gate.RustLockdownManager rustLockdown) {
+            String ip = event.getAddress() != null ? event.getAddress().getHostAddress() : "";
+            allowed = rustLockdown.canLogin(ip, serverName, bypass);
+        } else {
+            allowed = bypass || (!plugin.getLockdownManager().isGlobalLockdown()
+                    && !plugin.getLockdownManager().isServerLocked(serverName));
+        }
+        if (!allowed) {
             event.disallow(
                 PlayerLoginEvent.Result.KICK_OTHER,
-                messageManager.getKickScreenComponent("lockdown", null) // Needs an actual component builder for lockdown
+                messageManager.getKickScreenComponent("lockdown", null)
             );
         }
     }

@@ -15,12 +15,13 @@ mod telemetry;
 
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::{Mutex, OnceLock};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use jni::objects::{JByteArray, JClass, JString};
 use jni::sys::{jboolean, jbyteArray, jint, jstring};
 use jni::JNIEnv;
 
-use gate_protocol::ban::{self, BanState};
+use gate_protocol::ban::{self, BanQueryCache, BanState, PunishmentSnapshot, punishment_type};
 use gate_protocol::records;
 use gate_protocol::staff::{self, StaffState};
 use gate_protocol::wire::{Arg, Decision, Envelope};
@@ -100,7 +101,7 @@ fn ban_state() -> &'static Mutex<BanState> {
     STATE.get_or_init(|| Mutex::new(BanState::default()))
 }
 
-/// Runtime and pool of the records domain.
+/// Runtime and pool of the records domain (CraftersStaff).
 ///
 /// The runtime is built once, on first use, and never dropped: a JVM thread can be inside
 /// `block_on` while the plugin disables, and tearing the reactor down mid-query would abort the
@@ -125,6 +126,31 @@ fn store_slot() -> &'static Mutex<StoreSlot> {
             store: None,
         })
     })
+}
+
+/// Dedicated runtime and SQL pool for the CraftersBan domain so it never collides with
+/// CraftersStaff's database credentials.
+fn ban_store_slot() -> &'static Mutex<StoreSlot> {
+    static BAN_SLOT: OnceLock<Mutex<StoreSlot>> = OnceLock::new();
+    BAN_SLOT.get_or_init(|| {
+        let runtime = tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(2)
+            .thread_name("craftersgate-ban-store")
+            .enable_all()
+            .build()
+            .expect("the ban store runtime must start");
+        Mutex::new(StoreSlot {
+            runtime,
+            store: None,
+        })
+    })
+}
+
+fn wall_clock_ms() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
+        .unwrap_or(0)
 }
 
 /// Connects or reconnects the pool. The satellite sends this on enable and after every reload.
@@ -165,6 +191,161 @@ fn configure_store(envelope: &Envelope) -> Decision {
     }
 }
 
+/// Opens or reconnects CraftersBan's dedicated database pool.
+fn configure_ban_store(envelope: &Envelope) -> Decision {
+    let seq = envelope.seq;
+    let config = match StoreConfig::from_args(&envelope.args) {
+        Ok(config) => config,
+        Err(error) => {
+            return Decision::deny(seq, error.code())
+                .with_effect(ban::failure(error.code(), &error.to_string()));
+        }
+    };
+
+    let mut slot = ban_store_slot()
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let outcome = slot.runtime.block_on(async {
+        let store = Store::connect(&config).await?;
+        store.migrate().await?;
+        Ok::<Store, StoreError>(store)
+    });
+
+    match outcome {
+        Ok(store) => {
+            let backend = store.backend();
+            slot.store = Some(store);
+            let mut state = ban_state()
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            state.cache.clear();
+            Decision::allow(seq)
+                .with_effect(ban::ack("ban.store-ready", backend.code(), 0))
+                .with_effect(ban::notice("ban.store-ready", &config.describe()))
+        }
+        Err(error) => {
+            slot.store = None;
+            Decision::deny(seq, error.code())
+                .with_effect(ban::failure(error.code(), &error.to_string()))
+        }
+    }
+}
+
+fn ban_active_cache_key(envelope: &Envelope) -> String {
+    let type_code = ban::arg_int(&envelope.args, 0);
+    let ip = ban::arg_text(&envelope.args, 1);
+    if !ip.is_empty() && matches!(type_code, punishment_type::IP_BAN | punishment_type::IP_MUTE) {
+        BanQueryCache::active_key(&format!("ip:{ip}"), type_code)
+    } else {
+        BanQueryCache::active_key(&envelope.subject.to_string(), type_code)
+    }
+}
+
+/// Evaluates one CraftersBan database envelope using CraftersBan's pool and in-memory negative cache.
+fn handle_ban_store(envelope: &Envelope) -> Decision {
+    if envelope.kind == ban::event::STORE_CONFIG {
+        return configure_ban_store(envelope);
+    }
+
+    let (handle, store) = {
+        let slot = ban_store_slot()
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        (slot.runtime.handle().clone(), slot.store.clone())
+    };
+
+    let Some(store) = store else {
+        return Decision::deny(envelope.seq, "ban.store-offline").with_effect(ban::failure(
+            "ban.store-offline",
+            "the CraftersBan database has not been configured yet",
+        ));
+    };
+
+    let mut active_cache_key: Option<(String, i64)> = None;
+    let mut known_ips_key: Option<(String, i64)> = None;
+
+    if envelope.kind == ban::event::PUNISH_GET_ACTIVE {
+        let key = ban_active_cache_key(envelope);
+        let raw_now = ban::arg_int(&envelope.args, 2);
+        let now_ms = if raw_now > 0 { raw_now } else { wall_clock_ms() };
+        let mut guard = ban_state()
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        if let Some(hit) = guard.cache.get_active(&key, now_ms) {
+            return match hit {
+                Some(snap) => Decision::allow(envelope.seq).with_effect(snap.to_effect()),
+                None => Decision::allow(envelope.seq),
+            };
+        }
+        active_cache_key = Some((key, now_ms));
+    } else if envelope.kind == ban::event::PLAYER_KNOWN_IPS {
+        let uuid_key = envelope.subject.to_string();
+        let now_ms = wall_clock_ms();
+        let mut guard = ban_state()
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        if let Some(cached) = guard.cache.get_known_ips(&uuid_key, now_ms) {
+            let mut decision = Decision::allow(envelope.seq);
+            for effect in cached {
+                decision = decision.with_effect(effect);
+            }
+            return decision;
+        }
+        known_ips_key = Some((uuid_key, now_ms));
+    }
+
+    let decision = match catch_unwind(AssertUnwindSafe(|| {
+        handle.block_on(async { gate_store::ban::handle(&store, envelope).await })
+    })) {
+        Ok(decision) => decision,
+        Err(_) => return core_failure("panic in the ban store pass"),
+    };
+
+    if decision.is_allowed() {
+        let mut guard = ban_state()
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        if let Some((key, now_ms)) = active_cache_key {
+            let snap = decision
+                .effects
+                .iter()
+                .find_map(PunishmentSnapshot::from_effect);
+            guard.cache.put_active(key, now_ms, snap);
+        } else if let Some((uuid_key, now_ms)) = known_ips_key {
+            guard.cache.put_known_ips(uuid_key, now_ms, decision.effects.clone());
+        } else {
+            match envelope.kind {
+                ban::event::PUNISH_APPLY => {
+                    for effect in &decision.effects {
+                        if let Some(snap) = PunishmentSnapshot::from_effect(effect) {
+                            guard.cache.invalidate_active_target(&snap.uuid, snap.type_code);
+                            if !snap.ip.is_empty() {
+                                let ip_key = format!("ip:{}", snap.ip);
+                                guard.cache.invalidate_active_target(&ip_key, snap.type_code);
+                            }
+                        }
+                    }
+                }
+                ban::event::PUNISH_DEACTIVATE
+                | ban::event::PUNISH_DEACTIVATE_ACTIVE
+                | ban::event::PUNISH_DEACTIVATE_BY_STAFF
+                | ban::event::PUNISH_EXPIRE_SCAN => {
+                    guard.cache.invalidate_all_active();
+                }
+                ban::event::PLAYER_IP_UPSERT => {
+                    guard.cache.invalidate_known_ips(&envelope.subject.to_string());
+                }
+                ban::event::DB_RESET => {
+                    guard.cache.clear();
+                }
+                _ => {}
+            }
+        }
+    }
+
+    decision
+}
+
 /// Runs one records envelope against the pool.
 ///
 /// The slot lock is released before blocking, so a slow query cannot stall an unrelated event.
@@ -190,19 +371,191 @@ fn handle_store(envelope: &Envelope) -> Decision {
         );
     };
 
-    let is_ban_store = ban::is_store_kind(envelope.kind);
     match catch_unwind(AssertUnwindSafe(|| {
-        handle.block_on(async {
-            if is_ban_store {
-                gate_store::ban::handle(&store, envelope).await
-            } else {
-                gate_store::handle(&store, envelope).await
-            }
-        })
+        handle.block_on(async { gate_store::handle(&store, envelope).await })
     })) {
         Ok(decision) => decision,
         Err(_) => core_failure("panic in the records pass"),
     }
+}
+
+fn form_failure(seq: u64, code: &str, detail: &str) -> Decision {
+    Decision::deny(seq, code).with_effect(ban::failure(code, detail))
+}
+
+fn csv_contains_case_insensitive(csv: &str, needle: &str) -> bool {
+    csv.split(',')
+        .map(str::trim)
+        .filter(|item| !item.is_empty())
+        .any(|item| item.eq_ignore_ascii_case(needle))
+}
+
+fn evaluate_external_form(envelope: &Envelope) -> Decision {
+    let seq = envelope.seq;
+    if envelope.flags & ban::flags::FORM_API_ENABLED == 0 {
+        return form_failure(seq, "ban.form.disabled", "Sanction API is disabled in modules.yml");
+    }
+
+    let raw_envelope = ban::arg_text(&envelope.args, 0);
+    let raw_now = ban::arg_int(&envelope.args, 1);
+    let now_ms = if raw_now > 0 { raw_now } else { wall_clock_ms() };
+    let allowed_csv = ban::arg_text(&envelope.args, 2);
+    let max_hours = ban::arg_int(&envelope.args, 3);
+    let authorized_csv = ban::arg_text(&envelope.args, 4);
+
+    let outer: serde_json::Value = match serde_json::from_str(raw_envelope) {
+        Ok(val) => val,
+        Err(err) => {
+            return form_failure(
+                seq,
+                "ban.form.invalid-json",
+                &format!("Invalid JSON format: {err}"),
+            );
+        }
+    };
+
+    let Some(raw_payload) = outer.get("payload").and_then(serde_json::Value::as_str) else {
+        return form_failure(
+            seq,
+            "ban.form.invalid-envelope",
+            "Invalid envelope: must contain 'payload' (string) and 'signature' (string).",
+        );
+    };
+    if outer.get("signature").and_then(serde_json::Value::as_str).is_none() {
+        return form_failure(
+            seq,
+            "ban.form.invalid-envelope",
+            "Invalid envelope: must contain 'payload' (string) and 'signature' (string).",
+        );
+    }
+
+    let data: serde_json::Value = match serde_json::from_str(raw_payload) {
+        Ok(val) => val,
+        Err(err) => {
+            return form_failure(
+                seq,
+                "ban.form.invalid-json",
+                &format!("Invalid JSON format: {err}"),
+            );
+        }
+    };
+
+    let Some(sender) = data.get("sender").and_then(serde_json::Value::as_str) else {
+        return form_failure(seq, "ban.form.missing-sender", "Payload missing 'sender' field.");
+    };
+
+    let auth_trimmed = authorized_csv.trim();
+    if envelope.flags & ban::flags::FORM_SIGNATURE_REQUIRED != 0 {
+        if !auth_trimmed.is_empty() && !csv_contains_case_insensitive(auth_trimmed, sender) {
+            return form_failure(
+                seq,
+                "ban.form.unauthorized-sender",
+                &format!("Rejected: Sender '{sender}' is not authorized in modules.yml."),
+            );
+        }
+        if envelope.flags & ban::flags::FORM_SIGNATURE_VERIFIED == 0 {
+            return form_failure(
+                seq,
+                "ban.form.signature-failed",
+                "Rejected: RSA Signature Verification Failed.",
+            );
+        }
+    }
+
+    let Some(timestamp) = data.get("timestamp").and_then(serde_json::Value::as_i64) else {
+        return form_failure(
+            seq,
+            "ban.form.missing-timestamp",
+            "Rejected: Payload missing 'timestamp' (epoch millis) for replay protection.",
+        );
+    };
+
+    if now_ms.abs_diff(timestamp) > 60_000 {
+        return form_failure(
+            seq,
+            "ban.form.replay",
+            "Rejected: Form timestamp is expired or too far in the future (Replay Protection).",
+        );
+    }
+
+    let Some(username) = data.get("username").and_then(serde_json::Value::as_str) else {
+        return form_failure(
+            seq,
+            "ban.form.missing-username",
+            "Missing 'username' in payload.",
+        );
+    };
+    let Some(action_raw) = data.get("action").and_then(serde_json::Value::as_str) else {
+        return form_failure(
+            seq,
+            "ban.form.missing-action",
+            "Missing 'action' (e.g. 'ban', 'mute', 'kick') in payload.",
+        );
+    };
+
+    let action_lower = action_raw.to_ascii_lowercase();
+    let type_code = if action_lower.contains("ban") {
+        punishment_type::BAN
+    } else if action_lower.contains("mute") {
+        punishment_type::MUTE
+    } else if action_lower.contains("kick") {
+        punishment_type::KICK
+    } else if action_lower.contains("warn") {
+        punishment_type::WARN
+    } else {
+        return form_failure(
+            seq,
+            "ban.form.unknown-action",
+            &format!("Unknown action type: {action_raw}"),
+        );
+    };
+
+    let type_name = punishment_type::as_str(type_code).unwrap_or("WARN");
+    let allowed_trimmed = allowed_csv.trim();
+    if !allowed_trimmed.is_empty() && !csv_contains_case_insensitive(allowed_trimmed, type_name) {
+        return form_failure(
+            seq,
+            "ban.form.action-not-allowed",
+            &format!("Rejected: Sender '{sender}' is not allowed to issue {type_name}s."),
+        );
+    }
+
+    let mut duration: i64 = -1;
+    if matches!(type_code, punishment_type::BAN | punishment_type::MUTE) {
+        if let Some(dur_str) = data.get("duration").and_then(serde_json::Value::as_str) {
+            let parsed = ban::parse_duration(dur_str);
+            if parsed != -2 {
+                duration = parsed;
+            }
+        }
+        if max_hours > 0 {
+            let max_millis = max_hours.saturating_mul(3_600_000);
+            if duration == -1 || duration > max_millis {
+                return form_failure(
+                    seq,
+                    "ban.form.max-duration",
+                    &format!(
+                        "Rejected: Exceeds max duration of {max_hours} hours for sender '{sender}'."
+                    ),
+                );
+            }
+        }
+    }
+
+    let reason = data
+        .get("reason")
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or("No reason provided (External Form)");
+
+    Decision::allow(seq).with_effect(
+        Effect::new(ban::effect::EXTERNAL_FORM_PARSED)
+            .with_arg(Arg::Text(sender.to_owned()))
+            .with_arg(Arg::Text(username.to_owned()))
+            .with_arg(Arg::Int(type_code))
+            .with_arg(Arg::Int(duration))
+            .with_arg(Arg::Text(reason.to_owned()))
+            .with_arg(Arg::Int(timestamp)),
+    )
 }
 
 /// Dispatches an envelope to the pass that owns its kind.
@@ -211,14 +564,25 @@ fn handle_store(envelope: &Envelope) -> Decision {
 /// returns normally. A panic therefore cannot leave a half-applied freeze behind, and the
 /// poisoned-mutex recovery can never resurrect a torn state.
 fn route(envelope: &Envelope) -> Decision {
-    // The records and ban store domains own their sub-ranges and their own pool: answered before
+    // The records and ban store domains own their sub-ranges and their own pools: answered before
     // any state mutex is locked.
     if records::is_store_kind(envelope.kind) {
         return handle_store(envelope);
     }
 
     if ban::is_store_kind(envelope.kind) {
-        return handle_store(envelope);
+        return handle_ban_store(envelope);
+    }
+
+    if envelope.kind == ban::event::EVALUATE_EXTERNAL_FORM {
+        return evaluate_external_form(envelope);
+    }
+
+    if envelope.kind == ban::event::CONFIG {
+        let version = envelope.args.first().and_then(Arg::as_text).unwrap_or("3.0");
+        let telemetry_enabled = !matches!(envelope.args.get(1), Some(Arg::Int(0)));
+        telemetry::report_satellite("CraftersBan", true, telemetry_enabled, version);
+        return Decision::allow(envelope.seq);
     }
 
     if ban::is_state_kind(envelope.kind) {
@@ -507,4 +871,51 @@ pub extern "system" fn Java_com_craftersgate_plugin_natives_NativeGate_mergeYaml
     let summary = catch_unwind(AssertUnwindSafe(|| merge_summary(&path, &defaults)))
         .unwrap_or_else(|_| format!("{path}: merge failed: native panic"));
     to_jstring(&mut env, summary)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use gate_protocol::wire::Subject;
+
+    #[test]
+    fn external_form_policy_validates_replay_limits_and_duration() {
+        let inner = r#"{"sender":"GrimAC","timestamp":100000,"username":"Cheater","action":"ban","duration":"2h","reason":"Reach"}"#;
+        let outer = serde_json::json!({
+            "payload": inner,
+            "signature": "ZmFrZQ=="
+        })
+        .to_string();
+
+        let form_flags = ban::flags::FORM_API_ENABLED
+            | ban::flags::FORM_SIGNATURE_REQUIRED
+            | ban::flags::FORM_SIGNATURE_VERIFIED;
+        let valid = Envelope::new(1, ban::event::EVALUATE_EXTERNAL_FORM, Subject::ZERO)
+            .with_flags(form_flags)
+            .with_arg(Arg::Text(outer.clone()))
+            .with_arg(Arg::Int(105_000))
+            .with_arg(Arg::Text("ban,mute".to_owned()))
+            .with_arg(Arg::Int(24))
+            .with_arg(Arg::Text("GrimAC,Vulcan".to_owned()));
+
+        let res = route(&valid);
+        assert!(res.is_allowed());
+        assert_eq!(res.effects[0].kind, ban::effect::EXTERNAL_FORM_PARSED);
+        assert_eq!(res.effects[0].args[0].as_text(), Some("GrimAC"));
+        assert_eq!(res.effects[0].args[1].as_text(), Some("Cheater"));
+        assert_eq!(res.effects[0].args[2].as_int(), Some(punishment_type::BAN));
+        assert_eq!(res.effects[0].args[3].as_int(), Some(7_200_000));
+
+        // Expired timestamp fails anti-replay check
+        let expired = Envelope::new(2, ban::event::EVALUATE_EXTERNAL_FORM, Subject::ZERO)
+            .with_flags(ban::flags::FORM_API_ENABLED)
+            .with_arg(Arg::Text(outer))
+            .with_arg(Arg::Int(500_000))
+            .with_arg(Arg::Text(String::new()))
+            .with_arg(Arg::Int(0))
+            .with_arg(Arg::Text(String::new()));
+        let denied = route(&expired);
+        assert!(!denied.is_allowed());
+        assert_eq!(denied.reason.as_deref(), Some("ban.form.replay"));
+    }
 }

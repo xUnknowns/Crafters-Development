@@ -7,7 +7,7 @@
     <parent>
         <groupId>dev.xunknown</groupId>
         <artifactId>craftersban-parent</artifactId>
-        <version>2.9</version>
+        <version>3.0</version>
     </parent>
 
     <artifactId>craftersban-proxy</artifactId>
@@ -15,10 +15,16 @@
     <name>CraftersBan-Proxy</name>
 
     <dependencies>
-        <!-- Core (contains NetworkPayload, etc.) -->
+        <!-- Core (contains NetworkPayload & BanEnvelopes) -->
         <dependency>
             <groupId>dev.xunknown</groupId>
             <artifactId>craftersban-core</artifactId>
+        </dependency>
+
+        <!-- CraftersGate wire contract -->
+        <dependency>
+            <groupId>com.craftersgate</groupId>
+            <artifactId>gate-api</artifactId>
         </dependency>
 
         <!-- Velocity API (compile-time only, not shaded) -->
