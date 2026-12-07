@@ -1,20 +1,24 @@
 # CraftersBan Changelog
 
-## [3.0] - 2026-12-06 — RECODING
+## [3.0] - 2026-12-07 — RECODING
 
-### Added
-- **Rust Native Core Migration (via CraftersGate)**: Migrated `CraftersBan` persistence, negative caching, state rules, validation, track scaling and external form evaluation into `CraftersGate`'s Rust workspace (`gate-protocol::ban`, `gate-store::ban`, `gate-native`).
-- **Thin Java Bridge (~10% Communication Layer)**: Added shared `BanEnvelopes` (`craftersban-core`), `BanGate`, `RustPunishmentRepository`, `RustLockdownManager` (`craftersban-spigot`), and `ProxyRustBridge` (`craftersban-proxy`) communicating strictly over `byte[]` envelopes.
-- **Dedicated SQL Pool & Consolidated Telemetry**: Configured an independent Rust `ban_store_slot()` pool (`BanEvent.STORE_CONFIG`) supporting SQLite and MySQL/MariaDB without colliding with `CraftersStaff`, and registered `CraftersBan` with `CraftersGate` consolidated telemetry (`BanEvent.CONFIG`).
+### Native Rust Architecture & CraftersGate 2.1 Integration
+- **Full Rust Core Migration**: Rebuilt CraftersBan around a thin Java bridge powered by **CraftersGate 2.1**, moving database operations, negative caching, validation, and moderation logic into the native Rust core.
+- **Isolated Storage & Built-In Caching**: Replaced external Java connection pools, database drivers, local caches, and Redis clients with an isolated SQLite and MySQL/MariaDB pool plus automatic in-memory caching.
+- **Unified Rule & Form Evaluation**: Handled duration parsing, time formatting, input validation, track scaling, lockdown restrictions, shadow bans, and external form security checks natively across backends and proxies.
+- **Atomic Staff Rollbacks**: Upgraded staff rollback operations to revert all sanctions issued by a moderator within a single atomic transaction.
+- **Consolidated Telemetry Heartbeats**: Connected Spigot, Paper, BungeeCord, and Velocity installations to CraftersGate telemetry with startup registration, periodic 5-minute health pulses, and clean shutdown reporting.
 
-### Fixed
-- **Java 17 & Proxy Metadata Sync**: Upgraded `CraftersBan` to `3.0` on Java 17 aligned with `gate-api`, set `depend: [CraftersGate]` across Bukkit, BungeeCord (`bungee.yml`), and Velocity (`velocity-plugin.json`), and synced proxy descriptor versions (`3.0`).
-- **Pre-Resolved Security Hierarchy**: Standardized protection-list/permission bypasses (`PUNISH_PREFLIGHT`) and external form verification flags (`BanFlags.FORM_*`) cleanly before Rust evaluation.
+### Command Permissions & Access Control
+- **Complete Permission Enforcement**: Added explicit permission nodes across all 30 plugin commands so every moderation, lookup, utility, and administration action requires authorization.
+- **Root Admin Command Protection**: Blocked unauthorized players from running main administrative commands or viewing help and usage details without permission, returning clear formatted error messages instead.
+- **Granular Moderation Bypasses**: Added dedicated permissions for inspecting other players' sanction histories and bypassing global chat locks.
 
-### Improvements
-- **Zero Java JDBC / Cache / Redis Bloat**: Removed `SqlPunishmentRepository`, `CachedPunishmentRepository`, `ProxyDatabaseManager`, `RedisManager`, `HikariCP`, `H2`, `MySQL Connector/J`, `Caffeine` and `Jedis` from `CraftersBan` modules; Rust now handles both SQL and bounded in-memory negative caching (`5 min` active TTL, `10 min` known-IP TTL).
-- **Atomic Staff Rollbacks**: Upgraded `RollbackCommand` to execute `rollbackByStaff` (`PUNISH_DEACTIVATE_BY_STAFF`) in a single atomic Rust SQL transaction instead of sequential N+1 revocations.
-- **Unified Rule & Form Evaluation**: Delegated `DurationParser`, `TimeFormatter`, `ValidationUtils`, `TrackManager`, `ShadowBanManager`, `LockdownManager` (`canLogin` / `canChat`) and `ExternalFormParser` policy rules (anti-replay `<= 60s`, sanction whitelist, max duration caps) to Rust.
+### Configuration Overhaul & Console Experience
+- **Restructured Configuration Suite**: Completely rewrote and reorganized all configuration files—including main settings, database options, feature modules, punishment tracks, Discord webhooks, GUI log menus, language messages, and proxy templates—with clear documentation and UTF-8 support.
+- **Redesigned Startup Banner & English Logs**: Introduced a clean, structured startup console banner displaying version, environment, database type, CraftersGate status, PlaceholderAPI integration, and boot time, and standardized all console logs and warnings to English.
 
-### Security
-- **Fail-Closed Gate Bridge**: Binary `GateDecision` decoding fails closed on malformed/unconnected bridge calls, and both Bukkit/Proxy bootstraps require `CraftersGate` at startup so no split-brain state can occur.
+### Color Engine, Placeholders & Stability Fixes
+- **Universal Color & UTF-8 Support**: Upgraded text formatting across chat, menus, and kick screens to cleanly support MiniMessage tags, multiple hex color syntaxes, BungeeCord hex sequences, gradients, and case-insensitive legacy color codes without corrupting Unicode symbols.
+- **Command & Menu Fixes**: Improved previous-UUID lookups, aligned global chat mute bypass behavior, fixed missing permission denial and success messages, and polished sanction log menu placeholders.
+- **Java 17 & Multi-Platform Alignment**: Standardized Paper/Spigot, BungeeCord, and Velocity descriptors to v3.0 on Java 17 and synced proxy configuration and bridge handling with CraftersGate 2.1.

@@ -33,14 +33,13 @@ public class AltsCommand implements CommandExecutor {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
 
-        // PASO 1 — Verificar args y permiso
-        if (args.length < 1) {
-            messageManager.sendComponent(sender, "errors.usage-alts");
+        if (!sender.hasPermission("craftersban.alts") && !sender.hasPermission("craftersban.admin")) {
+            messageManager.sendComponent(sender, "errors.no-permission");
             return true;
         }
 
-        if (!sender.hasPermission("craftersban.alts")) {
-            messageManager.sendComponent(sender, "errors.no-permission");
+        if (args.length < 1) {
+            messageManager.sendComponent(sender, "errors.usage-alts");
             return true;
         }
 

@@ -49,7 +49,7 @@ public class DiscordWebhookManager {
         InputStream defaultStream = plugin.getResource("discord.yml");
         if (defaultStream != null) {
             YamlConfiguration defaults =
-                YamlConfiguration.loadConfiguration(new InputStreamReader(defaultStream));
+                YamlConfiguration.loadConfiguration(new InputStreamReader(defaultStream, StandardCharsets.UTF_8));
             discordConfig.setDefaults(defaults);
         }
     }

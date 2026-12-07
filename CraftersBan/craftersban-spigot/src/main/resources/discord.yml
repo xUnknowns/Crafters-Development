@@ -1,15 +1,17 @@
-# =====================================================
-#   CraftersBan - Discord Webhook Configuration
-#   Version: 3.0 (Premium Edition)
+# ==============================================================================
+#   CraftersBan — Discord Webhook Configuration
+#   Version: 3.0 (RECODING)
 #
-#   Configure webhook URLs, colors, and embed fields.
-#   The avatar URL is automatically fetched using the player's UUID.
-# =====================================================
+#   Supports placeholders:
+#     %craftersban_player%      %craftersban_player_uuid%  %craftersban_staff%
+#     %craftersban_reason%      %craftersban_duration%     %craftersban_expires%
+#     %craftersban_id%          %craftersban_server%       %craftersban_network%
+#     %craftersban_ip%          %craftersban_date%         %craftersban_time%
+# ==============================================================================
 
 discord:
   enabled: true
   username: "CraftersBan"
-  # avatar-url is automatically handled by the plugin.
 
 notifications:
 
@@ -19,63 +21,35 @@ notifications:
     embed:
       title: "🔨 Player Banned"
       color: "#FF5555"
-      footer: "CraftersBan | %craftersban_network%"
+      footer: "CraftersBan · %craftersban_network%"
       thumbnail: true
       timestamp: true
       fields:
-        - name: "Player"
-          value: "`%craftersban_player%`"
-          inline: true
-        - name: "Staff"
-          value: "`%craftersban_staff%`"
-          inline: true
-        - name: "Duration"
-          value: "`%craftersban_duration%`"
-          inline: true
-        - name: "Reason"
-          value: "> %craftersban_reason%"
-          inline: false
-        - name: "Expires"
-          value: "%craftersban_expires%"
-          inline: true
-        - name: "Server"
-          value: "%craftersban_server%"
-          inline: true
-        - name: "Punishment ID"
-          value: "#%craftersban_id%"
-          inline: true
+        - { name: "Player",        value: "`%craftersban_player%`",   inline: true }
+        - { name: "Staff",         value: "`%craftersban_staff%`",    inline: true }
+        - { name: "Duration",      value: "`%craftersban_duration%`", inline: true }
+        - { name: "Reason",        value: "> %craftersban_reason%",    inline: false }
+        - { name: "Expires",       value: "%craftersban_expires%",    inline: true }
+        - { name: "Server",        value: "%craftersban_server%",     inline: true }
+        - { name: "Punishment ID", value: "#%craftersban_id%",        inline: true }
 
   ipban:
     enabled: true
     webhook-url: ""
     embed:
-      title: "🌐 Player IP Banned"
+      title: "🌐 IP Banned"
       color: "#AA0000"
-      footer: "CraftersBan | %craftersban_network%"
+      footer: "CraftersBan · %craftersban_network%"
       thumbnail: true
       timestamp: true
       fields:
-        - name: "Player"
-          value: "`%craftersban_player%`"
-          inline: true
-        - name: "IP"
-          value: "`%craftersban_ip%`"
-          inline: true
-        - name: "Staff"
-          value: "`%craftersban_staff%`"
-          inline: true
-        - name: "Duration"
-          value: "`%craftersban_duration%`"
-          inline: true
-        - name: "Reason"
-          value: "> %craftersban_reason%"
-          inline: false
-        - name: "Server"
-          value: "%craftersban_server%"
-          inline: true
-        - name: "Punishment ID"
-          value: "#%craftersban_id%"
-          inline: true
+        - { name: "Player",        value: "`%craftersban_player%`",   inline: true }
+        - { name: "IP Address",    value: "`%craftersban_ip%`",       inline: true }
+        - { name: "Staff",         value: "`%craftersban_staff%`",    inline: true }
+        - { name: "Duration",      value: "`%craftersban_duration%`", inline: true }
+        - { name: "Reason",        value: "> %craftersban_reason%",    inline: false }
+        - { name: "Server",        value: "%craftersban_server%",     inline: true }
+        - { name: "Punishment ID", value: "#%craftersban_id%",        inline: true }
 
   mute:
     enabled: true
@@ -83,63 +57,35 @@ notifications:
     embed:
       title: "🔇 Player Muted"
       color: "#FFAA00"
-      footer: "CraftersBan | %craftersban_network%"
+      footer: "CraftersBan · %craftersban_network%"
       thumbnail: true
       timestamp: true
       fields:
-        - name: "Player"
-          value: "`%craftersban_player%`"
-          inline: true
-        - name: "Staff"
-          value: "`%craftersban_staff%`"
-          inline: true
-        - name: "Duration"
-          value: "`%craftersban_duration%`"
-          inline: true
-        - name: "Reason"
-          value: "> %craftersban_reason%"
-          inline: false
-        - name: "Expires"
-          value: "%craftersban_expires%"
-          inline: true
-        - name: "Server"
-          value: "%craftersban_server%"
-          inline: true
-        - name: "Punishment ID"
-          value: "#%craftersban_id%"
-          inline: true
+        - { name: "Player",        value: "`%craftersban_player%`",   inline: true }
+        - { name: "Staff",         value: "`%craftersban_staff%`",    inline: true }
+        - { name: "Duration",      value: "`%craftersban_duration%`", inline: true }
+        - { name: "Reason",        value: "> %craftersban_reason%",    inline: false }
+        - { name: "Expires",       value: "%craftersban_expires%",    inline: true }
+        - { name: "Server",        value: "%craftersban_server%",     inline: true }
+        - { name: "Punishment ID", value: "#%craftersban_id%",        inline: true }
 
   ipmute:
     enabled: true
     webhook-url: ""
     embed:
-      title: "🔇 Player IP Muted"
+      title: "🔇 IP Muted"
       color: "#FF5500"
-      footer: "CraftersBan | %craftersban_network%"
+      footer: "CraftersBan · %craftersban_network%"
       thumbnail: true
       timestamp: true
       fields:
-        - name: "Player"
-          value: "`%craftersban_player%`"
-          inline: true
-        - name: "IP"
-          value: "`%craftersban_ip%`"
-          inline: true
-        - name: "Staff"
-          value: "`%craftersban_staff%`"
-          inline: true
-        - name: "Duration"
-          value: "`%craftersban_duration%`"
-          inline: true
-        - name: "Reason"
-          value: "> %craftersban_reason%"
-          inline: false
-        - name: "Server"
-          value: "%craftersban_server%"
-          inline: true
-        - name: "Punishment ID"
-          value: "#%craftersban_id%"
-          inline: true
+        - { name: "Player",        value: "`%craftersban_player%`",   inline: true }
+        - { name: "IP Address",    value: "`%craftersban_ip%`",       inline: true }
+        - { name: "Staff",         value: "`%craftersban_staff%`",    inline: true }
+        - { name: "Duration",      value: "`%craftersban_duration%`", inline: true }
+        - { name: "Reason",        value: "> %craftersban_reason%",    inline: false }
+        - { name: "Server",        value: "%craftersban_server%",     inline: true }
+        - { name: "Punishment ID", value: "#%craftersban_id%",        inline: true }
 
   kick:
     enabled: true
@@ -147,25 +93,15 @@ notifications:
     embed:
       title: "⚡ Player Kicked"
       color: "#FFFF55"
-      footer: "CraftersBan | %craftersban_network%"
+      footer: "CraftersBan · %craftersban_network%"
       thumbnail: true
       timestamp: true
       fields:
-        - name: "Player"
-          value: "`%craftersban_player%`"
-          inline: true
-        - name: "Staff"
-          value: "`%craftersban_staff%`"
-          inline: true
-        - name: "Server"
-          value: "`%craftersban_server%`"
-          inline: true
-        - name: "Reason"
-          value: "> %craftersban_reason%"
-          inline: false
-        - name: "Punishment ID"
-          value: "#%craftersban_id%"
-          inline: true
+        - { name: "Player",        value: "`%craftersban_player%`",   inline: true }
+        - { name: "Staff",         value: "`%craftersban_staff%`",    inline: true }
+        - { name: "Server",        value: "%craftersban_server%",     inline: true }
+        - { name: "Reason",        value: "> %craftersban_reason%",    inline: false }
+        - { name: "Punishment ID", value: "#%craftersban_id%",        inline: true }
 
   warn:
     enabled: true
@@ -173,28 +109,16 @@ notifications:
     embed:
       title: "⚠ Player Warned"
       color: "#FFFF55"
-      footer: "CraftersBan | %craftersban_network%"
+      footer: "CraftersBan · %craftersban_network%"
       thumbnail: true
       timestamp: true
       fields:
-        - name: "Player"
-          value: "`%craftersban_player%`"
-          inline: true
-        - name: "Staff"
-          value: "`%craftersban_staff%`"
-          inline: true
-        - name: "Duration"
-          value: "`%craftersban_duration%`"
-          inline: true
-        - name: "Reason"
-          value: "> %craftersban_reason%"
-          inline: false
-        - name: "Server"
-          value: "%craftersban_server%"
-          inline: true
-        - name: "Warning ID"
-          value: "#%craftersban_id%"
-          inline: true
+        - { name: "Player",     value: "`%craftersban_player%`",   inline: true }
+        - { name: "Staff",      value: "`%craftersban_staff%`",    inline: true }
+        - { name: "Duration",   value: "`%craftersban_duration%`", inline: true }
+        - { name: "Reason",     value: "> %craftersban_reason%",    inline: false }
+        - { name: "Server",     value: "%craftersban_server%",     inline: true }
+        - { name: "Warning ID", value: "#%craftersban_id%",        inline: true }
 
   unban:
     enabled: true
@@ -202,19 +126,13 @@ notifications:
     embed:
       title: "✅ Player Unbanned"
       color: "#55FF55"
-      footer: "CraftersBan | %craftersban_network%"
+      footer: "CraftersBan · %craftersban_network%"
       thumbnail: true
       timestamp: true
       fields:
-        - name: "Player"
-          value: "`%craftersban_player%`"
-          inline: true
-        - name: "Staff"
-          value: "`%craftersban_staff%`"
-          inline: true
-        - name: "Server"
-          value: "%craftersban_server%"
-          inline: true
+        - { name: "Player", value: "`%craftersban_player%`", inline: true }
+        - { name: "Staff",  value: "`%craftersban_staff%`",  inline: true }
+        - { name: "Server", value: "%craftersban_server%",   inline: true }
 
   unmute:
     enabled: true
@@ -222,19 +140,13 @@ notifications:
     embed:
       title: "✅ Player Unmuted"
       color: "#55FF55"
-      footer: "CraftersBan | %craftersban_network%"
+      footer: "CraftersBan · %craftersban_network%"
       thumbnail: true
       timestamp: true
       fields:
-        - name: "Player"
-          value: "`%craftersban_player%`"
-          inline: true
-        - name: "Staff"
-          value: "`%craftersban_staff%`"
-          inline: true
-        - name: "Server"
-          value: "%craftersban_server%"
-          inline: true
+        - { name: "Player", value: "`%craftersban_player%`", inline: true }
+        - { name: "Staff",  value: "`%craftersban_staff%`",  inline: true }
+        - { name: "Server", value: "%craftersban_server%",   inline: true }
 
   unwarn:
     enabled: true
@@ -242,22 +154,14 @@ notifications:
     embed:
       title: "✅ Warning Removed"
       color: "#55FF55"
-      footer: "CraftersBan | %craftersban_network%"
+      footer: "CraftersBan · %craftersban_network%"
       thumbnail: true
       timestamp: true
       fields:
-        - name: "Player"
-          value: "`%craftersban_player%`"
-          inline: true
-        - name: "Staff"
-          value: "`%craftersban_staff%`"
-          inline: true
-        - name: "Server"
-          value: "%craftersban_server%"
-          inline: true
-        - name: "Warning ID"
-          value: "#%craftersban_id%"
-          inline: true
+        - { name: "Player",     value: "`%craftersban_player%`", inline: true }
+        - { name: "Staff",      value: "`%craftersban_staff%`",  inline: true }
+        - { name: "Server",     value: "%craftersban_server%",   inline: true }
+        - { name: "Warning ID", value: "#%craftersban_id%",      inline: true }
 
   lockdown:
     enabled: true
@@ -265,16 +169,10 @@ notifications:
     embed:
       title: "🔒 Server Lockdown"
       color: "#AA0000"
-      footer: "CraftersBan | %craftersban_network%"
+      footer: "CraftersBan · %craftersban_network%"
       thumbnail: false
       timestamp: true
       fields:
-        - name: "Server"
-          value: "`%craftersban_server%`"
-          inline: true
-        - name: "Staff"
-          value: "`%craftersban_staff%`"
-          inline: true
-        - name: "Reason"
-          value: "> %craftersban_reason%"
-          inline: false
+        - { name: "Server", value: "`%craftersban_server%`", inline: true }
+        - { name: "Staff",  value: "`%craftersban_staff%`",  inline: true }
+        - { name: "Reason", value: "> %craftersban_reason%",  inline: false }

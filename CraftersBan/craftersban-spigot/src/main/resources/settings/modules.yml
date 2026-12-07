@@ -1,83 +1,36 @@
-# =====================================================
-#   CraftersBan — Module & Feature Configuration
-#   config-version: 1
-#
-#   Use this file to enable or disable specific
-#   CraftersBan subsystems. Disabling unused modules
-#   reduces memory footprint and startup time.
-# =====================================================
+# ==============================================================================
+#   CraftersBan — Modules & Feature Configuration
+#   Version: 3.0 (RECODING)
+# ==============================================================================
 
-config-version: 1
+config-version: 2
 
-# =====================================================
-# GEOIP MODULE
-# Requires GeoLite2-City.mmdb from MaxMind.
-# Download: https://dev.maxmind.com/geoip/geolite2-free-geolocation-data
-# =====================================================
-geoip:
-  enabled: false
-  database-path: "plugins/CraftersBan/geoip/GeoLite2-City.mmdb"
-  country-blacklist:
-    enabled: false
-    countries: []              # ISO 3166-1 alpha-2 codes, e.g. [RU, CN, KP]
-    kick-message: "&cAccess denied from your region."
-
-# =====================================================
-# DISCORD WEBHOOK MODULE
-# Configure individual webhook URLs in discord.yml.
-# =====================================================
+# ── Discord Webhooks ─────────────────────────────────────────────────────────
+# Configure webhook URLs and embed fields inside discord.yml.
 discord:
   enabled: true
 
-# =====================================================
-# UPDATE CHECKER
-# Checks Hangar/Spigot for newer plugin versions.
-# =====================================================
+# ── Update Checker ───────────────────────────────────────────────────────────
 update-checker:
   enabled: true
-  notify-on-join: true          # Notify ops when they join?
+  notify-on-join: true
 
-# =====================================================
-# SHADOW BAN MODULE
-# /shadowban makes a player invisible to others,
-# unable to deal damage, and their chat is silently
-# dropped. The player never knows they are banned.
-# =====================================================
+# ── ShadowBan Module ─────────────────────────────────────────────────────────
 shadow-ban:
   enabled: true
 
-# =====================================================
-# LOGGING MODULE
-# Writes punishment actions to a local flat file.
-# Useful as an audit trail independent of the database.
-# =====================================================
-logging:
-  enabled: true
-  file: "plugins/CraftersBan/logs/punishments.log"
-  # Placeholders: {date} {time} {type} {staff} {player}
-  #               {reason} {duration} {id}
-  format: "[{date} {time}] [{type}] {staff} -> {player} | Reason: {reason} | Duration: {duration} | ID: #{id}"
-  max-file-size: 10              # MB — rotate log file when it exceeds this size
-
-# =====================================================
-# STAFF NOTIFICATIONS
-# =====================================================
+# ── Staff Notifications ──────────────────────────────────────────────────────
 notifications:
   notify-staff-on-join: true
   notify-staff-on-join-permission: "craftersban.notify"
-  show-punishment-count: true    # Show total punishments in the join notification
+  show-punishment-count: true
 
-# =====================================================
-# LOCKDOWN MODULE
-# =====================================================
+# ── Lockdown Module ──────────────────────────────────────────────────────────
 lockdown:
   bypass-permission: "craftersban.lockdown.bypass"
-  persist-across-restarts: false # Store lockdown state in DB and restore on restart?
+  persist-across-restarts: false
 
-# =====================================================
-# CHAT CONTROL
-# Commands blocked when a player is muted.
-# =====================================================
+# ── Chat Control & Word Filter ───────────────────────────────────────────────
 chat:
   block-commands-when-muted:
     enabled: true
@@ -90,35 +43,55 @@ chat:
       - "/r"
       - "/reply"
 
-# =====================================================
-# CHAT WORD FILTER
-# Words listed here will cause the message to be
-# silently cancelled and the player notified.
-# Case-insensitive. Leave empty to disable.
-# =====================================================
 chat-filter:
   blocked-words: []
   # Example:
   # blocked-words:
-  #   - "badword1"
-  #   - "badword2"
+  #   - "exampleword"
 
-# =====================================================
-# EXTERNAL SANCTION API (RSA VERIFIED)
-# Allows external plugins to submit punishment forms.
-# =====================================================
-sanction-api:
+# ── GeoIP Lookup ─────────────────────────────────────────────────────────────
+# Requires MaxMind GeoLite2-City.mmdb in the configured path.
+geoip:
+  enabled: false
+  database-path: "plugins/CraftersBan/geoip/GeoLite2-City.mmdb"
+  country-blacklist:
+    enabled: false
+    countries: []               # ISO 3166-1 alpha-2 codes, e.g. [RU, CN]
+    kick-message: "&cAccess denied from your region."
+
+# ── Audit File Logging ───────────────────────────────────────────────────────
+logging:
   enabled: true
+  file: "plugins/CraftersBan/logs/punishments.log"
+  # Placeholders: {date} {time} {type} {staff} {player} {reason} {duration} {id}
+  format: "[{date} {time}] [{type}] {staff} -> {player} | Reason: {reason} | Duration: {duration} | ID: #{id}"
+  max-file-size: 10             # MB
+
+# ── Performance & UUID Lookups ───────────────────────────────────────────────
+performance:
+  cache-size: 1000
+  async-uuid-lookup: true
+  mojang-api-timeout: 5000
+
+# ── Import Settings ──────────────────────────────────────────────────────────
+import:
+  batch-size: 100
+  skip-duplicates: true
+
+# ── External Sanction API (RSA-Verified) ─────────────────────────────────────
+# Allows external plugins to submit signed JSON sanction requests.
+sanction-api:
+  enabled: false
   require-signature: true
   authorized-signers:
     vulcan-anticheat:
-      public-key: "-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA1... (reemplace con la clave real) \n-----END PUBLIC KEY-----"
+      public-key: "-----BEGIN PUBLIC KEY-----\nREPLACE_WITH_YOUR_RSA_PUBLIC_KEY\n-----END PUBLIC KEY-----"
       allowed-sanctions:
         - ban
         - kick
       max-duration-hours: 720
     grim-anticheat:
-      public-key: "-----BEGIN PUBLIC KEY-----\n... (reemplace con la clave real) ...\n-----END PUBLIC KEY-----"
+      public-key: "-----BEGIN PUBLIC KEY-----\nREPLACE_WITH_YOUR_RSA_PUBLIC_KEY\n-----END PUBLIC KEY-----"
       allowed-sanctions:
         - ban
         - kick

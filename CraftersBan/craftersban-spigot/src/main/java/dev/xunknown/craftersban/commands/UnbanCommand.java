@@ -33,13 +33,13 @@ public class UnbanCommand implements CommandExecutor {
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
-        if (args.length < 1) {
-            messageManager.sendComponent(sender, "errors.usage-unban");
+        if (!sender.hasPermission("craftersban.unban") && !sender.hasPermission("craftersban.admin")) {
+            messageManager.sendComponent(sender, "errors.no-permission");
             return true;
         }
 
-        if (!sender.hasPermission("craftersban.unban")) {
-            messageManager.sendComponent(sender, "errors.no-permission");
+        if (args.length < 1) {
+            messageManager.sendComponent(sender, "errors.usage-unban");
             return true;
         }
 

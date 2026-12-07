@@ -28,6 +28,7 @@ public class ProxyConfig {
      * Leave blank to disable authentication (not recommended in production).
      */
     private String tcpSecret = "";
+    private boolean telemetryEnabled = true;
 
     public String getNetworkName() {
         return networkName;
@@ -141,6 +142,14 @@ public class ProxyConfig {
 
     public void setTcpSecret(String tcpSecret) {
         this.tcpSecret = tcpSecret;
+    }
+
+    public boolean isTelemetryEnabled() {
+        return telemetryEnabled;
+    }
+
+    public void setTelemetryEnabled(boolean telemetryEnabled) {
+        this.telemetryEnabled = telemetryEnabled;
     }
 }
 

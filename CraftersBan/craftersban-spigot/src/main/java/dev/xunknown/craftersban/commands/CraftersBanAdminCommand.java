@@ -26,11 +26,12 @@ public class CraftersBanAdminCommand implements CommandExecutor {
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        if (!hasAnyAdminPermission(sender)) {
+            messageManager.sendComponent(sender, "errors.no-permission", "%craftersban_permission%", "craftersban.admin");
+            return true;
+        }
+
         if (args.length == 0) {
-            if (!canUseHelp(sender)) {
-                messageManager.sendComponent(sender, "errors.no-permission");
-                return true;
-            }
             messageManager.sendComponent(sender, "craftersban.version",
                 "%craftersban_version%", plugin.getPluginMeta().getVersion());
             return true;
@@ -38,38 +39,39 @@ public class CraftersBanAdminCommand implements CommandExecutor {
 
         switch (args[0].toLowerCase()) {
             case "help":
-                if (!canUseHelp(sender)) {
-                    messageManager.sendComponent(sender, "errors.no-permission");
+                if (!hasAdminSubPermission(sender, "craftersban.admin.help")) {
+                    messageManager.sendComponent(sender, "errors.no-permission", "%craftersban_permission%", "craftersban.admin.help");
                     return true;
                 }
                 return helpCommand.onCommand(sender, command, label, new String[0]);
 
             case "reload":
-                if (!sender.hasPermission("craftersban.admin.reload") && !sender.hasPermission("craftersban.admin")) {
-                    messageManager.sendComponent(sender, "errors.no-permission");
+                if (!hasAdminSubPermission(sender, "craftersban.admin.reload")) {
+                    messageManager.sendComponent(sender, "errors.no-permission", "%craftersban_permission%", "craftersban.admin.reload");
                     return true;
                 }
-                plugin.reloadConfig();
-                plugin.getLogger().info("Protected players list: "
-                    + plugin.getConfigManager().getProtectedPlayersList());
+                plugin.getConfigManager().reload();
                 plugin.getMessageManager().reload();
                 plugin.getDiscordManager().reload();
+                if (plugin.getBanGate() != null) {
+                    plugin.getBanGate().reportTelemetryStatus(
+                        plugin.getPluginMeta().getVersion(),
+                        true,
+                        plugin.getConfigManager().isTelemetryEnabled()
+                    );
+                }
                 this.messageManager = plugin.getMessageManager();
                 messageManager.sendComponent(sender, "craftersban.reload");
                 return true;
 
             case "version":
-                if (!canUseHelp(sender)) {
-                    messageManager.sendComponent(sender, "errors.no-permission");
-                    return true;
-                }
                 messageManager.sendComponent(sender, "craftersban.version",
                     "%craftersban_version%", plugin.getPluginMeta().getVersion());
                 return true;
 
             case "info":
-                if (!sender.hasPermission("craftersban.admin.info") && !sender.hasPermission("craftersban.admin")) {
-                    messageManager.sendComponent(sender, "errors.no-permission");
+                if (!hasAdminSubPermission(sender, "craftersban.admin.info")) {
+                    messageManager.sendComponent(sender, "errors.no-permission", "%craftersban_permission%", "craftersban.admin.info");
                     return true;
                 }
                 messageManager.sendComponent(sender, "craftersban.info-header");
@@ -82,8 +84,8 @@ public class CraftersBanAdminCommand implements CommandExecutor {
                 return true;
 
             case "import":
-                if (!sender.hasPermission("craftersban.admin.import") && !sender.hasPermission("craftersban.admin")) {
-                    messageManager.sendComponent(sender, "errors.no-permission");
+                if (!hasAdminSubPermission(sender, "craftersban.admin.import")) {
+                    messageManager.sendComponent(sender, "errors.no-permission", "%craftersban_permission%", "craftersban.admin.import");
                     return true;
                 }
                 if (args.length < 2) {
@@ -96,8 +98,8 @@ public class CraftersBanAdminCommand implements CommandExecutor {
                 return true;
 
             case "reset-database":
-                if (!sender.hasPermission("craftersban.admin.reset") && !sender.hasPermission("craftersban.admin")) {
-                    messageManager.sendComponent(sender, "errors.no-permission");
+                if (!hasAdminSubPermission(sender, "craftersban.admin.reset")) {
+                    messageManager.sendComponent(sender, "errors.no-permission", "%craftersban_permission%", "craftersban.admin.reset");
                     return true;
                 }
                 if (!(sender instanceof ConsoleCommandSender)) {
@@ -120,16 +122,25 @@ public class CraftersBanAdminCommand implements CommandExecutor {
                 return true;
 
             default:
-                if (!canUseHelp(sender)) {
-                    messageManager.sendComponent(sender, "errors.no-permission");
+                if (!hasAdminSubPermission(sender, "craftersban.admin.help")) {
+                    messageManager.sendComponent(sender, "errors.no-permission", "%craftersban_permission%", "craftersban.admin.help");
                     return true;
                 }
                 return helpCommand.onCommand(sender, command, label, new String[0]);
         }
     }
 
-    private boolean canUseHelp(CommandSender sender) {
-        return sender.hasPermission("craftersban.help") || sender.hasPermission("craftersban.admin");
+    private boolean hasAnyAdminPermission(CommandSender sender) {
+        return sender.hasPermission("craftersban.admin")
+            || sender.hasPermission("craftersban.admin.help")
+            || sender.hasPermission("craftersban.admin.reload")
+            || sender.hasPermission("craftersban.admin.info")
+            || sender.hasPermission("craftersban.admin.import")
+            || sender.hasPermission("craftersban.admin.reset");
+    }
+
+    private boolean hasAdminSubPermission(CommandSender sender, String perm) {
+        return sender.hasPermission(perm) || sender.hasPermission("craftersban.admin");
     }
 }
 

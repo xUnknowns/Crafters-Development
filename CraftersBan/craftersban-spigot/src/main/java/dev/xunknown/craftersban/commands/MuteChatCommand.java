@@ -22,16 +22,17 @@ public class MuteChatCommand implements CommandExecutor {
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
-        if (!sender.hasPermission("craftersban.mutechat")) {
-            sender.sendMessage(messageManager.getMessage("errors.no-permission"));
+        if (!sender.hasPermission("craftersban.mutechat") && !sender.hasPermission("craftersban.admin")) {
+            messageManager.sendComponent(sender, "errors.no-permission");
             return true;
         }
 
         boolean muted = !lockdownManager.isChatMuted();
         lockdownManager.setChatMuted(muted);
-        
-        // Broadcast the change or tell the sender
-        sender.sendMessage(messageManager.getMessage("mutechat.toggled"));
+
+        String key = muted ? "mutechat.enabled" : "mutechat.disabled";
+        org.bukkit.Bukkit.getServer().broadcast(
+            messageManager.getComponent(key, "%craftersban_staff%", sender.getName()));
         return true;
     }
 }

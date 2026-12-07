@@ -1,28 +1,45 @@
 # CraftersGate Changelog
 
+## [2.1] - 2026-12-07
+
+### CraftersBan Native Compatibility & Punishment Engine
+- Introduced full native support in the Rust core for **CraftersBan 3.0** across Paper, Spigot, BungeeCord, and Velocity.
+- Added an isolated SQL storage pool dedicated to punishment data supporting SQLite and MySQL/MariaDB, preventing resource contention with staff moderation storage.
+- Implemented bounded in-memory negative caching for active punishments and known player IP addresses to reduce repetitive database lookups under high load.
+- Added native input validation, duration parsing, human-readable duration formatting, progressive track escalation, and preflight protection checks.
+- Implemented native evaluation for external sanction forms with anti-replay timestamps, action whitelists, and maximum duration caps.
+- Added atomic staff rollback support alongside native queries for recent sanction history, staff activity logs, active warnings, known IP lookups, and per-type punishment counters.
+
+### Consolidated Telemetry & Ecosystem Sync
+- Connected **CraftersBan** into CraftersGate's consolidated telemetry pipeline across backend servers and proxy networks.
+- Added support for reporting CraftersBan installation state, active status, version metadata, periodic health heartbeats, and graceful shutdown signals.
+- Synchronized plugin descriptors, API artifacts, multi-platform banners, and native core metadata to **v2.1**.
+
+### Proxy Compatibility & Build Stability
+- Fixed proxy database configuration forwarding and removed-sanction metadata propagation for BungeeCord and Velocity networks.
+- Resolved native Rust compiler warnings, formatting rules, and import hygiene checks to keep automated multi-platform builds clean.
+
+---
+
 ## [1.8] - 2026-12-03
 
 ### Added
-- **Consolidated Ecosystem Telemetry (`telemetry_version: 2`)**: `CraftersGate` is now the single plugin responsible for aggregating ecosystem telemetry (`CraftersGate`, `CraftersStaff`, `CraftersBan`, `CraftersLogin`) and dispatching consolidated heartbeats.
-- **Persistent Installation Identity (`telemetry.id`)**: Automatically generates and preserves a random UUID v4 in `plugins/CraftersGate/telemetry.id` decoupled from server IPs, domains, hostnames or player data, plus an ephemeral per-boot `session_id` to separate restarts from invalid uptime.
-- **Real-Time Online/Offline Reporting**: Sends `server_status: "online"` during heartbeats/validation and dispatches a fast `"offline"` shutdown signal on clean `onDisable` / `onProxyShutdown` across Paper, BungeeCord and Velocity.
-- **Optional Region Override & Public Join Address**: Added `telemetry.region` (`enabled`, `code`) and `telemetry.server-address` (`enabled`, `address`), both disabled and empty by default.
-- **Administrative Command & Editable Command Messages**: Added `/crafters telemetry status` and `/crafters telemetry validate` (permission `craftersgate.telemetry`) across Paper/Bukkit, BungeeCord and Velocity, with editable `telemetry.messages` in `config.yml`, `[CraftersGate] >> ` prefix and universal color support (`&`, `§`, `&#RRGGBB`, `<#RRGGBB>`, and basic tags).
-- **Internal Satellite Status Protocol**: Added `TELEMETRY_STATUS` (`GateWire.EventKind` / `engine::event`) and JNI `reportPluginTelemetry`, `pollTelemetryNotice`, `getTelemetryStatus`, `validateTelemetry` and `shutdownTelemetry`.
-- **Complete CraftersBan Native Domain (`gate-protocol::ban`, `gate-store::ban`, `ban_store_slot`)**: Added dedicated SQLite/MySQL persistence pool (`BanEvent.STORE_CONFIG`), bounded negative caching (`BanQueryCache`), input validation (`VALIDATE_INPUT`), duration formatting (`FORMAT_DURATION`), track scaling (`RESOLVE_TRACK`), external form policy (`EVALUATE_EXTERNAL_FORM`), atomic rollback (`PUNISH_DEACTIVATE_BY_STAFF`), recent/staff history (`PUNISH_RECENT_HISTORY`, `PUNISH_BY_STAFF`), active warning/IP/count queries (`PUNISH_MOST_RECENT_WARN`, `PLAYER_KNOWN_IPS`, `PUNISH_COUNTS`, `PUNISH_NEXT_TYPE_ID`), and `CraftersBan` telemetry registration (`BanEvent.CONFIG`).
+- **Consolidated Ecosystem Telemetry**: Established CraftersGate as the unified telemetry aggregator across CraftersGate, CraftersStaff, CraftersBan, and CraftersLogin.
+- **Persistent Installation Identity**: Automatically generates and preserves an anonymous random installation identifier alongside per-session tracking decoupled from server IPs, domains, or player data.
+- **Real-Time Online & Offline Reporting**: Dispatches live online status during heartbeats and validation, plus immediate offline shutdown signals on clean server or proxy stops across Paper, BungeeCord, and Velocity.
+- **Optional Region & Server Address Sharing**: Added opt-in region code and public join address reporting, both disabled and private by default.
+- **Administrative Telemetry Commands**: Added multi-platform status and validation commands with configurable messages, branded prefixing, and universal hex/legacy color formatting.
 
 ### Fixed
-- **Java 17 Telemetry Colorizer Compilation**: Replaced invalid `Character.toLower(char)` call with `Character.toLowerCase(char)` in `GateTelemetryReporter#isLegacyCode` so `gate-plugin` compiles cleanly in CI.
-- **Double Console Prefix**: Removed duplicate `[CraftersGate] [CraftersGate]` log prefix in Paper and BungeeCord telemetry log sinks.
-- **Hex Color Comment Stripping**: Fixed `GateTelemetryConfig` comment stripping so `#` inside quoted `&#RRGGBB` / `<#RRGGBB>` strings is preserved cleanly.
-- **Unmodified Config Preservation**: Preserved configured `installation_type` values verbatim instead of silently coercing typos to `Standalone`, allowing authoritative Server validation.
+- **Java 17 Color Handling**: Fixed telemetry color parsing compatibility for Java 17 multi-platform builds.
+- **Clean Console Output**: Removed duplicate plugin prefixes in Paper and BungeeCord telemetry logs.
+- **Hex Color Parsing**: Prevented inline configuration comment stripping from breaking quoted hex color codes.
+- **Strict Server Validation**: Preserved configured installation types verbatim so the telemetry backend validates entries accurately.
 
 ### Improvements
-- **English Localization Standardization**: Translated all default `telemetry.messages`, placeholder labels (`Not shared`, `Connected`/`Pending`, `Enabled`/`Disabled`, `Accepted`/`Anonymous`), default fallback action hints, sample `display-name` (`MyNetwork`), and test fixtures to English.
-- **Non-Blocking Validation & Retries**: Background heartbeat loop uses async Tokio requests with 60s startup delay, bounded 5s/15s retries reusing the same `pulse_id`, and non-blocking sample updates.
-- **Anti-Spam Console Reporting**: Categorized diagnostic output (critical rejections vs `debug`-only duplicates/retries) with a 20-minute cooldown per identical error that automatically resets when config changes or `ACCEPTED` is received.
-- **Unified Multi-Platform Telemetry Loader**: Consolidated Paper, BungeeCord and Velocity startup/reload handling through `GateTelemetryReporter`.
+- **English Localization Standardization**: Standardized all default telemetry messages, placeholder labels, and diagnostic hints to clean English.
+- **Non-Blocking Retries & Anti-Spam Logging**: Added asynchronous background heartbeats with bounded retries and smart diagnostic log throttling.
 
 ### Security
-- **Privacy by Default**: `share-server-name`, `region` and `server-address` default to `false`; sensitive tokens, secrets, raw payloads and player identities are never transmitted or logged.
-- **Non-Destructive Config Updates**: Merged new telemetry keys and command message blocks cleanly via `gate-yaml` without overwriting operator edits.
+- **Privacy by Default**: Disabled server name, region, and public address sharing out of the box and ensured sensitive tokens or player data are never transmitted or logged.
+- **Safe Configuration Updates**: Preserved administrator edits when merging new configuration keys on startup.

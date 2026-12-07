@@ -34,14 +34,13 @@ public class CheckWarnCommand implements CommandExecutor {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
 
-        // PASO 1 — Verificar args y permiso
-        if (args.length < 1) {
-            messageManager.sendComponent(sender, "errors.usage-checkwarn");
+        if (!sender.hasPermission("craftersban.checkwarn") && !sender.hasPermission("craftersban.admin")) {
+            messageManager.sendComponent(sender, "errors.no-permission");
             return true;
         }
 
-        if (!sender.hasPermission("craftersban.checkwarn")) {
-            messageManager.sendComponent(sender, "errors.no-permission");
+        if (args.length < 1) {
+            messageManager.sendComponent(sender, "errors.usage-checkwarn");
             return true;
         }
 
@@ -114,7 +113,7 @@ public class CheckWarnCommand implements CommandExecutor {
 
         } catch (Exception e) {
             messageManager.sendComponent(sender, "errors.database-error");
-            plugin.getLogger().severe("Error al consultar checkwarn: " + e.getMessage());
+            plugin.getLogger().severe("Failed to query warnings: " + e.getMessage());
         }
 
         return true;

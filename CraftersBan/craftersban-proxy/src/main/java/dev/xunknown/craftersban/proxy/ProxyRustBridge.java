@@ -126,6 +126,11 @@ public final class ProxyRustBridge {
 
     public void reportTelemetryConfig(String version, boolean enabled) {
         send(BanEnvelopes.config(version, enabled));
+        send(BanEnvelopes.telemetryStatus(version, true, enabled));
+    }
+
+    public void reportTelemetryStatus(String version, boolean installed, boolean enabled) {
+        send(BanEnvelopes.telemetryStatus(version, installed, enabled));
     }
 
     public void recordPunishment(NetworkPayload payload) {

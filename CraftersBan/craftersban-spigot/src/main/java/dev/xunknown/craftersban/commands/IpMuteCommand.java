@@ -35,6 +35,13 @@ public class IpMuteCommand implements CommandExecutor {
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        if (!sender.hasPermission("craftersban.ipmute")
+                && !sender.hasPermission("craftersban.mute.ip")
+                && !sender.hasPermission("craftersban.admin")) {
+            messageManager.sendComponent(sender, "errors.no-permission");
+            return true;
+        }
+
         boolean silent = false;
         int argOffset = 0;
 
@@ -45,11 +52,6 @@ public class IpMuteCommand implements CommandExecutor {
 
         if (args.length - argOffset < 1) {
             messageManager.sendComponent(sender, "errors.usage-ipmute");
-            return true;
-        }
-
-        if (!sender.hasPermission("craftersban.mute.ip")) {
-            messageManager.sendComponent(sender, "errors.no-permission");
             return true;
         }
 

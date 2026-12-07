@@ -33,8 +33,8 @@ public class SanctionLogsCommand implements CommandExecutor {
             return true;
         }
 
-        if (!sender.hasPermission("craftersban.logs.gui")) {
-            plugin.getMessageManager().send(sender, "errors.no-permission");
+        if (!sender.hasPermission("craftersban.logs.gui") && !sender.hasPermission("craftersban.admin")) {
+            plugin.getMessageManager().sendComponent(sender, "errors.no-permission");
             return true;
         }
 

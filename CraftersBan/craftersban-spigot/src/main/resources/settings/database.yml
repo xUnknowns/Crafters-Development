@@ -1,51 +1,31 @@
-# =====================================================
-#   CraftersBan — Database Configuration
-#   config-version: 1
+# ==============================================================================
+#   CraftersBan — Storage Configuration
+#   Version: 3.0 (RECODING · Rust Core Storage via CraftersGate)
 #
-#   Supported Database Engines (JDBC):
-#     h2      → Local embedded database (great for single servers).
-#     sqlite  → Local file-based database (lightweight alternative).
-#     mysql   → Remote MySQL database (for networks).
-#     mariadb → Remote MariaDB database (highly recommended for performance).
+#   Supported storage engines:
+#     sqlite  -> Local SQLite database managed natively in Rust (recommended
+#                for standalone servers; zero setup). Note: legacy "h2" value
+#                is automatically mapped to local Rust SQLite.
+#     mysql   -> Shared MySQL/MariaDB database managed by CraftersGate's
+#     mariadb    native pool (recommended for multi-server networks).
 #
-#   When using a local database (h2/sqlite), cross-server sync relies
-#   entirely on Redis Pub/Sub (if enabled). When using remote (mysql/mariadb),
-#   the database handles persistence natively, while Redis handles
-#   instantaneous cache invalidation for a lag-free experience.
-#
-#   NOTE: Changes to 'type', 'host', or 'port' require
-#         a full server restart to take effect.
-# =====================================================
+#   NOTE: Changes to connection settings require a full server restart.
+# ==============================================================================
 
-config-version: 1
+config-version: 2
 
-# ─── Connection ───────────────────────────────────
-type: "h2"
+# ── Engine & Connection ──────────────────────────────────────────────────────
+type: "sqlite"
 host: "localhost"
 port: 3306
 name: "craftersban"
-username: "sa"
+username: "root"
 password: ""
 
-# ─── Connection Pool (HikariCP) ───────────────────
-# Advanced settings for the JDBC Connection Pool.
+# ── Pool Tuning (Legacy Compatibility / Reference) ───────────────────────────
 pool:
-  max-size: 10
-  min-idle: 2
-  connection-timeout: 10000
+  maximum-pool-size: 10
+  minimum-idle: 2
+  connection-timeout: 30000
   idle-timeout: 600000
   max-lifetime: 1800000
-
-# ─── Redis (Pub/Sub & Cache Sync) ─────────────────
-# Redis is used to instantaneously broadcast punishments
-# across the entire network, bypassing the need to constantly
-# poll the SQL database. This ensures a 0-lag login flow.
-redis:
-  enabled: false
-  host: "localhost"
-  port: 6379
-  password: ""
-  # The channel name used for Pub/Sub.
-  # If you have multiple distinct networks sharing one Redis,
-  # change this to something unique.
-  channel: "craftersban-sync"

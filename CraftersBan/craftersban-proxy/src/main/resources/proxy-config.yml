@@ -1,115 +1,96 @@
-# =====================================================
-#   CraftersBan - Proxy Configuration
-#   This file is only used when CraftersBan is running
-#   on a BungeeCord, Waterfall, or Velocity proxy.
-# =====================================================
+# ==============================================================================
+#   CraftersBan — Proxy Configuration (BungeeCord / Waterfall / Velocity)
+#   Version: 3.0 (RECODING · Rust Core Storage via CraftersGate)
+# ==============================================================================
 
-# Network name shown in messages and Discord
-network-name: "MyNetwork"
+# Network name displayed in kick screens and embeds
+network-name: "CraftersNetwork"
 
-# Database used by the proxy itself.
-# `h2` works locally with no extra setup.
-# `mysql` is optional if you already have a shared database.
+# Forward CraftersBan satellite heartbeat through CraftersGate on the proxy
+telemetry-enabled: true
+
+# Storage engine used by the proxy via CraftersGate's native Rust core.
+# "sqlite" (or legacy "h2") runs locally without setup.
+# "mysql" / "mariadb" connects to a shared SQL database.
 database:
-  type: "h2"
+  type: "sqlite"
   host: "localhost"
   port: 3306
   name: "craftersban"
-  username: "sa"
+  username: "root"
   password: ""
 
-# Forward punishment broadcasts to all backend servers
+# Forward punishment broadcasts and kick checks across the proxy network
 broadcast-network-wide: true
-
-# Kick banned players from ALL servers when banned
 kick-from-all-servers: true
-
-# Lockdown affects entire network
 network-lockdown: true
 
-# =====================================================
-#   INTERNAL TCP SERVER (Proxy Side)
-# =====================================================
-# The proxy opens a lightweight internal TCP port so that
-# Spigot servers can send bans instantly even if 0 players
-# are online on that server.
+# ── Internal TCP Server (Proxy Side) ─────────────────────────────────────────
+# Lets Spigot backends notify the proxy immediately even with 0 players online.
 tcp-enabled: true
-# Port for the proxy to listen on. Must match backend config.yml
 tcp-port: 25590
-# Bind address. Use "localhost" if proxy & backend share the same machine.
-# Use "0.0.0.0" if they are on different machines.
 tcp-bind-host: "localhost"
-# Shared secret for authentication.
-# Must be identical in the proxy and all backend configs.
 tcp-secret: ""
 
-# =====================================================
-#   KICK SCREEN MESSAGES (shown when proxy blocks banned players)
-# =====================================================
-# These messages are shown when the proxy blocks a player
-# from connecting to backend servers (BungeeCord/Waterfall/Velocity)
-
+# ── Proxy Kick Screens ───────────────────────────────────────────────────────
+# Placeholders: {reason} {staff} {date} {id} {expiry_date} {remaining_time}
 kick-screens:
-  # Permanent ban message (shown by proxy)
   ban: |
-    <dark_red><bold>⚠ <gradient:#ff4b4b:#aa0000>YOU'RE BANNED FROM THE NETWORK</gradient> <dark_red><bold>⚠</bold></dark_red>
+    <dark_red><bold>⚠ <gradient:#ff4b4b:#aa0000>YOU ARE BANNED FROM THE NETWORK</gradient> ⚠</bold></dark_red>
     <reset>
     <dark_gray><strikethrough>                                        </strikethrough></dark_gray>
-    <red>You are banned from the entire network.</red>
-    
-    <gray>Reason: <yellow>{reason}</yellow></gray>
-    <gray>Banned by: <yellow>{staff}</yellow></gray>
-    <gray>Punished on: <yellow>{date}</yellow></gray>
-    <gray>Punishment ID: <yellow>#{id}</yellow></gray>
-    
-    <dark_gray><strikethrough>                                        </strikethrough></dark_gray>
-    <gray>Appeal at: <green><underlined>appeal.yourserver.com</underlined></green></gray>
+    <red>You are permanently banned from the network.</red>
 
-  # Temporary ban message (shown by proxy)
+    <gray>Reason:</gray> <yellow>{reason}</yellow>
+    <gray>Banned by:</gray> <yellow>{staff}</yellow>
+    <gray>Punished on:</gray> <yellow>{date}</yellow>
+    <gray>Punishment ID:</gray> <yellow>#{id}</yellow>
+
+    <dark_gray><strikethrough>                                        </strikethrough></dark_gray>
+    <gray>Appeal at:</gray> <green><underlined>appeal.yourserver.com</underlined></green>
+
   temp-ban: |
-    <gold><bold>⏰ <gradient:#ffaa00:#ff5500>YOU'RE TEMPORARILY BANNED</gradient> <gold><bold>⏰</bold></gold>
+    <gold><bold>⏰ <gradient:#ffaa00:#ff5500>YOU ARE TEMPORARILY BANNED</gradient> ⏰</bold></gold>
     <reset>
     <dark_gray><strikethrough>                                        </strikethrough></dark_gray>
     <yellow>You are temporarily banned from the network.</yellow>
-    
-    <gray>Reason: <yellow>{reason}</yellow></gray>
-    <gray>Banned by: <yellow>{staff}</yellow></gray>
-    <gray>Punished on: <yellow>{date}</yellow></gray>
-    <gray>Expires: <yellow>{expiry_date}</yellow></gray>
-    <gray>Remaining: <yellow>{remaining_time}</yellow></gray>
-    <gray>Punishment ID: <yellow>#{id}</yellow></gray>
-    
-    <dark_gray><strikethrough>                                        </strikethrough></dark_gray>
-    <gray>Appeal at: <green><underlined>appeal.yourserver.com</underlined></green></gray>
 
-  # IP ban message (shown by proxy)
+    <gray>Reason:</gray> <yellow>{reason}</yellow>
+    <gray>Banned by:</gray> <yellow>{staff}</yellow>
+    <gray>Punished on:</gray> <yellow>{date}</yellow>
+    <gray>Expires:</gray> <yellow>{expiry_date}</yellow>
+    <gray>Remaining:</gray> <yellow>{remaining_time}</yellow>
+    <gray>Punishment ID:</gray> <yellow>#{id}</yellow>
+
+    <dark_gray><strikethrough>                                        </strikethrough></dark_gray>
+    <gray>Appeal at:</gray> <green><underlined>appeal.yourserver.com</underlined></green>
+
   ip-ban: |
-    <dark_red><bold>⚠ <gradient:#ff4b4b:#aa0000>YOU'RE IP BANNED FROM THE NETWORK</gradient> <dark_red><bold>⚠</bold></dark_red>
+    <dark_red><bold>⚠ <gradient:#ff4b4b:#aa0000>YOUR IP IS BANNED FROM THE NETWORK</gradient> ⚠</bold></dark_red>
     <reset>
     <dark_gray><strikethrough>                                        </strikethrough></dark_gray>
-    <red>Your IP address is banned from the entire network.</red>
-    
-    <gray>Reason: <yellow>{reason}</yellow></gray>
-    <gray>Banned by: <yellow>{staff}</yellow></gray>
-    <gray>Punished on: <yellow>{date}</yellow></gray>
-    <gray>Punishment ID: <yellow>#{id}</yellow></gray>
-    
-    <dark_gray><strikethrough>                                        </strikethrough></dark_gray>
-    <gray>Appeal at: <green><underlined>appeal.yourserver.com</underlined></green></gray>
+    <red>Your IP address is banned from the network.</red>
 
-  # Temporary IP ban message (shown by proxy)
+    <gray>Reason:</gray> <yellow>{reason}</yellow>
+    <gray>Banned by:</gray> <yellow>{staff}</yellow>
+    <gray>Punished on:</gray> <yellow>{date}</yellow>
+    <gray>Punishment ID:</gray> <yellow>#{id}</yellow>
+
+    <dark_gray><strikethrough>                                        </strikethrough></dark_gray>
+    <gray>Appeal at:</gray> <green><underlined>appeal.yourserver.com</underlined></green>
+
   temp-ip-ban: |
-    <gold><bold>⏰ <gradient:#ffaa00:#ff5500>YOU'RE TEMPORARILY IP BANNED</gradient> <gold><bold>⏰</bold></gold>
+    <gold><bold>⏰ <gradient:#ffaa00:#ff5500>YOUR IP IS TEMPORARILY BANNED</gradient> ⏰</bold></gold>
     <reset>
     <dark_gray><strikethrough>                                        </strikethrough></dark_gray>
     <yellow>Your IP address is temporarily banned from the network.</yellow>
-    
-    <gray>Reason: <yellow>{reason}</yellow></gray>
-    <gray>Banned by: <yellow>{staff}</yellow></gray>
-    <gray>Punished on: <yellow>{date}</yellow></gray>
-    <gray>Expires: <yellow>{expiry_date}</yellow></gray>
-    <gray>Remaining: <yellow>{remaining_time}</yellow></gray>
-    <gray>Punishment ID: <yellow>#{id}</yellow></gray>
-    
+
+    <gray>Reason:</gray> <yellow>{reason}</yellow>
+    <gray>Banned by:</gray> <yellow>{staff}</yellow>
+    <gray>Punished on:</gray> <yellow>{date}</yellow>
+    <gray>Expires:</gray> <yellow>{expiry_date}</yellow>
+    <gray>Remaining:</gray> <yellow>{remaining_time}</yellow>
+    <gray>Punishment ID:</gray> <yellow>#{id}</yellow>
+
     <dark_gray><strikethrough>                                        </strikethrough></dark_gray>
-    <gray>Appeal at: <green><underlined>appeal.yourserver.com</underlined></green></gray>
+    <gray>Appeal at:</gray> <green><underlined>appeal.yourserver.com</underlined></green>

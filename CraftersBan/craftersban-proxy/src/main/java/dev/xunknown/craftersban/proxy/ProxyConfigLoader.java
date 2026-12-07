@@ -32,6 +32,7 @@ public final class ProxyConfigLoader {
             config.setTcpPort(intValue(root.get("tcp-port"), 25590));
             config.setTcpBindHost(stringValue(root.get("tcp-bind-host"), "localhost"));
             config.setTcpSecret(stringValue(root.get("tcp-secret"), ""));
+            config.setTelemetryEnabled(booleanValue(root.get("telemetry-enabled"), true));
 
             Object databaseNode = root.get("database");
             if (databaseNode instanceof Map) {

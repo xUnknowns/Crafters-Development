@@ -35,6 +35,11 @@ public class MuteCommand implements CommandExecutor {
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        if (!sender.hasPermission("craftersban.mute") && !sender.hasPermission("craftersban.admin")) {
+            messageManager.sendComponent(sender, "errors.no-permission");
+            return true;
+        }
+
         boolean silent = false;
         int argOffset = 0;
 
@@ -45,11 +50,6 @@ public class MuteCommand implements CommandExecutor {
 
         if (args.length - argOffset < 1) {
             messageManager.sendComponent(sender, "errors.usage-mute");
-            return true;
-        }
-
-        if (!sender.hasPermission("craftersban.mute")) {
-            messageManager.sendComponent(sender, "errors.no-permission");
             return true;
         }
 

@@ -1,4 +1,9 @@
-title: "&8History of &c%craftersban_player%"
+# ==============================================================================
+#   CraftersBan — Interactive Sanction Logs GUI (/sanctionlogs)
+#   Supports MiniMessage tags, gradients, <#RRGGBB>, &#RRGGBB, and legacy &.
+# ==============================================================================
+
+title: "<dark_gray>History</dark_gray> <dark_gray>»</dark_gray> <gradient:#ff4b4b:#aa0000><bold>%craftersban_player%</bold></gradient> <gray>(#%craftersban_page%)</gray>"
 size: 54
 
 items:
@@ -9,58 +14,58 @@ items:
 
   previous:
     material: ARROW
-    name: "&aPrevious Page"
+    name: "<green><bold>◀ Previous Page</bold></green>"
     slot: 45
 
   next:
     material: ARROW
-    name: "&aNext Page"
+    name: "<green><bold>Next Page ▶</bold></green>"
     slot: 53
 
   info:
     material: BOOK
-    name: "&eStatistics of &b%craftersban_player%"
+    name: "<gold><bold>Statistics</bold></gold> <dark_gray>·</dark_gray> <aqua>%craftersban_player%</aqua>"
     lore:
-      - "&7Temporary Bans: &c%craftersban_temp_bans%"
-      - "&7Permanent Bans: &4%craftersban_perm_bans%"
-      - "&7Mutes: &6%craftersban_mutes%"
-      - "&7Kicks: &e%craftersban_kicks%"
-      - "&7Warnings: &a%craftersban_warns%"
+      - "<gray>Temporary / Total Bans:</gray> <red>%craftersban_temp_bans%</red>"
+      - "<gray>Active Server Bans:</gray> <dark_red>%craftersban_perm_bans%</dark_red>"
+      - "<gray>Mutes:</gray> <gold>%craftersban_mutes%</gold>"
+      - "<gray>Kicks:</gray> <yellow>%craftersban_kicks%</yellow>"
+      - "<gray>Warnings:</gray> <green>%craftersban_warns%</green>"
       - " "
-      - "&7Last Known IP: &f%craftersban_last_ip%"
-      - "&7Total IPs Used: &e%craftersban_known_ips%"
+      - "<gray>Last Known IP:</gray> <white>%craftersban_last_ip%</white>"
+      - "<gray>Known IPs:</gray> <yellow>%craftersban_known_ips%</yellow>"
     slot: 49
 
 punishment_format:
   BAN:
     material: RED_TERRACOTTA
-    name: "&c🛑 BAN #%craftersban_id%"
+    name: "<red><bold>BAN</bold></red> <dark_gray>#%craftersban_id%</dark_gray>"
     lore:
-      - "&7Reason: &e%craftersban_reason%"
-      - "&7Staff: &e%craftersban_staff%"
-      - "&7Date: &e%craftersban_date% %craftersban_time%"
-      - "&7Duration: &e%craftersban_duration%"
-      - "&7Expires: &c%craftersban_expires%"
+      - "<gray>Reason:</gray> <white>%craftersban_reason%</white>"
+      - "<gray>Staff:</gray> <gold>%craftersban_staff%</gold>"
+      - "<gray>Date:</gray> <yellow>%craftersban_date% %craftersban_time%</yellow>"
+      - "<gray>Duration:</gray> <gold>%craftersban_duration%</gold>"
+      - "<gray>Expires:</gray> <red>%craftersban_expires%</red>"
   MUTE:
     material: ORANGE_TERRACOTTA
-    name: "&6🔇 MUTE #%craftersban_id%"
+    name: "<gold><bold>MUTE</bold></gold> <dark_gray>#%craftersban_id%</dark_gray>"
     lore:
-      - "&7Reason: &e%craftersban_reason%"
-      - "&7Staff: &e%craftersban_staff%"
-      - "&7Date: &e%craftersban_date% %craftersban_time%"
-      - "&7Duration: &e%craftersban_duration%"
-      - "&7Expires: &6%craftersban_expires%"
+      - "<gray>Reason:</gray> <white>%craftersban_reason%</white>"
+      - "<gray>Staff:</gray> <gold>%craftersban_staff%</gold>"
+      - "<gray>Date:</gray> <yellow>%craftersban_date% %craftersban_time%</yellow>"
+      - "<gray>Duration:</gray> <gold>%craftersban_duration%</gold>"
+      - "<gray>Expires:</gray> <gold>%craftersban_expires%</gold>"
   KICK:
     material: YELLOW_TERRACOTTA
-    name: "&e🫵 KICK #%craftersban_id%"
+    name: "<yellow><bold>KICK</bold></yellow> <dark_gray>#%craftersban_id%</dark_gray>"
     lore:
-      - "&7Reason: &e%craftersban_reason%"
-      - "&7Staff: &e%craftersban_staff%"
-      - "&7Date: &e%craftersban_date% %craftersban_time%"
+      - "<gray>Reason:</gray> <white>%craftersban_reason%</white>"
+      - "<gray>Staff:</gray> <gold>%craftersban_staff%</gold>"
+      - "<gray>Date:</gray> <yellow>%craftersban_date% %craftersban_time%</yellow>"
   WARN:
     material: LIME_TERRACOTTA
-    name: "&a⚠️ WARNING #%craftersban_id%"
+    name: "<green><bold>WARNING</bold></green> <dark_gray>#%craftersban_id%</dark_gray>"
     lore:
-      - "&7Reason: &e%craftersban_reason%"
-      - "&7Staff: &e%craftersban_staff%"
-      - "&7Date: &e%craftersban_date% %craftersban_time%"
+      - "<gray>Reason:</gray> <white>%craftersban_reason%</white>"
+      - "<gray>Staff:</gray> <gold>%craftersban_staff%</gold>"
+      - "<gray>Date:</gray> <yellow>%craftersban_date% %craftersban_time%</yellow>"

@@ -35,14 +35,13 @@ public class CheckMuteCommand implements CommandExecutor {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
 
-        // PASO 1 — Verificar args y permiso
-        if (args.length < 1) {
-            messageManager.sendComponent(sender, "errors.usage-checkmute");
+        if (!sender.hasPermission("craftersban.checkmute") && !sender.hasPermission("craftersban.admin")) {
+            messageManager.sendComponent(sender, "errors.no-permission");
             return true;
         }
 
-        if (!sender.hasPermission("craftersban.checkmute")) {
-            messageManager.sendComponent(sender, "errors.no-permission");
+        if (args.length < 1) {
+            messageManager.sendComponent(sender, "errors.usage-checkmute");
             return true;
         }
 

@@ -48,12 +48,7 @@ public class CraftersBanTabCompleter implements TabCompleter {
         String cmd = command.getName().toLowerCase();
         String current = args.length > 0 ? args[args.length - 1] : "";
 
-        // Si no tiene el permiso base del comando, retorna vacío
-        String basePerm = cmd.equals("craftersban") || cmd.equals("craftersbanadmin") 
-            ? "craftersban.help" 
-            : "craftersban." + cmd;
-
-        if (!sender.hasPermission(basePerm) && !sender.hasPermission("craftersban.admin")) {
+        if (!hasCommandPermission(sender, cmd)) {
             return Collections.emptyList();
         }
 
@@ -62,7 +57,7 @@ public class CraftersBanTabCompleter implements TabCompleter {
                 List<String> allowedSubCmds = new ArrayList<>();
                 for (String sub : ADMIN_SUBCMDS) {
                     if (sub.equals("help") || sub.equals("version")) {
-                        if (sender.hasPermission("craftersban.help") || sender.hasPermission("craftersban.admin")) allowedSubCmds.add(sub);
+                        if (sender.hasPermission("craftersban.admin.help") || sender.hasPermission("craftersban.admin")) allowedSubCmds.add(sub);
                     } else if (sub.equals("reset-database")) {
                         if (sender.hasPermission("craftersban.admin.reset") || sender.hasPermission("craftersban.admin")) allowedSubCmds.add(sub);
                     } else {
@@ -141,7 +136,8 @@ public class CraftersBanTabCompleter implements TabCompleter {
             if (in == null) {
                 return names;
             }
-            cfg = YamlConfiguration.loadConfiguration(new java.io.InputStreamReader(in));
+            cfg = YamlConfiguration.loadConfiguration(
+                new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8));
         }
         for (String key : cfg.getKeys(false)) {
             List<?> entries = cfg.getList(key);
@@ -159,6 +155,26 @@ public class CraftersBanTabCompleter implements TabCompleter {
             }
         }
         return names;
+    }
+
+    private boolean hasCommandPermission(CommandSender sender, String cmd) {
+        if (sender.hasPermission("craftersban.admin")) {
+            return true;
+        }
+        return switch (cmd) {
+            case "craftersban", "craftersbanadmin" ->
+                sender.hasPermission("craftersban.admin.help")
+                    || sender.hasPermission("craftersban.admin.reload")
+                    || sender.hasPermission("craftersban.admin.info")
+                    || sender.hasPermission("craftersban.admin.import")
+                    || sender.hasPermission("craftersban.admin.reset");
+            case "ipban" -> sender.hasPermission("craftersban.ipban") || sender.hasPermission("craftersban.ban.ip");
+            case "ipmute" -> sender.hasPermission("craftersban.ipmute") || sender.hasPermission("craftersban.mute.ip");
+            case "removewarn" -> sender.hasPermission("craftersban.unwarn") || sender.hasPermission("craftersban.removewarn");
+            case "sanctionlogs" -> sender.hasPermission("craftersban.logs.gui");
+            case "log" -> sender.hasPermission("craftersban.logs.chat");
+            default -> sender.hasPermission("craftersban." + cmd);
+        };
     }
 }
 

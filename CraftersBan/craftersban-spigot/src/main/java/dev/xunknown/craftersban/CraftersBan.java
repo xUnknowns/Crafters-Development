@@ -86,8 +86,12 @@ public class CraftersBan extends JavaPlugin {
     private BackendNetworkBridge backendNetworkBridge;
     private dev.xunknown.craftersban.utils.UpdateChecker updateChecker;
 
+    private org.bukkit.scheduler.BukkitTask telemetryTask;
+
     @Override
     public void onEnable() {
+        long startedAt = System.nanoTime();
+
         // ── 1. Ensure data folder exists ───────────────────────────────────
         if (!getDataFolder().exists()) {
             getDataFolder().mkdirs();
@@ -107,14 +111,15 @@ public class CraftersBan extends JavaPlugin {
             return;
         }
         BanGate.setActive(banGate);
-        banGate.reportTelemetryConfig(getPluginMeta().getVersion(), true);
+        String version = getPluginMeta().getVersion();
+        banGate.reportTelemetryConfig(version, configManager.isTelemetryEnabled());
 
         try {
             this.punishmentRepository = new RustPunishmentRepository(
                     banGate, configManager, getDataFolder().toPath());
             this.punishmentRepository.init();
         } catch (Exception exception) {
-            getLogger().severe("Failed to initialize database: " + exception.getMessage());
+            getLogger().severe("Failed to initialize Rust database: " + exception.getMessage());
             BanGate.clearActive();
             Bukkit.getPluginManager().disablePlugin(this);
             return;
@@ -123,61 +128,57 @@ public class CraftersBan extends JavaPlugin {
         // ── 5. Guice — inject all managers/utilities ───────────────────────
         injector = Guice.createInjector(new CraftersBanModule(this));
 
-        messageManager      = injector.getInstance(MessageManager.class);
+        messageManager        = injector.getInstance(MessageManager.class);
         @SuppressWarnings("deprecation")
-        PunishmentManager pm = injector.getInstance(PunishmentManager.class);
-        punishmentManager   = pm;
-        shadowBanManager    = injector.getInstance(ShadowBanManager.class);
-        trackManager        = injector.getInstance(TrackManager.class);
-        uuidFetcher         = injector.getInstance(UUIDFetcher.class);
+        PunishmentManager pm  = injector.getInstance(PunishmentManager.class);
+        punishmentManager     = pm;
+        shadowBanManager      = injector.getInstance(ShadowBanManager.class);
+        trackManager          = injector.getInstance(TrackManager.class);
+        uuidFetcher           = injector.getInstance(UUIDFetcher.class);
         discordWebhookManager = injector.getInstance(DiscordWebhookManager.class);
-        lockdownManager     = injector.getInstance(LockdownManager.class);
-        geoIpManager        = injector.getInstance(GeoIpManager.class);
+        lockdownManager       = injector.getInstance(LockdownManager.class);
+        geoIpManager          = injector.getInstance(GeoIpManager.class);
 
         // ── 6. Network bridge (proxy environments only) ────────────────────
-        if (environment == Environment.VELOCITY || environment == Environment.BUNGEECORD) {
+        boolean bridgeEnabled = (environment == Environment.VELOCITY || environment == Environment.BUNGEECORD);
+        if (bridgeEnabled) {
             backendNetworkBridge = injector.getInstance(BackendNetworkBridge.class);
             backendNetworkBridge.register();
-            getLogger().info("[Network] Proxy environment detected: " + environment.name() + ". Bridge enabled.");
-        } else {
-            getLogger().info("[Network] Standalone environment. Bridge disabled.");
         }
 
-        // ── 7. API, listeners, commands ────────────────────────────────────
+        // ── 7. API, listeners, commands & periodic tasks ───────────────────
         CraftersBanAPI api = injector.getInstance(CraftersBanAPI.class);
         Bukkit.getServicesManager().register(CraftersBanAPI.class, api, this,
                 org.bukkit.plugin.ServicePriority.Normal);
-        getLogger().info("[API] CraftersBanAPI registered in ServicesManager.");
 
         registerListeners(injector);
         registerCommands(injector);
         registerTabCompleters(injector);
         startExpiryTask();
+        startTelemetryTask();
 
         updateChecker = new dev.xunknown.craftersban.utils.UpdateChecker(this);
         updateChecker.checkForUpdates();
 
-        // ── 8. PlaceholderAPI ─────────────────────────────────────────────
-        if (Bukkit.getPluginManager().getPlugin("PlaceholderAPI") != null) {
+        // ── 8. PlaceholderAPI & Startup Summary ────────────────────────────
+        boolean hasPapi = Bukkit.getPluginManager().getPlugin("PlaceholderAPI") != null;
+        if (hasPapi) {
             new dev.xunknown.craftersban.api.CraftersBanPlaceholderExpansion(this, punishmentRepository).register();
-            getLogger().info("[PAPI] PlaceholderAPI expansion registered.");
-        } else {
-            getLogger().warning("╔════════════════════════════════════════════════════════════════╗");
-            getLogger().warning("║ [CraftersBan] ¡PlaceholderAPI no está instalado!               ║");
-            getLogger().warning("║ Los placeholders (%craftersban_...%) NO funcionarán.          ║");
-            getLogger().warning("║ Para habilitarlos, instala PlaceholderAPI en tu servidor:      ║");
-            getLogger().warning("║ https://www.spigotmc.org/resources/placeholderapi.6245/        ║");
-            getLogger().warning("╚════════════════════════════════════════════════════════════════╝");
         }
 
-        getLogger().info("--------------------------------------------------");
-        getLogger().info("CraftersBan v3.0 enabled. DB: "
-                + configManager.getDatabaseType().toUpperCase()
-                + " | Env: " + environment.name());
+        long elapsedMs = Math.max(1L, (System.nanoTime() - startedAt) / 1_000_000L);
+        printStartupBanner(version, bridgeEnabled, hasPapi, elapsedMs);
     }
 
     @Override
     public void onDisable() {
+        if (telemetryTask != null) {
+            telemetryTask.cancel();
+            telemetryTask = null;
+        }
+        if (banGate != null) {
+            banGate.reportTelemetryStatus(getPluginMeta().getVersion(), false, false);
+        }
         if (geoIpManager != null) {
             geoIpManager.close();
         }
@@ -193,63 +194,110 @@ public class CraftersBan extends JavaPlugin {
             }
         }
         BanGate.clearActive();
-        getLogger().info("CraftersBan v3.0 disabled.");
+        getLogger().info("CraftersBan v" + getPluginMeta().getVersion() + " disabled.");
+    }
+
+    private void printStartupBanner(String version, boolean bridgeEnabled, boolean hasPapi, long elapsedMs) {
+        String storageEngine = configManager.isLocalDatabase() ? "SQLITE (Rust)" : "MYSQL (Rust)";
+        String telemetryState = configManager.isTelemetryEnabled()
+                ? "&aActive -> CraftersGate consolidated pulse"
+                : "&eDisabled in config.yml";
+        String bridgeState = bridgeEnabled
+                ? "&aEnabled (" + environment.name() + ")"
+                : "&7Standalone mode (Backend)";
+        String papiState = hasPapi
+                ? "&aHooked (%craftersban_...% active)"
+                : "&eNot installed &7(optional — install PlaceholderAPI for placeholders)";
+
+        String rule = "&8+" + "-".repeat(68) + "+";
+        sendConsoleLine(rule);
+        sendConsoleLine("&8| &c&lCraftersBan &6&lv" + version + " &8· &fRECODING");
+        sendConsoleLine("&8| &7Punishment & Network Moderation Suite");
+        sendConsoleLine(rule);
+        sendConsoleLine("&8| &7Core        &8> &b" + banGate.coreGreeting());
+        sendConsoleLine("&8| &7Storage     &8> &f" + storageEngine);
+        sendConsoleLine("&8| &7Environment &8> " + bridgeState);
+        sendConsoleLine("&8| &7Telemetry   &8> " + telemetryState);
+        sendConsoleLine("&8| &7Hooks       &8> " + papiState);
+        sendConsoleLine("&8| &7Ready       &8> &aEnabled in " + elapsedMs + "ms");
+        sendConsoleLine(rule);
+    }
+
+    private void sendConsoleLine(String miniOrLegacy) {
+        Component rendered = messageManager.parseComponent(miniOrLegacy);
+        Bukkit.getConsoleSender().sendMessage(rendered);
     }
 
     private void registerCommands(Injector injector) {
-        getCommand("ban").setExecutor(injector.getInstance(BanCommand.class));
-        getCommand("ipban").setExecutor(injector.getInstance(IpBanCommand.class));
-        getCommand("mute").setExecutor(injector.getInstance(MuteCommand.class));
-        getCommand("ipmute").setExecutor(injector.getInstance(IpMuteCommand.class));
-        getCommand("kick").setExecutor(injector.getInstance(KickCommand.class));
-        getCommand("warn").setExecutor(injector.getInstance(WarnCommand.class));
-        getCommand("unban").setExecutor(injector.getInstance(UnbanCommand.class));
-        getCommand("unmute").setExecutor(injector.getInstance(UnmuteCommand.class));
-        getCommand("unwarn").setExecutor(injector.getInstance(UnwarnCommand.class));
-        getCommand("history").setExecutor(injector.getInstance(HistoryCommand.class));
-        getCommand("banlist").setExecutor(injector.getInstance(BanListCommand.class));
-        getCommand("mutelist").setExecutor(injector.getInstance(MuteListCommand.class));
-        getCommand("warnlist").setExecutor(injector.getInstance(WarnListCommand.class));
-        getCommand("checkban").setExecutor(injector.getInstance(CheckBanCommand.class));
-        getCommand("checkmute").setExecutor(injector.getInstance(CheckMuteCommand.class));
-        getCommand("checkwarn").setExecutor(injector.getInstance(CheckWarnCommand.class));
-        getCommand("alts").setExecutor(injector.getInstance(AltsCommand.class));
-        getCommand("geoip").setExecutor(injector.getInstance(GeoIpCommand.class));
-        getCommand("lastuuid").setExecutor(injector.getInstance(LastUuidCommand.class));
-        getCommand("craftersban").setExecutor(injector.getInstance(CraftersBanAdminCommand.class));
-        getCommand("punish").setExecutor(injector.getInstance(PunishCommand.class));
-        getCommand("lockdown").setExecutor(injector.getInstance(LockdownCommand.class));
-        getCommand("mutechat").setExecutor(injector.getInstance(MuteChatCommand.class));
-        getCommand("craftersbanadmin").setExecutor(injector.getInstance(CraftersBanAdminCommand.class));
-        getCommand("help").setExecutor(injector.getInstance(HelpCommand.class));
+        bindCommand("ban", injector.getInstance(BanCommand.class));
+        bindCommand("ipban", injector.getInstance(IpBanCommand.class));
+        bindCommand("mute", injector.getInstance(MuteCommand.class));
+        bindCommand("ipmute", injector.getInstance(IpMuteCommand.class));
+        bindCommand("kick", injector.getInstance(KickCommand.class));
+        bindCommand("warn", injector.getInstance(WarnCommand.class));
+        bindCommand("unban", injector.getInstance(UnbanCommand.class));
+        bindCommand("unmute", injector.getInstance(UnmuteCommand.class));
+        UnwarnCommand unwarnCmd = injector.getInstance(UnwarnCommand.class);
+        bindCommand("unwarn", unwarnCmd);
+        bindCommand("removewarn", unwarnCmd);
+        bindCommand("history", injector.getInstance(HistoryCommand.class));
+        bindCommand("banlist", injector.getInstance(BanListCommand.class));
+        bindCommand("mutelist", injector.getInstance(MuteListCommand.class));
+        bindCommand("warnlist", injector.getInstance(WarnListCommand.class));
+        bindCommand("checkban", injector.getInstance(CheckBanCommand.class));
+        bindCommand("checkmute", injector.getInstance(CheckMuteCommand.class));
+        bindCommand("checkwarn", injector.getInstance(CheckWarnCommand.class));
+        bindCommand("alts", injector.getInstance(AltsCommand.class));
+        bindCommand("geoip", injector.getInstance(GeoIpCommand.class));
+        bindCommand("lastuuid", injector.getInstance(LastUuidCommand.class));
+        bindCommand("craftersban", injector.getInstance(CraftersBanAdminCommand.class));
+        bindCommand("punish", injector.getInstance(PunishCommand.class));
+        bindCommand("lockdown", injector.getInstance(LockdownCommand.class));
+        bindCommand("mutechat", injector.getInstance(MuteChatCommand.class));
+        bindCommand("craftersbanadmin", injector.getInstance(CraftersBanAdminCommand.class));
+        bindCommand("help", injector.getInstance(HelpCommand.class));
 
-        getCommand("shadowban").setExecutor(injector.getInstance(dev.xunknown.craftersban.commands.ShadowBanCommand.class));
-        getCommand("rollback").setExecutor(injector.getInstance(dev.xunknown.craftersban.commands.RollbackCommand.class));
-        getCommand("sanctionlogs").setExecutor(injector.getInstance(dev.xunknown.craftersban.commands.SanctionLogsCommand.class));
-        getCommand("log").setExecutor(injector.getInstance(dev.xunknown.craftersban.commands.LogCommand.class));
+        bindCommand("shadowban", injector.getInstance(dev.xunknown.craftersban.commands.ShadowBanCommand.class));
+        bindCommand("rollback", injector.getInstance(dev.xunknown.craftersban.commands.RollbackCommand.class));
+        bindCommand("sanctionlogs", injector.getInstance(dev.xunknown.craftersban.commands.SanctionLogsCommand.class));
+        bindCommand("log", injector.getInstance(dev.xunknown.craftersban.commands.LogCommand.class));
+    }
+
+    @SuppressWarnings("deprecation")
+    private void bindCommand(String name, org.bukkit.command.CommandExecutor executor) {
+        org.bukkit.command.PluginCommand cmd = getCommand(name);
+        if (cmd == null) {
+            return;
+        }
+        cmd.setExecutor(executor);
+        cmd.setPermissionMessage(messageManager.get("errors.no-permission"));
+    }
+
+    private void startTelemetryTask() {
+        String version = getPluginMeta().getVersion();
+        telemetryTask = Bukkit.getScheduler().runTaskTimerAsynchronously(this, () -> {
+            if (banGate != null && configManager != null) {
+                banGate.reportTelemetryStatus(version, true, configManager.isTelemetryEnabled());
+            }
+        }, 6000L, 6000L);
     }
 
     private void registerTabCompleters(Injector injector) {
         CraftersBanTabCompleter tabCompleter = injector.getInstance(CraftersBanTabCompleter.class);
-        getCommand("ban").setTabCompleter(tabCompleter);
-        getCommand("ipban").setTabCompleter(tabCompleter);
-        getCommand("mute").setTabCompleter(tabCompleter);
-        getCommand("ipmute").setTabCompleter(tabCompleter);
-        getCommand("kick").setTabCompleter(tabCompleter);
-        getCommand("warn").setTabCompleter(tabCompleter);
-        getCommand("unban").setTabCompleter(tabCompleter);
-        getCommand("unmute").setTabCompleter(tabCompleter);
-        getCommand("unwarn").setTabCompleter(tabCompleter);
-        getCommand("history").setTabCompleter(tabCompleter);
-        getCommand("checkban").setTabCompleter(tabCompleter);
-        getCommand("checkmute").setTabCompleter(tabCompleter);
-        getCommand("checkwarn").setTabCompleter(tabCompleter);
-        getCommand("alts").setTabCompleter(tabCompleter);
-        getCommand("geoip").setTabCompleter(tabCompleter);
-        getCommand("lastuuid").setTabCompleter(tabCompleter);
-        getCommand("craftersban").setTabCompleter(tabCompleter);
-        getCommand("craftersbanadmin").setTabCompleter(tabCompleter);
-        getCommand("punish").setTabCompleter(tabCompleter);
+        String[] commands = {
+            "ban", "ipban", "mute", "ipmute", "kick", "warn",
+            "unban", "unmute", "unwarn", "removewarn",
+            "history", "checkban", "checkmute", "checkwarn",
+            "alts", "geoip", "lastuuid",
+            "craftersban", "craftersbanadmin", "punish",
+            "shadowban", "rollback", "sanctionlogs", "log"
+        };
+        for (String name : commands) {
+            org.bukkit.command.PluginCommand cmd = getCommand(name);
+            if (cmd != null) {
+                cmd.setTabCompleter(tabCompleter);
+            }
+        }
     }
 
     private void registerListeners(Injector injector) {

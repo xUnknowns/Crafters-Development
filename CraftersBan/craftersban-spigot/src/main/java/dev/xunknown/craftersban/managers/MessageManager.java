@@ -8,6 +8,9 @@ import dev.xunknown.craftersban.utils.TimeFormatter;
 import java.io.File;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -39,11 +42,11 @@ public class MessageManager {
         InputStream defaultStream = plugin.getResource("messages.yml");
         if (defaultStream != null) {
             YamlConfiguration defaultConfig =
-                YamlConfiguration.loadConfiguration(new InputStreamReader(defaultStream));
+                YamlConfiguration.loadConfiguration(new InputStreamReader(defaultStream, StandardCharsets.UTF_8));
             messagesConfig.setDefaults(defaultConfig);
         }
 
-        messagesConfig.addDefault("geoip.timezone", "&7 Timezone  &fÂ» &e%craftersban_timezone%");
+        messagesConfig.addDefault("geoip.timezone", "&7 Timezone  &f» &e%craftersban_timezone%");
         messagesConfig.addDefault("geoip.footer", "&8&m----------------------------------------");
         messagesConfig.addDefault("lockdown.staff-notify-disabled", "&8[&cStaff&8] &e%craftersban_staff% &adeactivated lockdown on &e%craftersban_server%");
         messagesConfig.addDefault("errors.exempt-player", "&cThat player is exempt from punishments.");
@@ -169,28 +172,66 @@ public class MessageManager {
         return parseMiniMessageComponent(raw);
     }
 
+    private static final Pattern BUNGEE_HEX_PATTERN =
+        Pattern.compile("(?i)&x&([0-9a-f])&([0-9a-f])&([0-9a-f])&([0-9a-f])&([0-9a-f])&([0-9a-f])");
+    private static final Pattern LEGACY_CODE_PATTERN =
+        Pattern.compile("(?i)&([0-9a-fklmnor])");
+
     /**
      * Parses a MiniMessage string into an Adventure Component.
-     * Now used globally for all plugin messages, safely handling legacy Â§ codes,
-     * BBCode, and JSON configurations.
+     * Supports MiniMessage tags/gradients, {@code <#RRGGBB>}, {@code &#RRGGBB},
+     * {@code {#RRGGBB}}, Bungee/Spigot {@code &x&R&R&G&G&B&B}, BBCode {@code [COLOR=...]},
+     * and case-insensitive legacy {@code &} or {@code §} codes.
      */
     private Component parseMiniMessageComponent(String raw) {
-        if (raw == null) return Component.empty();
-        
-        // Pre-process any & ampersand codes, BBCodes, and hex codes into MiniMessage tags
-        String pre = raw.replace('\u00A7', '&')
-            .replaceAll("\\[COLOR=([#A-Za-z0-9]+)\\]", "<color:$1>").replace("[/COLOR]", "</color>")
-            .replaceAll("&#([0-9a-fA-F]{6})", "<color:#$1>")
-            .replaceAll("<#([0-9a-fA-F]{6})>", "<color:#$1>")
-            .replace("&0", "<black>").replace("&1", "<dark_blue>").replace("&2", "<dark_green>")
-            .replace("&3", "<dark_aqua>").replace("&4", "<dark_red>").replace("&5", "<dark_purple>")
-            .replace("&6", "<gold>").replace("&7", "<gray>").replace("&8", "<dark_gray>")
-            .replace("&9", "<blue>").replace("&a", "<green>").replace("&b", "<aqua>")
-            .replace("&c", "<red>").replace("&d", "<light_purple>").replace("&e", "<yellow>")
-            .replace("&f", "<white>").replace("&l", "<bold>").replace("&o", "<italic>")
-            .replace("&n", "<underlined>").replace("&m", "<strikethrough>").replace("&k", "<obfuscated>")
-            .replace("&r", "<reset>");
-        return MiniMessage.miniMessage().deserialize(pre);
+        if (raw == null || raw.isEmpty()) return Component.empty();
+
+        String normalized = raw.replace('\u00A7', '&')
+            .replaceAll("\\[COLOR=([#A-Za-z0-9]+)\\]", "<color:$1>")
+            .replace("[/COLOR]", "</color>");
+
+        normalized = BUNGEE_HEX_PATTERN.matcher(normalized).replaceAll("<#$1$2$3$4$5$6>");
+        normalized = normalized
+            .replaceAll("&#([0-9a-fA-F]{6})", "<#$1>")
+            .replaceAll("\\{#([0-9a-fA-F]{6})\\}", "<#$1>");
+
+        Matcher legacyMatcher = LEGACY_CODE_PATTERN.matcher(normalized);
+        StringBuffer sb = new StringBuffer();
+        while (legacyMatcher.find()) {
+            String replacement = legacyTagFor(Character.toLowerCase(legacyMatcher.group(1).charAt(0)));
+            legacyMatcher.appendReplacement(sb, Matcher.quoteReplacement(replacement));
+        }
+        legacyMatcher.appendTail(sb);
+
+        return MiniMessage.miniMessage().deserialize(sb.toString());
+    }
+
+    private static String legacyTagFor(char code) {
+        return switch (code) {
+            case '0' -> "<black>";
+            case '1' -> "<dark_blue>";
+            case '2' -> "<dark_green>";
+            case '3' -> "<dark_aqua>";
+            case '4' -> "<dark_red>";
+            case '5' -> "<dark_purple>";
+            case '6' -> "<gold>";
+            case '7' -> "<gray>";
+            case '8' -> "<dark_gray>";
+            case '9' -> "<blue>";
+            case 'a' -> "<green>";
+            case 'b' -> "<aqua>";
+            case 'c' -> "<red>";
+            case 'd' -> "<light_purple>";
+            case 'e' -> "<yellow>";
+            case 'f' -> "<white>";
+            case 'k' -> "<obfuscated>";
+            case 'l' -> "<bold>";
+            case 'm' -> "<strikethrough>";
+            case 'n' -> "<underlined>";
+            case 'o' -> "<italic>";
+            case 'r' -> "<reset>";
+            default -> "";
+        };
     }
 
     public void reload() {
@@ -211,7 +252,23 @@ public class MessageManager {
     private String getFallback(String key) {
         switch (key) {
             case "errors.no-permission":
-                return "<red>You don't have permission to do that.</red>";
+                return "<red>You do not have permission to do that.</red>";
+            case "errors.usage-removewarn":
+                return "<red>Usage:</red> <white>/removewarn <ID></white>";
+            case "errors.usage-lastuuid":
+                return "<red>Usage:</red> <white>/lastuuid <player></white>";
+            case "errors.usage-sanctionlogs":
+                return "<red>Usage:</red> <white>/sanctionlogs <player></white>";
+            case "checkwarn.footer":
+                return "<dark_gray><strikethrough>          </strikethrough></dark_gray> <gray>Page</gray> <white>%craftersban_page%</white><gray>/</gray><white>%craftersban_total_pages%</white> <dark_gray><strikethrough>          </strikethrough></dark_gray>";
+            case "lastuuid.result":
+                return "<gray>UUID of</gray> <white>%craftersban_player%</white><gray>:</gray> <yellow>%craftersban_uuid%</yellow>";
+            case "lastuuid.not-found":
+                return "<red>Could not find UUID for</red> <white>%craftersban_player%</white><red>.</red>";
+            case "mutechat.enabled":
+                return "<dark_gray>[<color:#ffaa00>CraftersBan</color>]</dark_gray> <red>Chat has been muted by</red> <color:#ffaa00>%craftersban_staff%</color><red>.</red>";
+            case "mutechat.disabled":
+                return "<dark_gray>[<color:#55ff55>CraftersBan</color>]</dark_gray> <green>Chat has been unmuted by</green> <color:#ffaa00>%craftersban_staff%</color><green>.</green>";
             case "errors.player-not-found":
                 return "<red>Player not found:</red> <yellow>%craftersban_player%</yellow>";
             case "errors.already-banned":

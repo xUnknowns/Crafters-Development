@@ -98,6 +98,12 @@ public final class BanGate {
     /** Registers CraftersBan with CraftersGate's consolidated telemetry heartbeat. */
     public void reportTelemetryConfig(String version, boolean telemetryEnabled) {
         send(BanEnvelopes.config(version, telemetryEnabled));
+        send(BanEnvelopes.telemetryStatus(version, true, telemetryEnabled));
+    }
+
+    /** Refreshes CraftersBan's live satellite heartbeat inside CraftersGate telemetry. */
+    public void reportTelemetryStatus(String version, boolean installed, boolean telemetryEnabled) {
+        send(BanEnvelopes.telemetryStatus(version, installed, telemetryEnabled));
     }
 
     /** Configures or reconnects CraftersBan's dedicated SQL pool inside Rust. */

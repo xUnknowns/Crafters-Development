@@ -25,7 +25,7 @@
         <spigot.version>1.21.5-R0.1-SNAPSHOT</spigot.version>
         <bungeecord.version>1.21-R0.4</bungeecord.version>
         <velocity.version>3.4.0-SNAPSHOT</velocity.version>
-        <craftersgate.api.version>1.8</craftersgate.api.version>
+        <craftersgate.api.version>2.1</craftersgate.api.version>
     </properties>
 
     <repositories>

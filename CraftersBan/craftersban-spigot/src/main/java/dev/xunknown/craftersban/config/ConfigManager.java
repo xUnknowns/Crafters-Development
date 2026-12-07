@@ -39,10 +39,10 @@ import java.util.logging.Level;
 public final class ConfigManager {
 
     // ── Config-version constants ──────────────────────────────────────────────
-    private static final int VERSION_MAIN          = 2;
-    private static final int VERSION_DATABASE      = 1;
-    private static final int VERSION_PUNISHMENTS   = 1;
-    private static final int VERSION_MODULES       = 1;
+    private static final int VERSION_MAIN          = 3;
+    private static final int VERSION_DATABASE      = 2;
+    private static final int VERSION_PUNISHMENTS   = 2;
+    private static final int VERSION_MODULES       = 2;
 
     private static final DateTimeFormatter BACKUP_TIMESTAMP =
         DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss");
@@ -289,7 +289,7 @@ public final class ConfigManager {
     public String getDatabaseHost()     { return databaseConfig.getString("host", "localhost"); }
     public int    getDatabasePort()     { return databaseConfig.getInt("port", 3306); }
     public String getDatabaseName()     { return databaseConfig.getString("name", "craftersban"); }
-    public String getDatabaseUsername() { return databaseConfig.getString("username", "sa"); }
+    public String getDatabaseUsername() { return databaseConfig.getString("username", "root"); }
     public String getDatabasePassword() { return databaseConfig.getString("password", ""); }
 
     public int  getPoolMaxSize()           { return databaseConfig.getInt("pool.maximum-pool-size", 10); }
@@ -312,6 +312,7 @@ public final class ConfigManager {
     public String getProxyTcpHost()   { return mainConfig.getString("proxy-tcp.host", "127.0.0.1"); }
     public int    getProxyTcpPort()   { return mainConfig.getInt("proxy-tcp.port", 25590); }
     public String getProxyTcpSecret() { return mainConfig.getString("proxy-tcp.secret", ""); }
+    public boolean isTelemetryEnabled() { return mainConfig.getBoolean("telemetry.enabled", true); }
 
     // =========================================================================
     //  TYPED ACCESSORS — settings/punishments.yml

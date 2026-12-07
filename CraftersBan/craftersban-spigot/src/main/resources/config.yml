@@ -1,77 +1,57 @@
-# =====================================================
+# ==============================================================================
 #   CraftersBan — Main Configuration
-#   Version: 3.0 (Premium Edition)
-#   Author: xUnknown
+#   Version: 3.0 (RECODING)
+#   Author:  xUnknown
 #
-#   This file contains ONLY global server identity and
-#   core behaviour settings. All sub-systems have their
-#   own dedicated configuration files:
+#   Dedicated subsystem files:
+#     settings/database.yml    — Storage engine (SQLite / MySQL via Rust)
+#     settings/punishments.yml — Punishment rules, tracks & protected players
+#     settings/modules.yml     — GeoIP, Discord, logging, chat & Sanction API
+#     menus/logs.yml           — /sanctionlogs interactive GUI layout
+#     messages.yml             — All player, staff & kick-screen messages
+#     discord.yml              — Discord webhook templates
 #
-#     settings/database.yml    — DB credentials & pool
-#     settings/punishments.yml — Punishment rules & tracks
-#     settings/modules.yml     — Feature toggles & modules
-#
-#   IMPORTANT: Do NOT delete the 'config-version' key.
-#   CraftersBan uses it to detect outdated configs and
-#   perform automatic backups + key migration.
-# =====================================================
+#   NOTE: Keep 'config-version' intact so CraftersBan can safely migrate
+#         new keys after plugin updates.
+# ==============================================================================
 
-config-version: 2
+config-version: 3
 
-# ─── Server Identity ───────────────────────────────────────────────────────────
-# These values are shown in punishment messages, Discord embeds,
-# kick screens, /history output, and network-wide broadcasts.
-# ─────────────────────────────────────────────────────────────────────────────
+# ── Server Identity ──────────────────────────────────────────────────────────
+# Shown in punishment messages, Discord embeds, kick screens & broadcasts.
 server-name: "Survival"
 network-name: "CraftersNetwork"
 
-# ─── Proxy TCP Bridge ──────────────────────────────────────────────────────────
-# If you run a Proxy (Bungee/Velocity) and have the CraftersBan jar installed
-# on it, the proxy opens an internal TCP port to receive bans even when 
-# no players are online on this backend server.
-# ─────────────────────────────────────────────────────────────────────────────
-proxy-tcp:
-  # Host IP where the proxy is located. 
-  # Use "127.0.0.1" if proxy and Spigot are on the same machine.
-  # Leave blank ("") to disable TCP and fall back to plugin messaging.
-  host: "127.0.0.1"
-  # Port must match 'tcp-port' in the proxy's proxy-config.yml
-  port: 25590
-  # Secret must match 'tcp-secret' in the proxy's proxy-config.yml
-  secret: ""
+# ── Telemetry (CraftersGate Consolidated Pulse) ──────────────────────────────
+# Reports CraftersBan status to CraftersGate so your server is counted once
+# without duplicate installations or personal player data.
+telemetry:
+  enabled: true
 
-# ─── Localization ──────────────────────────────────────────────────────────────
-# Date and time format used across ALL plugin messages, menus, and logs.
-# Follows Java's SimpleDateFormat patterns.
-#   dd/MM/yyyy  → 25/12/2025
-#   MM/dd/yyyy  → 12/25/2025
-#   yyyy-MM-dd  → 2025-12-25
-# ─────────────────────────────────────────────────────────────────────────────
+# ── Localization & Formatting ────────────────────────────────────────────────
+# Follows Java SimpleDateFormat patterns:
+#   dd/MM/yyyy -> 25/12/2026 | MM/dd/yyyy -> 12/25/2026 | yyyy-MM-dd -> 2026-12-25
+language: "en"
 date-format: "dd/MM/yyyy"
 time-format: "HH:mm:ss"
 
-# ─── Appeal System ─────────────────────────────────────────────────────────────
-# URL displayed in kick screens (ban, temp-ban, ip-ban) so that
-# punished players know where to appeal.
-# Supports placeholders: %craftersban_player%, %craftersban_id%
-# ─────────────────────────────────────────────────────────────────────────────
+# ── Appeal System ────────────────────────────────────────────────────────────
+# Shown on ban / tempban / ipban kick screens (%craftersban_appeal_url%).
 appeal-url: "appeal.yourserver.com"
 
-# ─── Alt Account Enforcement ───────────────────────────────────────────────────
-# Controls how strictly IP-bans are applied to alt accounts.
-# This determines whether players can bypass a ban by switching accounts.
-#
-#   LENIENT — Standard behavior. Only bans the exact banned IP.
-#             A player changing IPs or accounts can bypass the ban.
-#
-#   NORMAL  — (Recommended) Bans any account that has EVER joined from
-#             the banned IP address. Closes the most common loophole.
-#
-#   STERN   — Bans any account that has EVER joined from the banned IP,
-#             AND any account that shared an IP with the banned account.
-#             Very aggressive — may affect shared networks (e.g. school WiFi).
-#
-#   STRICT  — Same as STERN but also applies to UUID bans.
-#             A regular /ban behaves like an IP-ban in terms of alt-blocking.
-# ─────────────────────────────────────────────────────────────────────────────
-address-strictness: NORMAL
+# ── Proxy TCP Bridge ─────────────────────────────────────────────────────────
+# Connects this backend to CraftersBan running on BungeeCord / Velocity so
+# cross-server punishments sync immediately even with 0 players online.
+# Leave host blank ("") to rely strictly on plugin messaging.
+proxy-tcp:
+  host: "127.0.0.1"
+  port: 25590
+  secret: ""
+
+# ── Alt Account Enforcement ──────────────────────────────────────────────────
+# Controls how strictly IP-bans block alternate accounts:
+#   LENIENT — Only blocks the exact banned IP.
+#   NORMAL  — (Recommended) Blocks any account seen using the banned IP.
+#   STERN   — Also blocks accounts that ever shared an IP with the target.
+#   STRICT  — Applies STERN matching to standard UUID bans as well.
+address-strictness: "NORMAL"

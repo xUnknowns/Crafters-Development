@@ -33,13 +33,13 @@ public class UnmuteCommand implements CommandExecutor {
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
-        if (args.length < 1) {
-            messageManager.sendComponent(sender, "errors.usage-unmute");
+        if (!sender.hasPermission("craftersban.unmute") && !sender.hasPermission("craftersban.admin")) {
+            messageManager.sendComponent(sender, "errors.no-permission");
             return true;
         }
 
-        if (!sender.hasPermission("craftersban.unmute")) {
-            messageManager.sendComponent(sender, "errors.no-permission");
+        if (args.length < 1) {
+            messageManager.sendComponent(sender, "errors.usage-unmute");
             return true;
         }
 

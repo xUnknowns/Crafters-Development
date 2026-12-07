@@ -42,7 +42,7 @@ import java.nio.file.Path;
 public final class CraftersGatePlugin extends JavaPlugin {
 
     /** Must match {@code project.version}; the banner prints this, not the descriptor. */
-    public static final String VERSION = "1.8";
+    public static final String VERSION = "2.1";
 
     private GatePlatform platform = GatePlatform.UNSUPPORTED;
     private boolean nativeReady;

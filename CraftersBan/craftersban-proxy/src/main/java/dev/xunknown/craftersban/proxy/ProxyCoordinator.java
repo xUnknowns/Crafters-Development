@@ -60,7 +60,7 @@ public class ProxyCoordinator {
         if (rustBridge == null) {
             throw new IOException("CraftersGate native core is required on the proxy for CraftersBan.");
         }
-        rustBridge.reportTelemetryConfig("3.0", true);
+        rustBridge.reportTelemetryConfig("3.0", proxyConfig.isTelemetryEnabled());
 
         String activeDb = rustBridge.configureStore(proxyConfig, dataDirectory);
         if ("sqlite".equalsIgnoreCase(activeDb)) {
@@ -86,7 +86,16 @@ public class ProxyCoordinator {
         logger.info("[CraftersBan] CraftersBan v3.0 enabled successfully (proxy + Rust mode).");
     }
 
+    public void refreshTelemetry() {
+        if (rustBridge != null && proxyConfig != null) {
+            rustBridge.reportTelemetryStatus("3.0", true, proxyConfig.isTelemetryEnabled());
+        }
+    }
+
     public void disable() {
+        if (rustBridge != null) {
+            rustBridge.reportTelemetryStatus("3.0", false, false);
+        }
         if (tcpServer != null) {
             tcpServer.stop();
         }

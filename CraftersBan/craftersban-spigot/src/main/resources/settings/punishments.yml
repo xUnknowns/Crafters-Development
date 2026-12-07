@@ -1,56 +1,42 @@
-# =====================================================
-#   CraftersBan — Punishment Rules & Escalation
-#   config-version: 1
-#
-#   This file controls all punishment behavior:
-#   default reasons, quick-reasons, protected players,
-#   duration tab-completion, and the Tracks system.
-# =====================================================
+# ==============================================================================
+#   CraftersBan — Punishment Rules, Quick Reasons & Escalation Tracks
+#   Version: 3.0 (RECODING)
+# ==============================================================================
 
-config-version: 1
+config-version: 2
 
-# ─── General Behavior ─────────────────────────────
+# ── General Behavior ─────────────────────────────────────────────────────────
 default-reason: "Inappropriate conduct"
-broadcast-public: true             # Broadcast punishment to all players?
-allow-stacking: false              # Allow banning an already-banned player?
-notify-on-expiry: true             # Notify staff when a punishment expires?
-kick-on-all-servers: true          # Kick the player from ALL servers on ban?
+broadcast-public: true
+allow-stacking: false
+notify-on-expiry: true
+kick-on-all-servers: true
+expiry-check-interval: 60       # Seconds between expired punishment scans
 
-# =====================================================
-# QUICK REASONS
-# Reference with [1] to [N] in punishment commands.
-# Example: /ban PlayerName [3]  →  uses reason #3
-# =====================================================
+# ── Quick Reasons ────────────────────────────────────────────────────────────
+# Usage: /ban <player> [1] -> uses reason #1
 quick-reasons:
-  1: "Using hacks/cheats"
+  1: "Using unauthorized modifications / cheats"
   2: "Inappropriate language"
-  3: "Spam in chat"
+  3: "Chat spam or flooding"
   4: "Unauthorized advertising"
   5: "Ban evasion"
-  6: "Harassment"
-  7: "Inappropriate skin or username"
-  8: "Exploiting bugs"
-  9: "Impersonating staff"
-  10: "Racism or discrimination"
+  6: "Harassment or toxicity"
+  7: "Inappropriate username or skin"
+  8: "Bug or exploit abuse"
+  9: "Staff impersonation"
+  10: "Hate speech or discrimination"
 
-# =====================================================
-# PROTECTED PLAYERS
-# Players in this list (or with craftersban.player.protect)
-# cannot be punished unless the staff member has the
-# bypass permission defined below.
-# =====================================================
+# ── Protected Players ────────────────────────────────────────────────────────
+# Listed players or holders of craftersban.player.protect require bypass perm.
 protected-players:
   enabled: true
   bypass-permission: "craftersban.bypass.protection"
-  message: "&cYou cannot punish that player, they are protected."
+  message: "&cYou cannot punish that player because they are protected."
   players:
     - "xUnknowns"
 
-# =====================================================
-# PUNISHMENT DURATIONS
-# Shown in tab-completion for punishment commands.
-# Add or remove values as needed.
-# =====================================================
+# ── Tab-Complete Durations ───────────────────────────────────────────────────
 punish-durations:
   - 30s
   - 1m
@@ -66,50 +52,41 @@ punish-durations:
   - 30d
   - perm
 
-# =====================================================
-# ESCALATION TRACKS
-# Allows staff to type /punish <player> <track> and
-# CraftersBan will automatically apply the correct
-# punishment based on the player's offense count.
-#
+# ── Escalation Tracks (/punish <player> <track>) ─────────────────────────────
+# Evaluates offense tier in Rust based on historical punishments.
 # Supported types: BAN, MUTE, WARN, KICK
-# Duration format: 30s, 10m, 12h, 7d, 30d, perm
-#
-# Each track entry maps offense number → punishment step.
-# The offense count is calculated per-track from history.
-# =====================================================
 tracks:
   enabled: false
 
-  # ── Example Track: Hacking ───────────────────────
   hacking:
-    display-name: "Hacking"
+    display-name: "Hacking / Cheating"
+    stat: "temp_bans"
     offenses:
-      1: { type: BAN,  duration: "7d",   reason: "Hacks/Cheats — 1st Offense" }
-      2: { type: BAN,  duration: "30d",  reason: "Hacks/Cheats — 2nd Offense" }
-      3: { type: BAN,  duration: "perm", reason: "Hacks/Cheats — 3rd Offense (Permanent)" }
+      1: { type: BAN,  duration: "7d",   reason: "Cheating — 1st Offense" }
+      2: { type: BAN,  duration: "30d",  reason: "Cheating — 2nd Offense" }
+      3: { type: BAN,  duration: "perm", reason: "Cheating — 3rd Offense (Permanent)" }
 
-  # ── Example Track: Chat Offenses ─────────────────
   chat-offense:
-    display-name: "Chat Offense"
+    display-name: "Chat Offenses"
+    stat: "mutes"
     offenses:
-      1: { type: WARN, duration: "perm", reason: "Inappropriate language — Warning" }
-      2: { type: MUTE, duration: "1h",   reason: "Inappropriate language — 1h Mute" }
-      3: { type: MUTE, duration: "1d",   reason: "Inappropriate language — 24h Mute" }
-      4: { type: BAN,  duration: "7d",   reason: "Inappropriate language — 7d Ban" }
+      1: { type: WARN, duration: "perm", reason: "Chat offense — Warning" }
+      2: { type: MUTE, duration: "1h",   reason: "Chat offense — 1h Mute" }
+      3: { type: MUTE, duration: "1d",   reason: "Chat offense — 24h Mute" }
+      4: { type: BAN,  duration: "7d",   reason: "Chat offense — 7d Ban" }
 
-  # ── Example Track: Advertising ───────────────────
   advertising:
-    display-name: "Advertising"
+    display-name: "Unauthorized Advertising"
+    stat: "mutes"
     offenses:
       1: { type: MUTE, duration: "12h",  reason: "Unauthorized advertising — 12h Mute" }
       2: { type: BAN,  duration: "7d",   reason: "Unauthorized advertising — 7d Ban" }
       3: { type: BAN,  duration: "perm", reason: "Unauthorized advertising — Permanent Ban" }
 
-  # ── Example Track: Bug Exploiting ────────────────
   exploiting:
-    display-name: "Bug Exploiting"
+    display-name: "Exploit Abuse"
+    stat: "temp_bans"
     offenses:
-      1: { type: WARN, duration: "perm", reason: "Bug exploitation — Warning" }
-      2: { type: BAN,  duration: "3d",   reason: "Bug exploitation — 3d Ban" }
-      3: { type: BAN,  duration: "perm", reason: "Bug exploitation — Permanent Ban" }
+      1: { type: WARN, duration: "perm", reason: "Exploit abuse — Warning" }
+      2: { type: BAN,  duration: "3d",   reason: "Exploit abuse — 3d Ban" }
+      3: { type: BAN,  duration: "perm", reason: "Exploit abuse — Permanent Ban" }

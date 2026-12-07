@@ -35,14 +35,13 @@ public class CheckBanCommand implements CommandExecutor {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
 
-        // PASO 1 — Verificar args y permiso
-        if (args.length < 1) {
-            messageManager.sendComponent(sender, "errors.usage-checkban");
+        if (!sender.hasPermission("craftersban.checkban") && !sender.hasPermission("craftersban.admin")) {
+            messageManager.sendComponent(sender, "errors.no-permission");
             return true;
         }
 
-        if (!sender.hasPermission("craftersban.checkban")) {
-            messageManager.sendComponent(sender, "errors.no-permission");
+        if (args.length < 1) {
+            messageManager.sendComponent(sender, "errors.usage-checkban");
             return true;
         }
 

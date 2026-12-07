@@ -81,7 +81,7 @@ public class BanListCommand implements CommandExecutor {
 
         } catch (Exception e) {
             messageManager.sendComponent(sender, "errors.database-error");
-            plugin.getLogger().severe("Error al consultar banlist: " + e.getMessage());
+            plugin.getLogger().severe("Failed to query banlist: " + e.getMessage());
         }
 
         return true;

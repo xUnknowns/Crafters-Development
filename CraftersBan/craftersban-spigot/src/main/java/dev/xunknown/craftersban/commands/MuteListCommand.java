@@ -81,7 +81,7 @@ public class MuteListCommand implements CommandExecutor {
 
         } catch (Exception e) {
             messageManager.sendComponent(sender, "errors.database-error");
-            plugin.getLogger().severe("Error al consultar mutelist: " + e.getMessage());
+            plugin.getLogger().severe("Failed to query mutelist: " + e.getMessage());
         }
 
         return true;

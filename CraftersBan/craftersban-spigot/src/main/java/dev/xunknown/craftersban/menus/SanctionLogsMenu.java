@@ -49,7 +49,7 @@ public class SanctionLogsMenu implements InventoryHolder {
             return;
         }
 
-        String titleRaw = config.getString("title", "<dark_gray>Historial de <red>%craftersban_player%")
+        String titleRaw = config.getString("title", "&8History of &c%craftersban_player%")
                 .replace("%craftersban_player%", targetName)
                 .replace("%craftersban_page%", String.valueOf(page));
         Component title = plugin.getMessageManager().parseComponent(titleRaw);
@@ -88,7 +88,7 @@ public class SanctionLogsMenu implements InventoryHolder {
                 ItemStack info = new ItemStack(mat);
                 ItemMeta meta = info.getItemMeta();
                 if (meta != null) {
-                    String name = config.getString("items.info.name", "<yellow>Estadísticas").replace("%craftersban_player%", targetName);
+                    String name = config.getString("items.info.name", "&eStatistics of &b%craftersban_player%").replace("%craftersban_player%", targetName);
                     meta.displayName(plugin.getMessageManager().parseComponent(name));
                     
                     int warns    = plugin.getPunishmentRepository().countPlayerPunishments(targetUuid, dev.xunknown.craftersban.api.models.PunishmentType.WARN);
@@ -173,7 +173,7 @@ public class SanctionLogsMenu implements InventoryHolder {
             ItemMeta pMeta = pItem.getItemMeta();
             if (pMeta != null) {
                 String nameRaw = config.getString(path + ".name", "<red>" + typeStr + " #%craftersban_id%")
-                        .replace("%craftersban_id%", String.valueOf(p.getId()));
+                        .replace("%craftersban_id%", String.valueOf(p.getTypeId() > 0 ? p.getTypeId() : p.getId()));
                 pMeta.displayName(plugin.getMessageManager().parseComponent(nameRaw));
                 
                 String expires = p.isPermanent() ? "Permanent" : TimeFormatter.formatDate(p.getEnd());

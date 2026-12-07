@@ -33,13 +33,20 @@ public class HistoryCommand implements CommandExecutor {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
 
-        // PASO 1 — Verificar args y permiso
+        if (!sender.hasPermission("craftersban.history") && !sender.hasPermission("craftersban.admin")) {
+            messageManager.sendComponent(sender, "errors.no-permission");
+            return true;
+        }
+
         if (args.length < 1) {
             messageManager.sendComponent(sender, "errors.usage-history");
             return true;
         }
 
-        if (!sender.hasPermission("craftersban.history")) {
+        String targetNameCheck = args[0];
+        if (!targetNameCheck.equalsIgnoreCase(sender.getName())
+                && !sender.hasPermission("craftersban.history.others")
+                && !sender.hasPermission("craftersban.admin")) {
             messageManager.sendComponent(sender, "errors.no-permission");
             return true;
         }

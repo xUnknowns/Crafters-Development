@@ -30,13 +30,15 @@ public class UnwarnCommand implements CommandExecutor {
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
-        if (args.length < 1) {
-            messageManager.sendComponent(sender, "errors.usage-unwarn");
+        if (!sender.hasPermission("craftersban.unwarn")
+                && !sender.hasPermission("craftersban.removewarn")
+                && !sender.hasPermission("craftersban.admin")) {
+            messageManager.sendComponent(sender, "errors.no-permission");
             return true;
         }
 
-        if (!sender.hasPermission("craftersban.unwarn")) {
-            messageManager.sendComponent(sender, "errors.no-permission");
+        if (args.length < 1) {
+            messageManager.sendComponent(sender, "errors.usage-unwarn");
             return true;
         }
 

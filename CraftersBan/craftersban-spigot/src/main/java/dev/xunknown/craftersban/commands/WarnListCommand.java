@@ -76,7 +76,7 @@ public class WarnListCommand implements CommandExecutor {
 
         } catch (Exception e) {
             messageManager.sendComponent(sender, "errors.database-error");
-            plugin.getLogger().severe("Error al consultar warnlist: " + e.getMessage());
+            plugin.getLogger().severe("Failed to query warnlist: " + e.getMessage());
         }
 
         return true;

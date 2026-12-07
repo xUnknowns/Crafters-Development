@@ -10,6 +10,7 @@ import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.util.Collection;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 import net.md_5.bungee.api.config.ServerInfo;
 import net.md_5.bungee.api.connection.ProxiedPlayer;
 import net.md_5.bungee.api.connection.Server;
@@ -18,6 +19,7 @@ import net.md_5.bungee.api.event.PluginMessageEvent;
 import net.md_5.bungee.api.event.ServerConnectEvent;
 import net.md_5.bungee.api.plugin.Listener;
 import net.md_5.bungee.api.plugin.Plugin;
+import net.md_5.bungee.api.scheduler.ScheduledTask;
 import net.md_5.bungee.event.EventHandler;
 
 /**
@@ -37,6 +39,7 @@ import net.md_5.bungee.event.EventHandler;
  */
 public class CraftersBanBungeeBootstrap extends Plugin implements Listener {
     private ProxyCoordinator coordinator;
+    private ScheduledTask telemetryTask;
 
     @Override
     public void onEnable() {
@@ -70,10 +73,16 @@ public class CraftersBanBungeeBootstrap extends Plugin implements Listener {
 
         getProxy().registerChannel(NetworkPayload.CHANNEL);
         getProxy().getPluginManager().registerListener(this, this);
+        telemetryTask = getProxy().getScheduler().schedule(
+            this, () -> coordinator.refreshTelemetry(), 5, 5, TimeUnit.MINUTES);
     }
 
     @Override
     public void onDisable() {
+        if (telemetryTask != null) {
+            telemetryTask.cancel();
+            telemetryTask = null;
+        }
         getProxy().unregisterChannel(NetworkPayload.CHANNEL);
         if (coordinator != null) {
             coordinator.disable();

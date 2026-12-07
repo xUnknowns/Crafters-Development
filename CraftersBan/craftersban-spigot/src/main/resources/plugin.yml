@@ -4,93 +4,162 @@ version: "3.0"
 api-version: "1.13"
 author: xUnknown
 description: A comprehensive punishment plugin for Minecraft servers
-website: https://craftersdevelopment.pages.dev/
+website: https://craftersdevelopment.ripdeath56.workers.dev/
 
 depend: [CraftersGate]
 softdepend: [LuckPerms, Vault, PlaceholderAPI]
 
 commands:
   ban:
-    description: Ban a player
+    description: Ban a player permanently or temporarily
+    permission: craftersban.ban
+    usage: /ban [-s] <player> [duration] [reason]
   ipban:
-    description: Ban an IP
+    description: Ban a player's IP address
+    permission: craftersban.ipban
+    usage: /ipban [-s] <player|IP> [duration] [reason]
   mute:
-    description: Mute a player
+    description: Mute a player permanently or temporarily
+    permission: craftersban.mute
+    usage: /mute [-s] <player> [duration] [reason]
   ipmute:
-    description: Mute an IP
+    description: Mute a player's IP address
+    permission: craftersban.ipmute
+    usage: /ipmute [-s] <player|IP> [duration] [reason]
   kick:
-    description: Kick a player
+    description: Kick a player from the server
+    permission: craftersban.kick
+    usage: /kick [-s] <player> [reason]
   warn:
-    description: Warn a player
+    description: Issue a warning to a player
+    permission: craftersban.warn
+    usage: /warn [-s] <player> [duration] [reason]
   unban:
-    description: Unban a player
+    description: Unban a player or IP address
+    permission: craftersban.unban
+    usage: /unban <player|IP>
   unmute:
-    description: Unmute a player
+    description: Unmute a player or IP address
+    permission: craftersban.unmute
+    usage: /unmute <player|IP>
   unwarn:
-    description: Remove a warning
+    description: Remove a warning from a player
+    permission: craftersban.unwarn
     usage: /unwarn <player> [ID]
   removewarn:
     description: Remove a warning by ID
-    usage: /removewarn <ID>
-
-
+    permission: craftersban.unwarn
+    usage: /removewarn <player> [ID]
   history:
-    description: Show punishment history
+    description: View punishment history for a player
+    permission: craftersban.history
+    usage: /history <player> [page]
   banlist:
-    description: List of banned players
+    description: List active bans
+    permission: craftersban.banlist
+    usage: /banlist [page]
   mutelist:
-    description: List of muted players
+    description: List active mutes
+    permission: craftersban.mutelist
+    usage: /mutelist [page]
   warnlist:
-    description: List of warned players
+    description: List active warnings
+    permission: craftersban.warnlist
+    usage: /warnlist [page]
   checkban:
-    description: Check ban status
+    description: Check active ban status for a player or IP
+    permission: craftersban.checkban
+    usage: /checkban <player|IP>
   checkmute:
-    description: Check mute status
+    description: Check active mute status for a player or IP
+    permission: craftersban.checkmute
+    usage: /checkmute <player|IP>
   checkwarn:
-    description: Check warnings
+    description: Check active warnings for a player
+    permission: craftersban.checkwarn
+    usage: /checkwarn <player> [page]
   alts:
-    description: Show alternative accounts
+    description: Inspect alternate accounts sharing IPs
+    permission: craftersban.alts
+    usage: /alts <player>
   geoip:
-    description: Show IP geolocation
+    description: Look up IP geolocation information for a player
+    permission: craftersban.geoip
+    usage: /geoip <player>
   lastuuid:
-    description: Show last UUID
+    description: Show last recorded UUID for a player
+    permission: craftersban.lastuuid
+    usage: /lastuuid <player>
   punish:
-    description: Open punishment menu
+    description: Apply an escalation track or punishment template
+    permission: craftersban.punish
+    usage: /punish <player> <track>
   lockdown:
-    description: Toggle lockdown mode
+    description: Toggle server or network lockdown mode
+    permission: craftersban.lockdown
+    usage: /lockdown [reason] [server:<name>|*]
   mutechat:
-    description: Mute chat
-  craftersbanadmin:
-    description: Administrative command
-  help:
-    description: Show plugin help
+    description: Toggle global chat mute
+    permission: craftersban.mutechat
+    usage: /mutechat
   shadowban:
-    description: Aplicar o remover un castigo silencioso
+    description: Toggle silent shadowban on a player
+    permission: craftersban.shadowban
+    usage: /shadowban <player>
   rollback:
-    description: Rollback shadow bans
-    usage: /<command> <jugador>
+    description: Revert punishments issued by a staff member
+    permission: craftersban.rollback
+    usage: /rollback <staff> <duration>
   sanctionlogs:
-    description: Ver historial de sanciones (GUI)
-    usage: /<command> <jugador>
+    description: View punishment history in an interactive GUI
+    permission: craftersban.logs.gui
+    usage: /sanctionlogs <player> [page]
   log:
-    description: Ver historial de sanciones (Chat)
-    usage: /<command> <jugador> [pagina]
+    description: View interactive paginated punishment logs in chat
+    permission: craftersban.logs.chat
+    usage: /log <player> [page]
+  help:
+    description: Show CraftersBan command help
+    permission: craftersban.help
+    usage: /help
   craftersban:
-    description: Main plugin command
+    description: CraftersBan administration command
+    permission: craftersban.admin.use
+    usage: /craftersban <reload|info|version|help|import|reset-database>
+  craftersbanadmin:
+    description: CraftersBan administration command
+    permission: craftersban.admin.use
+    usage: /craftersbanadmin <reload|info|version|help|import|reset-database>
 
 permissions:
   craftersban.ban:
-    description: Permite usar /ban
+    description: Allows using /ban
+    default: op
+  craftersban.ban.permanent:
+    description: Allows applying permanent bans
     default: op
   craftersban.ipban:
-    description: Allows IP banning
+    description: Allows using /ipban
     default: op
+  craftersban.ban.ip:
+    description: Alias permission for /ipban
+    default: op
+    children:
+      craftersban.ipban: true
   craftersban.mute:
-    description: Allows muting players
+    description: Allows using /mute
+    default: op
+  craftersban.mute.permanent:
+    description: Allows applying permanent mutes
     default: op
   craftersban.ipmute:
-    description: Allows IP muting
+    description: Allows using /ipmute
     default: op
+  craftersban.mute.ip:
+    description: Alias permission for /ipmute
+    default: op
+    children:
+      craftersban.ipmute: true
   craftersban.kick:
     description: Allows kicking players
     default: op
@@ -98,61 +167,47 @@ permissions:
     description: Allows warning players
     default: op
   craftersban.unban:
-    description: Allows unbanning players
+    description: Allows unbanning players or IPs
     default: op
   craftersban.unmute:
-    description: Allows unmuting players
+    description: Allows unmuting players or IPs
     default: op
   craftersban.unwarn:
     description: Allows removing warnings
     default: op
-  craftersban.bypass:
-    description: Can punish players with craftersban.player.protect (not list-protected)
-    default: false
-  craftersban.bypass.protection:
-    description: Can punish players in the protected-players list
-    default: false
-  craftersban.ban.permanent:
-    description: Allows applying permanent bans
+  craftersban.removewarn:
+    description: Alias permission for /removewarn
     default: op
-  craftersban.ban.ip:
-    description: Allows IP banning players
-    default: op
-  craftersban.mute.permanent:
-    description: Allows applying permanent mutes
-    default: op
-  craftersban.mute.ip:
-    description: Allows IP muting players
-    default: op
+    children:
+      craftersban.unwarn: true
   craftersban.silent:
-    description: Allows using -s flag for silent punishments
+    description: Allows using the -s silent flag on punishments
     default: op
   craftersban.player.protect:
-    description: Player cannot be punished by staff without craftersban.bypass
+    description: Prevents staff without bypass permission from punishing this player
     default: false
   craftersban.bypass:
-    description: Can punish players with craftersban.player.protect (not list-protected)
+    description: Can punish players with craftersban.player.protect
     default: false
   craftersban.bypass.protection:
-    description: Can punish players in the protected-players list
+    description: Can punish players listed under protected-players
     default: false
   craftersban.history:
-    description: Can view own punishment history
-    default: true
+    description: Allows viewing own punishment history
+    default: op
   craftersban.history.others:
-    description: Can view other players' punishment history
+    description: Allows viewing other players' punishment history
     default: op
-  craftersban.lockdown.bypass:
-    description: Can bypass lockdown and join anyway
-    default: op
+    children:
+      craftersban.history: true
   craftersban.banlist:
-    description: Allows viewing ban list
+    description: Allows viewing active bans
     default: op
   craftersban.mutelist:
-    description: Allows viewing mute list
+    description: Allows viewing active mutes
     default: op
   craftersban.warnlist:
-    description: Allows viewing warning list
+    description: Allows viewing active warnings
     default: op
   craftersban.checkban:
     description: Allows checking ban status
@@ -164,48 +219,102 @@ permissions:
     description: Allows checking warnings
     default: op
   craftersban.alts:
-    description: Allows checking alternative accounts
+    description: Allows checking alternate accounts
     default: op
   craftersban.geoip:
     description: Allows checking IP geolocation
     default: op
   craftersban.lastuuid:
-    description: Allows checking last UUID
+    description: Allows looking up a player's last UUID
     default: op
   craftersban.punish:
-    description: Allows opening punishment menu
+    description: Allows using escalation tracks (/punish)
     default: op
   craftersban.lockdown:
-    description: Allows managing lockdown mode
+    description: Allows toggling lockdown mode
     default: op
-  craftersban.clearchat:
-    description: Allows clearing chat
+  craftersban.lockdown.bypass:
+    description: Allows joining while lockdown mode is active
     default: op
   craftersban.mutechat:
-    description: Allows muting chat
+    description: Allows toggling global chat mute
+    default: op
+  craftersban.chat.bypass:
+    description: Allows bypassing muted chat and chat filter restrictions
+    default: op
+  craftersban.shadowban:
+    description: Allows applying and removing shadowbans
+    default: op
+  craftersban.rollback:
+    description: Allows rolling back staff punishments
+    default: op
+  craftersban.logs.gui:
+    description: Allows using /sanctionlogs GUI
+    default: op
+  craftersban.logs.chat:
+    description: Allows using /log chat viewer
     default: op
   craftersban.notify:
-    description: Receive notifications about punishments
+    description: Receives staff punishment notifications
     default: op
   craftersban.help:
-    description: View plugin help
-    default: true
-  craftersban.admin:
-    description: Administrative permissions for CraftersBan
+    description: Allows viewing CraftersBan help (/help)
+    default: op
+  craftersban.admin.use:
+    description: Base permission required to invoke /craftersban and /craftersbanadmin
+    default: op
+  craftersban.admin.help:
+    description: Allows viewing admin help under /craftersban
     default: op
     children:
+      craftersban.admin.use: true
+      craftersban.help: true
+  craftersban.admin.reload:
+    description: Allows reloading CraftersBan configuration (/craftersban reload)
+    default: op
+    children:
+      craftersban.admin.use: true
+  craftersban.admin.info:
+    description: Allows inspecting CraftersBan status (/craftersban info)
+    default: op
+    children:
+      craftersban.admin.use: true
+  craftersban.admin.import:
+    description: Allows running /craftersban import
+    default: op
+    children:
+      craftersban.admin.use: true
+  craftersban.admin.reset:
+    description: Allows resetting the database from console (/craftersban reset-database)
+    default: op
+    children:
+      craftersban.admin.use: true
+  craftersban.admin:
+    description: Full administrative permissions for CraftersBan
+    default: op
+    children:
+      craftersban.admin.use: true
+      craftersban.admin.help: true
+      craftersban.admin.reload: true
+      craftersban.admin.info: true
+      craftersban.admin.import: true
+      craftersban.admin.reset: true
       craftersban.ban: true
       craftersban.ban.permanent: true
       craftersban.ipban: true
+      craftersban.ban.ip: true
       craftersban.mute: true
       craftersban.mute.permanent: true
       craftersban.ipmute: true
+      craftersban.mute.ip: true
       craftersban.kick: true
       craftersban.warn: true
       craftersban.unban: true
       craftersban.unmute: true
       craftersban.unwarn: true
+      craftersban.removewarn: true
       craftersban.history: true
+      craftersban.history.others: true
       craftersban.banlist: true
       craftersban.mutelist: true
       craftersban.warnlist: true
@@ -217,16 +326,15 @@ permissions:
       craftersban.lastuuid: true
       craftersban.punish: true
       craftersban.lockdown: true
-      craftersban.clearchat: true
+      craftersban.lockdown.bypass: true
       craftersban.mutechat: true
+      craftersban.chat.bypass: true
+      craftersban.shadowban: true
+      craftersban.rollback: true
+      craftersban.logs.gui: true
+      craftersban.logs.chat: true
       craftersban.notify: true
       craftersban.help: true
       craftersban.silent: true
+      craftersban.bypass: true
       craftersban.bypass.protection: true
-
-  craftersban.logs.gui:
-    description: Permite usar /sanctionlogs
-    default: op
-  craftersban.logs.chat:
-    description: Permite usar /log
-    default: op

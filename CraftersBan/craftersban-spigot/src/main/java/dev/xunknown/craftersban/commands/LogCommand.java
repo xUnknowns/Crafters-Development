@@ -35,8 +35,8 @@ public class LogCommand implements CommandExecutor {
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
-        if (!sender.hasPermission("craftersban.logs.chat")) {
-            plugin.getMessageManager().send(sender, "errors.no-permission");
+        if (!sender.hasPermission("craftersban.logs.chat") && !sender.hasPermission("craftersban.admin")) {
+            plugin.getMessageManager().sendComponent(sender, "errors.no-permission");
             return true;
         }
 

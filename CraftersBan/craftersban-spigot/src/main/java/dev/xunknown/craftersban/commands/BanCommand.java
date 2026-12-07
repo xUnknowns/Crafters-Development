@@ -50,6 +50,11 @@ public class BanCommand implements CommandExecutor {
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        if (!sender.hasPermission("craftersban.ban") && !sender.hasPermission("craftersban.admin")) {
+            messageManager.sendComponent(sender, "errors.no-permission");
+            return true;
+        }
+
         // ── 1. Parse flags ────────────────────────────────────────────────
         boolean silent = false;
         int argOffset = 0;
@@ -60,11 +65,6 @@ public class BanCommand implements CommandExecutor {
 
         if (args.length - argOffset < 1) {
             messageManager.sendComponent(sender, "errors.usage-ban");
-            return true;
-        }
-
-        if (!sender.hasPermission("craftersban.ban")) {
-            messageManager.sendComponent(sender, "errors.no-permission");
             return true;
         }
 

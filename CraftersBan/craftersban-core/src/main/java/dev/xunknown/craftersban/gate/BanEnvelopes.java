@@ -98,6 +98,15 @@ public final class BanEnvelopes {
                 .with(GateArg.of(telemetryEnabled ? 1L : 0L));
     }
 
+    /** Consolidated satellite heartbeat packet consumed by CraftersGate telemetry. */
+    public static GateEnvelope telemetryStatus(String version, boolean installed, boolean enabled) {
+        return GateEnvelope.of(GateWire.EventKind.TELEMETRY_STATUS, ZERO_UUID)
+                .with(GateArg.text("CraftersBan"))
+                .with(GateArg.text(nonNull(version)))
+                .with(GateArg.of(installed ? 1L : 0L))
+                .with(GateArg.of(enabled ? 1L : 0L));
+    }
+
     public static GateEnvelope storeConfig(
             int backend,
             String host,

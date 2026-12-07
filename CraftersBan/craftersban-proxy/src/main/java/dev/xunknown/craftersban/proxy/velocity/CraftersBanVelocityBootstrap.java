@@ -15,6 +15,7 @@ import com.velocitypowered.api.proxy.ServerConnection;
 import com.velocitypowered.api.proxy.messages.ChannelIdentifier;
 import com.velocitypowered.api.proxy.messages.MinecraftChannelIdentifier;
 import com.velocitypowered.api.proxy.server.RegisteredServer;
+import com.velocitypowered.api.scheduler.ScheduledTask;
 import dev.xunknown.craftersban.api.models.Punishment;
 import dev.xunknown.craftersban.network.NetworkCodec;
 import dev.xunknown.craftersban.network.NetworkPayload;
@@ -25,6 +26,7 @@ import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 import java.nio.file.Path;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.slf4j.Logger;
@@ -57,6 +59,7 @@ public class CraftersBanVelocityBootstrap {
     private final Path dataDirectory;
     private final ChannelIdentifier channelIdentifier;
     private ProxyCoordinator coordinator;
+    private ScheduledTask telemetryTask;
 
     public CraftersBanVelocityBootstrap(ProxyServer proxyServer, Logger logger, @DataDirectory Path dataDirectory) {
         this.proxyServer       = proxyServer;
@@ -98,6 +101,10 @@ public class CraftersBanVelocityBootstrap {
         }
 
         proxyServer.getChannelRegistrar().register(channelIdentifier);
+        telemetryTask = proxyServer.getScheduler()
+            .buildTask(this, () -> coordinator.refreshTelemetry())
+            .repeat(5, TimeUnit.MINUTES)
+            .schedule();
     }
 
     // ── Plugin messaging handler ───────────────────────────────────────────
@@ -230,6 +237,10 @@ public class CraftersBanVelocityBootstrap {
 
     @Subscribe
     public void onProxyShutdown(ProxyShutdownEvent event) {
+        if (telemetryTask != null) {
+            telemetryTask.cancel();
+            telemetryTask = null;
+        }
         proxyServer.getChannelRegistrar().unregister(channelIdentifier);
         if (coordinator != null) {
             coordinator.disable();
