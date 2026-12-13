@@ -1,11 +1,20 @@
-All Rights Reserved
+All Rights Reserved License
 
 Copyright (c) 2026 Crafters Developments
 
-All rights reserved. No part of this software may be used, reproduced, copied, modified, adapted, translated, compiled, distributed, transmitted, displayed, published, or broadcast without the prior written permission of Crafters Developments.
+All rights reserved.
 
-Viewing or forking this repository on GitHub is permitted solely in accordance with GitHub's Terms of Service and does not grant any license or right to execute, compile, deploy, or create derivative works from this software.
+1. Granted Permissions (Official Binaries)
+Crafters Developments grants you a free, worldwide, non-exclusive, revocable license to:
+- Download the official compiled binary files (.jar) directly from our authorized distribution channels (our official website, Modrinth, SpigotMC, and Bukkit).
+- Share and redistribute the unmodified official binary files with others, provided no fee is charged.
+- Execute and deploy the unmodified official plugins freely on any Minecraft server or network, including commercial and monetized servers.
 
-This software is protected by copyright and other applicable intellectual property laws. Unauthorized use, redistribution, or creation of derivative works is strictly prohibited.
+2. Strict Restrictions (Source Code & Ownership)
+Except as expressly permitted in Section 1, no part of this software or its source code may be used, reproduced, copied, decompiled, reverse-engineered, modified, adapted, translated, compiled, rebranded, sold, sublicensed, or used to create derivative works without the prior written permission of Crafters Developments. You may not claim ownership or authorship over any part of this software.
 
-Crafters Developments reserves all rights not expressly granted herein.
+3. GitHub Repository Notice
+Viewing or forking this repository on GitHub is permitted solely in accordance with GitHub's Terms of Service and does not grant any license or right to compile, modify, distribute, or create derivative works from the source code.
+
+4. Reservation of Rights
+This software is protected by copyright and other applicable international intellectual property laws. Unauthorized use, modification, sale, or creation of derivative works is strictly prohibited. Crafters Developments reserves all rights not expressly granted herein.
