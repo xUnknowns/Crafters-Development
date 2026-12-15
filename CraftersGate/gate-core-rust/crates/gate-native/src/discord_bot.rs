@@ -590,23 +590,25 @@ async fn on_gateway_dispatch(
                 .and_then(Value::as_str)
                 .map(str::to_owned);
         }
-        if !*commands_synced {
-            if let Some(ref aid) = *active_app_id {
-                let (c, a, cmds) = (shared.client, shared.auth, shared.commands);
-                let gid = &shared.cfg.guild_id;
-                *commands_synced = register_guild_commands(c, a, aid, gid, cmds).await;
-            }
+        if let Some(aid) = active_app_id.as_deref().filter(|_| !*commands_synced) {
+            let (c, a, cmds) = (shared.client, shared.auth, shared.commands);
+            let gid = &shared.cfg.guild_id;
+            *commands_synced = register_guild_commands(c, a, aid, gid, cmds).await;
         }
-    } else if event_name == "INTERACTION_CREATE" {
-        if let Some(data) = payload.get("d").cloned() {
-            let c = shared.client.clone();
-            let bot_cfg = shared.cfg.clone();
-            let routing = shared.routing.clone();
-            let fallback_aid = active_app_id.clone();
-            tokio::spawn(async move {
-                handle_interaction(c, bot_cfg, routing, fallback_aid, data).await;
-            });
-        }
+        return;
+    }
+
+    if event_name == "INTERACTION_CREATE" {
+        let Some(data) = payload.get("d").cloned() else {
+            return;
+        };
+        let c = shared.client.clone();
+        let bot_cfg = shared.cfg.clone();
+        let routing = shared.routing.clone();
+        let fallback_aid = active_app_id.clone();
+        tokio::spawn(async move {
+            handle_interaction(c, bot_cfg, routing, fallback_aid, data).await;
+        });
     }
 }
 
@@ -768,9 +770,8 @@ async fn send_immediate_ephemeral(
     interaction_token: &str,
     content: &str,
 ) {
-    let url = format!(
-        "{DISCORD_API_BASE}/interactions/{interaction_id}/{interaction_token}/callback"
-    );
+    let url =
+        format!("{DISCORD_API_BASE}/interactions/{interaction_id}/{interaction_token}/callback");
     let body = json!({
         "type": 4,
         "data": {
@@ -787,9 +788,8 @@ async fn send_deferred_ack(
     interaction_token: &str,
     ephemeral: bool,
 ) -> bool {
-    let url = format!(
-        "{DISCORD_API_BASE}/interactions/{interaction_id}/{interaction_token}/callback"
-    );
+    let url =
+        format!("{DISCORD_API_BASE}/interactions/{interaction_id}/{interaction_token}/callback");
     let flags = if ephemeral { 64 } else { 0 };
     let body = json!({
         "type": 5,
@@ -809,9 +809,8 @@ async fn edit_interaction_embed(
     interaction_token: &str,
     embed: Value,
 ) {
-    let url = format!(
-        "{DISCORD_API_BASE}/webhooks/{app_id}/{interaction_token}/messages/@original"
-    );
+    let url =
+        format!("{DISCORD_API_BASE}/webhooks/{app_id}/{interaction_token}/messages/@original");
     let body = json!({ "embeds": [embed] });
     let _ = client.patch(url).json(&body).send().await;
 }
@@ -865,12 +864,18 @@ async fn handle_interaction(
         return;
     };
 
-    let guild_id = payload.get("guild_id").and_then(Value::as_str).unwrap_or("");
+    let guild_id = payload
+        .get("guild_id")
+        .and_then(Value::as_str)
+        .unwrap_or("");
     if guild_id != cfg.guild_id.trim() {
         return;
     }
 
-    let channel_id = payload.get("channel_id").and_then(Value::as_str).unwrap_or("");
+    let channel_id = payload
+        .get("channel_id")
+        .and_then(Value::as_str)
+        .unwrap_or("");
     let Some(cmd_data) = payload.get("data") else {
         return;
     };
@@ -982,8 +987,8 @@ fn format_duration_text(cfg: &DiscordBotConfig, duration: i64) -> String {
 async fn resolve_player_uuid(store: &Store, target: &str) -> Option<(Uuid, String, String)> {
     if let Ok(uuid) = Uuid::parse_str(target) {
         let subject = Subject::from_bytes(*uuid.as_bytes());
-        let env = Envelope::new(0, event::PLAYER_GET_DATA, subject)
-            .with_arg(Arg::Text(String::new()));
+        let env =
+            Envelope::new(0, event::PLAYER_GET_DATA, subject).with_arg(Arg::Text(String::new()));
         let dec = gate_store::ban::handle(store, &env).await;
         let name = dec
             .effects
@@ -1308,7 +1313,11 @@ async fn execute_ban(
         .with_arg(Arg::Text(String::new()))
         .with_arg(Arg::Int(now));
     let existing = gate_store::ban::handle(store, &check_env).await;
-    if existing.effects.iter().any(|e| e.kind == ban::effect::PUNISHMENT_RECORD) {
+    if existing
+        .effects
+        .iter()
+        .any(|e| e.kind == ban::effect::PUNISHMENT_RECORD)
+    {
         let fb = "Player **%player%** is already banned.";
         let pairs = [("%player%", real_name)];
         let msg = render_msg(cfg, "already-banned", fb, &pairs);
