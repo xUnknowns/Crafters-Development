@@ -161,7 +161,8 @@ pub(crate) fn poll_actions(seq: u64) -> Decision {
         .unwrap_or_else(|poisoned| poisoned.into_inner());
     let mut decision = Decision::allow(seq);
     while let Some(item) = guard.pop_front() {
-        let eff = Effect::new(ban::effect::DISCORD_ACTION).with_arg(Arg::Text(item));
+        let arg = Arg::Text(item);
+        let eff = Effect::new(ban::effect::DISCORD_ACTION).with_arg(arg);
         decision = decision.with_effect(eff);
     }
     decision
@@ -193,10 +194,11 @@ pub(crate) fn configure_from_envelope(envelope: &Envelope) -> Decision {
     let mut cfg: DiscordBotConfig = match serde_json::from_str(raw_json) {
         Ok(parsed) => parsed,
         Err(err) => {
-            return Decision::deny(seq, "ban.discord-invalid-config").with_effect(ban::failure(
+            let fail = ban::failure(
                 "ban.discord-invalid-config",
                 &format!("Invalid discord-bot config JSON: {err}"),
-            ));
+            );
+            return Decision::deny(seq, "ban.discord-invalid-config").with_effect(fail);
         }
     };
     if cfg.server_name.trim().is_empty() && !server_name.trim().is_empty() {
@@ -233,7 +235,8 @@ pub(crate) fn configure_from_envelope(envelope: &Envelope) -> Decision {
         && !cfg.guild_id.contains("YOUR_SERVER_ID");
 
     if !token_valid {
-        return Decision::allow(seq).with_effect(ban::ack("ban.discord-bot-disabled", 0, 0));
+        let ack = ban::ack("ban.discord-bot-disabled", 0, 0);
+        return Decision::allow(seq).with_effect(ack);
     }
 
     let (tx, rx) = watch::channel(false);
@@ -249,11 +252,17 @@ pub(crate) fn configure_from_envelope(envelope: &Envelope) -> Decision {
         run_bot_supervisor(cfg, generation, rx).await;
     });
 
-    Decision::allow(seq).with_effect(ban::ack("ban.discord-bot-started", 1, 0))
+    let ack = ban::ack("ban.discord-bot-started", 1, 0);
+    Decision::allow(seq).with_effect(ack)
 }
 
 fn sanitize_cmd_name(raw: &str, fallback: &str) -> String {
-    let source = if raw.trim().is_empty() { fallback } else { raw.trim() };
+    let trimmed = raw.trim();
+    let source = if trimmed.is_empty() {
+        fallback
+    } else {
+        trimmed
+    };
     let cleaned: String = source
         .to_lowercase()
         .chars()
@@ -291,6 +300,12 @@ fn render_placeholders(template: &str, pairs: &[(&str, String)]) -> String {
     out
 }
 
+fn first_snap(dec: &Decision) -> Option<PunishmentSnapshot> {
+    dec.effects
+        .iter()
+        .find_map(PunishmentSnapshot::from_effect)
+}
+
 fn render_status_text(cfg: &DiscordBotConfig) -> String {
     let raw = if cfg.status.text.trim().is_empty() {
         "%online% players"
@@ -302,14 +317,19 @@ fn render_status_text(cfg: &DiscordBotConfig) -> String {
     } else {
         cfg.server_name.as_str()
     };
+    let online = LIVE_ONLINE_PLAYERS.load(Ordering::Relaxed).to_string();
+    let max_p = LIVE_MAX_PLAYERS.load(Ordering::Relaxed).to_string();
+    let total_b = LIVE_TOTAL_BANS.load(Ordering::Relaxed).to_string();
+    let active_b = LIVE_ACTIVE_BANS.load(Ordering::Relaxed).to_string();
+    let total_s = LIVE_TOTAL_SANCTIONS.load(Ordering::Relaxed).to_string();
     render_placeholders(
         raw,
         &[
-            ("%online%", LIVE_ONLINE_PLAYERS.load(Ordering::Relaxed).to_string()),
-            ("%max_players%", LIVE_MAX_PLAYERS.load(Ordering::Relaxed).to_string()),
-            ("%total_bans%", LIVE_TOTAL_BANS.load(Ordering::Relaxed).to_string()),
-            ("%active_bans%", LIVE_ACTIVE_BANS.load(Ordering::Relaxed).to_string()),
-            ("%total_sanctions%", LIVE_TOTAL_SANCTIONS.load(Ordering::Relaxed).to_string()),
+            ("%online%", online),
+            ("%max_players%", max_p),
+            ("%total_bans%", total_b),
+            ("%active_bans%", active_b),
+            ("%total_sanctions%", total_s),
             ("%server%", server.to_owned()),
         ],
     )
@@ -554,7 +574,8 @@ async fn run_gateway_session(
     };
     let (mut write, mut read) = ws_stream.split();
 
-    let hello_interval_ms = match tokio::time::timeout(Duration::from_secs(10), read.next()).await {
+    let first_frame = tokio::time::timeout(Duration::from_secs(10), read.next()).await;
+    let hello_interval_ms = match first_frame {
         Ok(Some(Ok(Message::Text(txt)))) => serde_json::from_str::<Value>(&txt)
             .ok()
             .and_then(|v| v.get("d")?.get("heartbeat_interval")?.as_u64())
@@ -894,13 +915,21 @@ async fn handle_interaction(
         .and_then(Value::as_str)
         .unwrap_or("DiscordUser");
 
-    if !send_deferred_ack(&client, interaction_id, interaction_token, cmd_cfg.ephemeral).await {
+    let deferred = send_deferred_ack(
+        &client,
+        interaction_id,
+        interaction_token,
+        cmd_cfg.ephemeral,
+    )
+    .await;
+    if !deferred {
         return;
     }
 
     let (_, store_opt) = crate::ban_runtime_and_store();
     let Some(store) = store_opt else {
-        let err_embed = error_embed(msg_template(&cfg, "database-offline", "Database is offline."));
+        let offline_msg = msg_template(&cfg, "database-offline", "Database is offline.");
+        let err_embed = error_embed(offline_msg);
         edit_interaction_embed(&client, &app_id, interaction_token, err_embed).await;
         return;
     };
@@ -1004,7 +1033,7 @@ async fn execute_checkban(store: &Store, cfg: &DiscordBotConfig, data: &Value) -
             .with_arg(Arg::Text(target.to_owned()))
             .with_arg(Arg::Int(now));
         let dec = gate_store::ban::handle(store, &env).await;
-        (target.to_owned(), dec.effects.iter().find_map(PunishmentSnapshot::from_effect))
+        (target.to_owned(), first_snap(&dec))
     } else {
         let Some((uuid, real_name, _)) = resolve_player_uuid(store, target).await else {
             return player_not_found_embed(cfg, target);
@@ -1015,7 +1044,7 @@ async fn execute_checkban(store: &Store, cfg: &DiscordBotConfig, data: &Value) -
             .with_arg(Arg::Text(String::new()))
             .with_arg(Arg::Int(now));
         let ban_dec = gate_store::ban::handle(store, &ban_env).await;
-        let found = ban_dec.effects.iter().find_map(PunishmentSnapshot::from_effect);
+        let found = first_snap(&ban_dec);
         let resolved = if found.is_some() {
             found
         } else {
@@ -1023,11 +1052,8 @@ async fn execute_checkban(store: &Store, cfg: &DiscordBotConfig, data: &Value) -
                 .with_arg(Arg::Int(punishment_type::IP_BAN))
                 .with_arg(Arg::Text(String::new()))
                 .with_arg(Arg::Int(now));
-            gate_store::ban::handle(store, &ip_env)
-                .await
-                .effects
-                .iter()
-                .find_map(PunishmentSnapshot::from_effect)
+            let ip_dec = gate_store::ban::handle(store, &ip_env).await;
+            first_snap(&ip_dec)
         };
         (real_name, resolved)
     };
@@ -1164,7 +1190,11 @@ async fn execute_alts(store: &Store, cfg: &DiscordBotConfig, data: &Value) -> Va
     let (display_target, ip_opt) = if ban::is_valid_ip(target) {
         (target.to_owned(), Some(target.to_owned()))
     } else if let Some((_, real_name, last_ip)) = resolve_player_uuid(store, target).await {
-        let ip = if last_ip.is_empty() { None } else { Some(last_ip) };
+        let ip = if last_ip.is_empty() {
+            None
+        } else {
+            Some(last_ip)
+        };
         (real_name, ip)
     } else {
         return player_not_found_embed(cfg, target);
@@ -1182,7 +1212,8 @@ async fn execute_alts(store: &Store, cfg: &DiscordBotConfig, data: &Value) -> Va
         });
     };
 
-    let env = Envelope::new(0, event::PLAYER_ALTS, Subject::ZERO).with_arg(Arg::Text(ip));
+    let env = Envelope::new(0, event::PLAYER_ALTS, Subject::ZERO)
+        .with_arg(Arg::Text(ip));
     let dec = gate_store::ban::handle(store, &env).await;
     let mut accounts: Vec<String> = dec
         .effects
@@ -1318,7 +1349,7 @@ async fn execute_ban(
     }
     crate::invalidate_ban_caches();
 
-    let Some(snap) = applied.effects.iter().find_map(PunishmentSnapshot::from_effect) else {
+    let Some(snap) = first_snap(&applied) else {
         return error_embed("Ban applied without record payload.");
     };
 
@@ -1381,11 +1412,7 @@ async fn execute_unban(
             .with_arg(Arg::Text(target.to_owned()))
             .with_arg(Arg::Int(now));
         let dec = gate_store::ban::handle(store, &env).await;
-        (
-            target.to_owned(),
-            Subject::ZERO,
-            dec.effects.iter().find_map(PunishmentSnapshot::from_effect),
-        )
+        (target.to_owned(), Subject::ZERO, first_snap(&dec))
     } else {
         let Some((uuid, real_name, _)) = resolve_player_uuid(store, target).await else {
             return player_not_found_embed(cfg, target);
@@ -1396,7 +1423,7 @@ async fn execute_unban(
             .with_arg(Arg::Text(String::new()))
             .with_arg(Arg::Int(now));
         let ban_dec = gate_store::ban::handle(store, &ban_env).await;
-        let active_ban = ban_dec.effects.iter().find_map(PunishmentSnapshot::from_effect);
+        let active_ban = first_snap(&ban_dec);
         let resolved = if active_ban.is_some() {
             active_ban
         } else {
@@ -1404,11 +1431,8 @@ async fn execute_unban(
                 .with_arg(Arg::Int(punishment_type::IP_BAN))
                 .with_arg(Arg::Text(String::new()))
                 .with_arg(Arg::Int(now));
-            gate_store::ban::handle(store, &ip_env)
-                .await
-                .effects
-                .iter()
-                .find_map(PunishmentSnapshot::from_effect)
+            let ip_dec = gate_store::ban::handle(store, &ip_env).await;
+            first_snap(&ip_dec)
         };
         (real_name, subj, resolved)
     };
