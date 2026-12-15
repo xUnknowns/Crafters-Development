@@ -13,6 +13,7 @@ import com.craftersgate.plugin.actuator.effects.NoticeEffectHandler;
 import com.craftersgate.plugin.bus.BackendBus;
 import com.craftersgate.plugin.bus.BackendObservers;
 import com.craftersgate.plugin.bus.StaffCommandBridge;
+import com.craftersgate.plugin.natives.GateTelemetryConfig;
 import com.craftersgate.plugin.natives.GateTelemetryReporter;
 import com.craftersgate.plugin.natives.NativeGate;
 import com.craftersgate.plugin.natives.NativeLoader;
