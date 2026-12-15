@@ -46,21 +46,46 @@ public class CraftersBanPlaceholderExpansion extends PlaceholderExpansion {
 
     @Override
     public @Nullable String onRequest(OfflinePlayer player, @NotNull String params) {
-        // ─── Global Server Statistics (work without a player) ────────────────
-        if (params.equalsIgnoreCase("total_punishments") || params.equalsIgnoreCase("total_sanctions")) {
+        // ─── Global Server Statistics (work with or without a player) ───────────
+        String key = params.toLowerCase(java.util.Locale.ROOT);
+        if (key.equals("total_punishments") || key.equals("total_sanctions")) {
             return String.valueOf(db.countTotalPunishments());
         }
 
-        if (params.equalsIgnoreCase("total_perm_bans") || params.equalsIgnoreCase("total_permanent_bans")) {
+        if (key.equals("total_bans") || key.equals("server_bans") || key.equals("server_total_bans")) {
+            return String.valueOf(db.countTotalBans());
+        }
+
+        if (key.equals("total_active_bans") || key.equals("active_bans")) {
+            return String.valueOf(db.countTotalActiveBans());
+        }
+
+        if (key.equals("total_perm_bans") || key.equals("total_permanent_bans")) {
             return String.valueOf(db.countTotalPermanentBans());
         }
 
-        if (params.equalsIgnoreCase("total_temp_bans") || params.equalsIgnoreCase("total_temporary_bans")) {
+        if (key.equals("total_temp_bans") || key.equals("total_temporary_bans")) {
             return String.valueOf(db.countTotalTemporaryBans());
         }
 
-        if (params.equalsIgnoreCase("total_ip_bans") || params.equalsIgnoreCase("total_ipbans")) {
+        if (key.equals("total_ip_bans") || key.equals("total_ipbans")) {
             return String.valueOf(db.countTotalIpBans());
+        }
+
+        if (key.equals("total_mutes")) {
+            return String.valueOf(db.countTotalMutes());
+        }
+
+        if (key.equals("total_warns")) {
+            return String.valueOf(db.countTotalWarns());
+        }
+
+        if (key.equals("total_kicks")) {
+            return String.valueOf(db.countTotalKicks());
+        }
+
+        if (key.equals("total_unbans")) {
+            return String.valueOf(db.countTotalUnbans());
         }
 
         if (player == null) return "";
@@ -215,21 +240,21 @@ public class CraftersBanPlaceholderExpansion extends PlaceholderExpansion {
             return String.valueOf(db.countPlayerPunishments(uuid, PunishmentType.IP_BAN));
         }
 
-        if (params.equals("total_bans")) {
+        if (params.equals("player_bans")) {
             return String.valueOf(db.countPlayerPunishments(uuid, PunishmentType.BAN)
                 + db.countPlayerPunishments(uuid, PunishmentType.IP_BAN));
         }
 
-        if (params.equals("total_mutes")) {
+        if (params.equals("player_mutes")) {
             return String.valueOf(db.countPlayerPunishments(uuid, PunishmentType.MUTE)
                 + db.countPlayerPunishments(uuid, PunishmentType.IP_MUTE));
         }
 
-        if (params.equals("total_kicks")) {
+        if (params.equals("player_kicks")) {
             return String.valueOf(db.countPlayerPunishments(uuid, PunishmentType.KICK));
         }
 
-        if (params.equals("total_warns")) {
+        if (params.equals("player_warns")) {
             return String.valueOf(db.countPlayerPunishments(uuid, PunishmentType.WARN));
         }
 

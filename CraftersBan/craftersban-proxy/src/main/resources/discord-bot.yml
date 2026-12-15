@@ -1,0 +1,78 @@
+# ==============================================================================
+#   CraftersBan — Native Rust Discord Bot Configuration (Proxy Network)
+#   Powered asynchronously inside CraftersGate (zero proxy lag)
+# ==============================================================================
+
+config-version: 1
+
+bot:
+  enabled: false
+  token: "YOUR_BOT_TOKEN"
+  guild-id: "YOUR_SERVER_ID"
+
+  # Dynamic bot presence (placeholders: %online%, %max_players%, %total_bans%, %active_bans%, %total_sanctions%, %server%)
+  status:
+    enabled: true
+    type: "WATCHING"                # PLAYING | WATCHING | LISTENING | COMPETING | STREAMING
+    text: "%online% players"
+    update-interval-seconds: 60
+
+# Customizable Discord Slash Commands
+commands:
+  history:
+    enabled: true
+    name: "history"
+    description: "Check a player's punishment history"
+    allowed-roles: []
+    allowed-channels: []
+    ephemeral: true
+
+  checkban:
+    enabled: true
+    name: "checkban"
+    description: "Check active ban status for a player or IP"
+    allowed-roles: []
+    allowed-channels: []
+    ephemeral: true
+
+  alts:
+    enabled: true
+    name: "alts"
+    description: "Find alternate accounts sharing an IP address"
+    allowed-roles: ["STAFF_ROLE_ID"]
+    allowed-channels: ["STAFF_CHANNEL_ID"]
+    ephemeral: true
+
+  ban:
+    enabled: true
+    name: "ban"
+    description: "Ban a player on the network"
+    allowed-roles: ["ADMIN_ROLE_ID"]
+    allowed-channels: ["STAFF_CHANNEL_ID"]
+    ephemeral: false
+
+  unban:
+    enabled: true
+    name: "unban"
+    description: "Revoke an active network ban"
+    allowed-roles: ["ADMIN_ROLE_ID"]
+    allowed-channels: ["STAFF_CHANNEL_ID"]
+    ephemeral: false
+
+messages:
+  no-permission: "You do not have permission to execute this command."
+  channel-not-allowed: "This command cannot be executed in this channel."
+  database-offline: "The CraftersBan database is not ready yet."
+  player-not-found: "Player `%player%` was not found in the database."
+  already-banned: "Player **%player%** is already banned."
+  not-banned: "**%player%** is not currently banned."
+  invalid-duration: "Invalid duration `%duration%`. Example: 30m, 7d, perm."
+  duration-too-long: "Duration exceeds maximum allowed limit (%max_duration%)."
+  history-title: "History: %player%"
+  history-empty: "No punishment records found for **%player%**."
+  checkban-banned: "**Player:** %player%\n**Status:** Banned (#%id%)\n**Reason:** %reason%\n**Staff:** %staff%\n**Duration:** %duration%\n**Server:** %server%"
+  checkban-clean: "**%player%** is not currently banned."
+  alts-empty: "No alternate accounts found for **%player%**."
+  alts-found: "Accounts associated with **%player%** (%count%):\n`%alts%`"
+  ban-success: "**Player:** %player%\n**Reason:** %reason%\n**Duration:** %duration%\n**Staff:** %staff%\n**ID:** #%id%"
+  unban-success: "**Player:** %player%\n**Pardoned by:** %staff%\n**Unban ID:** #%id%"

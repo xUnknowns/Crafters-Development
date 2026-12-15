@@ -22,7 +22,7 @@ public class StaffChatCommand implements CommandExecutor {
         }
 
         Player player = (Player) sender;
-        if (!player.hasPermission("craftersstaff.chat")) {
+        if (!com.craftersstaff.plugin.utils.CommandPermissions.has(player, "craftersstaff.chat")) {
             player.sendMessage(plugin.getConfigManager().getMessage("general.no-permission"));
             return true;
         }

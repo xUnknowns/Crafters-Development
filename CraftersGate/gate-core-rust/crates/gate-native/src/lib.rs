@@ -11,6 +11,7 @@
 //! * Export names follow the JNI mangling of `com.craftersgate.plugin.natives.NativeGate`.
 //!   Renaming or moving that class requires renaming these functions in the same commit.
 
+mod discord_bot;
 mod telemetry;
 
 use std::panic::{catch_unwind, AssertUnwindSafe};
@@ -144,6 +145,20 @@ fn ban_store_slot() -> &'static Mutex<StoreSlot> {
             store: None,
         })
     })
+}
+
+pub(crate) fn ban_runtime_and_store() -> (tokio::runtime::Handle, Option<Store>) {
+    let slot = ban_store_slot()
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    (slot.runtime.handle().clone(), slot.store.clone())
+}
+
+pub(crate) fn invalidate_ban_caches() {
+    let mut guard = ban_state()
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    guard.cache.invalidate_all_active();
 }
 
 fn wall_clock_ms() -> i64 {
@@ -612,6 +627,22 @@ fn route(envelope: &Envelope) -> Decision {
         let telemetry_enabled = !matches!(envelope.args.get(1), Some(Arg::Int(0)));
         telemetry::report_satellite("CraftersBan", true, telemetry_enabled, version);
         return Decision::allow(envelope.seq);
+    }
+
+    if envelope.kind == ban::event::DISCORD_BOT_CONFIG {
+        return discord_bot::configure_from_envelope(envelope);
+    }
+
+    if envelope.kind == ban::event::DISCORD_BOT_POLL {
+        return discord_bot::poll_actions(envelope.seq);
+    }
+
+    if envelope.kind == ban::event::DISCORD_BOT_SHUTDOWN {
+        return discord_bot::shutdown(envelope.seq);
+    }
+
+    if envelope.kind == ban::event::DISCORD_BOT_STATS {
+        return discord_bot::update_stats(envelope);
     }
 
     if ban::is_state_kind(envelope.kind) {

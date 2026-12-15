@@ -96,11 +96,18 @@ public final class RustPunishmentRepository implements PunishmentRepository {
 
     @Override
     public void deactivate(int punishmentId, UUID removedBy, String removedByName) throws Exception {
+        deactivateWithCounter(punishmentId, removedBy, removedByName);
+    }
+
+    @Override
+    public int deactivateWithCounter(int punishmentId, UUID removedBy, String removedByName) throws Exception {
         GateDecision decision = gate.send(
                 BanEnvelopes.punishDeactivate(punishmentId, removedBy, removedByName, System.currentTimeMillis()));
         if (!decision.allowed()) {
             throw new IOException(BanEnvelopes.extractFailureDetail(decision, "Failed to deactivate punishment"));
         }
+        long revId = BanEnvelopes.extractAckSecondary(decision, 0L);
+        return revId > 0 ? (int) revId : punishmentId;
     }
 
     @Override
@@ -258,6 +265,44 @@ public final class RustPunishmentRepository implements PunishmentRepository {
     public int countTotalIpBans() {
         GateDecision decision = gate.send(BanEnvelopes.punishStats(null));
         return BanEnvelopes.extractStats(decision).map(BanEnvelopes.BanStats::ipBans).orElse(0);
+    }
+
+    @Override
+    public int countTotalBans() {
+        GateDecision decision = gate.send(BanEnvelopes.punishStats(null));
+        return BanEnvelopes.extractStats(decision)
+                .map(s -> s.permBans() + s.tempBans() + s.ipBans())
+                .orElse(0);
+    }
+
+    @Override
+    public int countTotalActiveBans() {
+        GateDecision decision = gate.send(BanEnvelopes.punishStats(null));
+        return BanEnvelopes.extractStats(decision).map(BanEnvelopes.BanStats::activeBans).orElse(0);
+    }
+
+    @Override
+    public int countTotalMutes() {
+        GateDecision decision = gate.send(BanEnvelopes.punishStats(null));
+        return BanEnvelopes.extractStats(decision).map(BanEnvelopes.BanStats::totalMutes).orElse(0);
+    }
+
+    @Override
+    public int countTotalWarns() {
+        GateDecision decision = gate.send(BanEnvelopes.punishStats(null));
+        return BanEnvelopes.extractStats(decision).map(BanEnvelopes.BanStats::totalWarns).orElse(0);
+    }
+
+    @Override
+    public int countTotalKicks() {
+        GateDecision decision = gate.send(BanEnvelopes.punishStats(null));
+        return BanEnvelopes.extractStats(decision).map(BanEnvelopes.BanStats::totalKicks).orElse(0);
+    }
+
+    @Override
+    public int countTotalUnbans() {
+        GateDecision decision = gate.send(BanEnvelopes.punishStats(null));
+        return BanEnvelopes.extractStats(decision).map(BanEnvelopes.BanStats::totalUnbans).orElse(0);
     }
 
     @Override

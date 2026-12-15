@@ -22,7 +22,7 @@ public class ShadowBanCommand implements CommandExecutor {
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
-        if (!sender.hasPermission("craftersban.shadowban")) {
+        if (!dev.xunknown.craftersban.utils.CommandPermissions.has(sender, "craftersban.shadowban")) {
             plugin.getMessageManager().sendComponent(sender, "errors.no-permission");
             return true;
         }

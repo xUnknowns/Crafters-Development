@@ -30,7 +30,7 @@ public class KickCommand implements CommandExecutor {
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
-        if (!sender.hasPermission("craftersban.kick") && !sender.hasPermission("craftersban.admin")) {
+        if (!dev.xunknown.craftersban.utils.CommandPermissions.has(sender, "craftersban.kick")) {
             messageManager.sendComponent(sender, "errors.no-permission");
             return true;
         }
@@ -38,7 +38,8 @@ public class KickCommand implements CommandExecutor {
         boolean silent = false;
         int argOffset = 0;
 
-        if (args.length > 0 && args[0].equalsIgnoreCase("-s") && sender.hasPermission("craftersban.silent")) {
+        if (args.length > 0 && args[0].equalsIgnoreCase("-s")
+                && dev.xunknown.craftersban.utils.CommandPermissions.has(sender, "craftersban.silent")) {
             silent = true;
             argOffset = 1;
         }
@@ -132,15 +133,28 @@ public class KickCommand implements CommandExecutor {
             "%craftersban_server_online%", String.valueOf(Bukkit.getOnlinePlayers().size())
         );
 
-        String broadcastMessage = null;
-        if (!silent) {
-            broadcastMessage = messageManager.getRawString("kick.broadcast", "%craftersban_player%", targetOnline.getName(), "%craftersban_reason%", reason);
-            Bukkit.broadcast(plugin.getMessageManager().parseComponent(broadcastMessage));
-        }
+        messageManager.broadcastLocal(
+            "kick.broadcast",
+            silent,
+            "%craftersban_player%", targetOnline.getName(),
+            "%craftersban_staff%", sender.getName(),
+            "%craftersban_reason%", reason,
+            "%craftersban_id%", String.valueOf(kick.getTypeId()),
+            "%craftersban_server%", kick.getServer()
+        );
+        String broadcastMessage = messageManager.buildProxyBroadcast(
+            "kick.proxy-broadcast",
+            silent,
+            "%craftersban_player%", targetOnline.getName(),
+            "%craftersban_staff%", sender.getName(),
+            "%craftersban_reason%", reason,
+            "%craftersban_id%", String.valueOf(kick.getTypeId()),
+            "%craftersban_server%", kick.getServer()
+        );
         plugin.syncPunishmentApplied(kick, broadcastMessage, staffMessage, "craftersban.notify");
 
         for (Player online : Bukkit.getOnlinePlayers()) {
-            if (online.hasPermission("craftersban.notify")) {
+            if (dev.xunknown.craftersban.utils.CommandPermissions.has(online, "craftersban.notify")) {
                 if (!silent && online.equals(sender)) {
                     continue;
                 }

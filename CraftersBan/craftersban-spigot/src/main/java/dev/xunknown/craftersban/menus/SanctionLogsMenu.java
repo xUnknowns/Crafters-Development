@@ -94,8 +94,9 @@ public class SanctionLogsMenu implements InventoryHolder {
                     int warns    = plugin.getPunishmentRepository().countPlayerPunishments(targetUuid, dev.xunknown.craftersban.api.models.PunishmentType.WARN);
                     int mutes    = plugin.getPunishmentRepository().countPlayerPunishments(targetUuid, dev.xunknown.craftersban.api.models.PunishmentType.MUTE);
                     int kicks    = plugin.getPunishmentRepository().countPlayerPunishments(targetUuid, dev.xunknown.craftersban.api.models.PunishmentType.KICK);
-                    int tempBans = plugin.getPunishmentRepository().countPlayerPunishments(targetUuid, dev.xunknown.craftersban.api.models.PunishmentType.BAN);
-                    int permBans = plugin.getPunishmentRepository().countActivePunishments(dev.xunknown.craftersban.api.models.PunishmentType.BAN);
+                    List<Punishment> banHistory = plugin.getPunishmentRepository().getPlayerPunishments(targetUuid, dev.xunknown.craftersban.api.models.PunishmentType.BAN, 1, Integer.MAX_VALUE);
+                    int tempBans = (int) banHistory.stream().filter(p -> !p.isPermanent()).count();
+                    int permBans = (int) banHistory.stream().filter(Punishment::isPermanent).count();
 
                     String lastIp = plugin.getPunishmentRepository().getLastKnownIp(targetUuid);
                     if (lastIp == null || lastIp.isEmpty()) lastIp = "Unknown";

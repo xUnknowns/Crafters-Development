@@ -40,6 +40,8 @@ import net.md_5.bungee.event.EventHandler;
 public class CraftersBanBungeeBootstrap extends Plugin implements Listener {
     private ProxyCoordinator coordinator;
     private ScheduledTask telemetryTask;
+    private ScheduledTask discordBotTask;
+    private final java.util.concurrent.atomic.AtomicInteger discordStatTick = new java.util.concurrent.atomic.AtomicInteger();
 
     @Override
     public void onEnable() {
@@ -75,10 +77,33 @@ public class CraftersBanBungeeBootstrap extends Plugin implements Listener {
         getProxy().getPluginManager().registerListener(this, this);
         telemetryTask = getProxy().getScheduler().schedule(
             this, () -> coordinator.refreshTelemetry(), 5, 5, TimeUnit.MINUTES);
+        discordBotTask = getProxy().getScheduler().schedule(this, () -> {
+            if (coordinator == null) return;
+            if (discordStatTick.getAndIncrement() % 15 == 0) {
+                coordinator.refreshDiscordBotStats(
+                    getProxy().getOnlineCount(),
+                    getProxy().getConfigurationAdapter().getListeners().stream()
+                        .mapToInt(net.md_5.bungee.api.config.ListenerInfo::getMaxPlayers)
+                        .findFirst().orElse(100)
+                );
+            }
+            for (ProxyKickResult res : coordinator.pollDiscordActions()) {
+                if (res.shouldKick()) {
+                    enforceKick(res);
+                }
+                if (res.forwardPayload != null) {
+                    forwardToAllServers(res.forwardPayload, null);
+                }
+            }
+        }, 2, 2, TimeUnit.SECONDS);
     }
 
     @Override
     public void onDisable() {
+        if (discordBotTask != null) {
+            discordBotTask.cancel();
+            discordBotTask = null;
+        }
         if (telemetryTask != null) {
             telemetryTask.cancel();
             telemetryTask = null;

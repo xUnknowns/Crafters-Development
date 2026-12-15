@@ -41,7 +41,7 @@ public class NoteCommand implements CommandExecutor, Listener, TabCompleter {
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
-        if (!sender.hasPermission("craftersstaff.note")) {
+        if (!com.craftersstaff.plugin.utils.CommandPermissions.has(sender, "craftersstaff.note")) {
             sender.sendMessage(plugin.getConfigManager().getMessage("general.no-permission"));
             return true;
         }
@@ -80,7 +80,7 @@ public class NoteCommand implements CommandExecutor, Listener, TabCompleter {
 
         switch (sub) {
             case "list":
-                if (!player.hasPermission("craftersstaff.note.list")) {
+                if (!com.craftersstaff.plugin.utils.CommandPermissions.has(player, "craftersstaff.note.list")) {
                     player.sendMessage(plugin.getConfigManager().getMessage("general.no-permission"));
                     return true;
                 }
@@ -89,7 +89,7 @@ public class NoteCommand implements CommandExecutor, Listener, TabCompleter {
                 break;
 
             case "add":
-                if (!player.hasPermission("craftersstaff.note.add")) {
+                if (!com.craftersstaff.plugin.utils.CommandPermissions.has(player, "craftersstaff.note.add")) {
                     player.sendMessage(plugin.getConfigManager().getMessage("general.no-permission"));
                     return true;
                 }
@@ -247,7 +247,7 @@ public class NoteCommand implements CommandExecutor, Listener, TabCompleter {
      * player does; only the clickable page links are player-only.</p>
      */
     private void showCompletedNotes(CommandSender sender, String[] args) {
-        if (!sender.hasPermission("craftersstaff.note.list")) {
+        if (!com.craftersstaff.plugin.utils.CommandPermissions.has(sender, "craftersstaff.note.list")) {
             sender.sendMessage(plugin.getConfigManager().getMessage("general.no-permission"));
             return;
         }
@@ -567,11 +567,11 @@ public class NoteCommand implements CommandExecutor, Listener, TabCompleter {
     /** Author or admin: the same rule the core applies before it writes. */
     private boolean owns(Player player, Note note) {
         return (note.getStaffName() != null && note.getStaffName().equals(player.getName()))
-                || player.hasPermission("craftersstaff.note.admin");
+                || com.craftersstaff.plugin.utils.CommandPermissions.has(player, "craftersstaff.note.admin");
     }
 
     private boolean isAdmin(Player player) {
-        return player.hasPermission("craftersstaff.note.admin");
+        return com.craftersstaff.plugin.utils.CommandPermissions.has(player, "craftersstaff.note.admin");
     }
 
     /** Audit lines are fire and forget: a slow database must not delay a click. */

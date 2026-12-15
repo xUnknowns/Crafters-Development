@@ -192,6 +192,9 @@ permissions:
   craftersban.bypass.protection:
     description: Can punish players listed under protected-players
     default: false
+  craftersban.bypass.maxduration:
+    description: Allows applying temporary punishments longer than the configured maximum duration
+    default: op
   craftersban.history:
     description: Allows viewing own punishment history
     default: op
@@ -338,3 +341,4 @@ permissions:
       craftersban.silent: true
       craftersban.bypass: true
       craftersban.bypass.protection: true
+      craftersban.bypass.maxduration: true

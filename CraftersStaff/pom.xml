@@ -6,7 +6,7 @@
 
     <groupId>com.craftersstaff</groupId>
     <artifactId>CraftersStaff</artifactId>
-    <version>3.3</version>
+    <version>3.6</version>
     <packaging>jar</packaging>
 
     <name>CraftersStaff</name>

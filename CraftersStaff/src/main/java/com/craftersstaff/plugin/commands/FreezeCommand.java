@@ -25,7 +25,7 @@ public class FreezeCommand implements CommandExecutor {
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
-        if (!sender.hasPermission("craftersstaff.freeze")) {
+        if (!com.craftersstaff.plugin.utils.CommandPermissions.has(sender, "craftersstaff.freeze")) {
             sender.sendMessage(configManager.getMessage("general.no-permission"));
             return true;
         }

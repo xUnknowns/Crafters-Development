@@ -38,7 +38,12 @@ public final class BanEnvelopes {
             int playerIpBans,
             int playerWarns,
             int playerMutes,
-            int playerKicks) {
+            int playerKicks,
+            int activeBans,
+            int totalMutes,
+            int totalWarns,
+            int totalKicks,
+            int totalUnbans) {
     }
 
     public record TrackResolution(
@@ -96,6 +101,30 @@ public final class BanEnvelopes {
         return GateEnvelope.of(GateWire.BanEvent.CONFIG, ZERO_UUID)
                 .with(GateArg.text(nonNull(version)))
                 .with(GateArg.of(telemetryEnabled ? 1L : 0L));
+    }
+
+    public static GateEnvelope discordBotConfig(String configJson, String serverName) {
+        return GateEnvelope.of(GateWire.BanEvent.DISCORD_BOT_CONFIG, ZERO_UUID)
+                .with(GateArg.text(nonNull(configJson)))
+                .with(GateArg.text(nonNull(serverName)));
+    }
+
+    public static GateEnvelope discordBotPoll() {
+        return GateEnvelope.of(GateWire.BanEvent.DISCORD_BOT_POLL, ZERO_UUID);
+    }
+
+    public static GateEnvelope discordBotShutdown() {
+        return GateEnvelope.of(GateWire.BanEvent.DISCORD_BOT_SHUTDOWN, ZERO_UUID);
+    }
+
+    public static GateEnvelope discordBotStats(
+            int onlinePlayers, int maxPlayers, int totalBans, int activeBans, int totalSanctions) {
+        return GateEnvelope.of(GateWire.BanEvent.DISCORD_BOT_STATS, ZERO_UUID)
+                .with(GateArg.of(onlinePlayers))
+                .with(GateArg.of(maxPlayers))
+                .with(GateArg.of(totalBans))
+                .with(GateArg.of(activeBans))
+                .with(GateArg.of(totalSanctions));
     }
 
     /** Consolidated satellite heartbeat packet consumed by CraftersGate telemetry. */
@@ -409,7 +438,12 @@ public final class BanEnvelopes {
                         (int) asLong(a.get(7)),
                         (int) asLong(a.get(8)),
                         (int) asLong(a.get(9)),
-                        (int) asLong(a.get(10))));
+                        (int) asLong(a.get(10)),
+                        a.size() > 11 ? (int) asLong(a.get(11)) : 0,
+                        a.size() > 12 ? (int) asLong(a.get(12)) : 0,
+                        a.size() > 13 ? (int) asLong(a.get(13)) : 0,
+                        a.size() > 14 ? (int) asLong(a.get(14)) : 0,
+                        a.size() > 15 ? (int) asLong(a.get(15)) : 0));
             }
         }
         return Optional.empty();
@@ -453,6 +487,28 @@ public final class BanEnvelopes {
             }
         }
         return fallback;
+    }
+
+    public static long extractAckSecondary(GateDecision decision, long fallback) {
+        for (GateEffect effect : decision.effects()) {
+            if (effect.kind() == GateWire.BanEffect.ACK && effect.args().size() >= 3) {
+                return asLong(effect.args().get(2));
+            }
+        }
+        return fallback;
+    }
+
+    public static List<String> extractDiscordActions(GateDecision decision) {
+        List<String> out = new ArrayList<>();
+        for (GateEffect effect : decision.effects()) {
+            if (effect.kind() == GateWire.BanEffect.DISCORD_ACTION && !effect.args().isEmpty()) {
+                String json = asText(effect.args().get(0));
+                if (!json.isEmpty()) {
+                    out.add(json);
+                }
+            }
+        }
+        return out;
     }
 
     public static String extractFailureDetail(GateDecision decision, String fallback) {

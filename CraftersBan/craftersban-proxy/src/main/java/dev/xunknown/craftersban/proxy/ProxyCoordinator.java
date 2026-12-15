@@ -67,6 +67,11 @@ public class ProxyCoordinator {
             logger.warn("[CraftersBan] Proxy is using local SQLite storage in Rust. No MySQL server is required.");
         }
 
+        rustBridge.configureDiscordBot(
+            ProxyConfigLoader.loadDiscordBotConfigJson(dataDirectory, proxyConfig.getNetworkName()),
+            proxyConfig.getNetworkName()
+        );
+
         // ── TCP internal server ───────────────────────────────────────────
         tcpServer = new ProxyTcpServer(logger, proxyConfig, payload -> {
             ProxyKickResult result = processInboundFull(
@@ -92,8 +97,83 @@ public class ProxyCoordinator {
         }
     }
 
+    public void refreshDiscordBotStats(int onlinePlayers, int maxPlayers) {
+        if (rustBridge != null) {
+            rustBridge.updateDiscordBotStats(onlinePlayers, maxPlayers);
+        }
+    }
+
+    public java.util.List<ProxyKickResult> pollDiscordActions() {
+        if (rustBridge == null) {
+            return java.util.Collections.emptyList();
+        }
+        java.util.List<String> rawActions = rustBridge.pollDiscordActions();
+        if (rawActions.isEmpty()) {
+            return java.util.Collections.emptyList();
+        }
+        java.util.List<ProxyKickResult> results = new java.util.ArrayList<>();
+        for (String raw : rawActions) {
+            dev.xunknown.craftersban.discord.DiscordBotAction act =
+                dev.xunknown.craftersban.discord.DiscordBotAction.fromJson(raw);
+            if (act == null) {
+                continue;
+            }
+            Punishment p = act.toPunishment();
+            if ("ban".equalsIgnoreCase(act.action)) {
+                if (p.getUuid() != null) {
+                    cacheBan(p.getUuid(), p);
+                }
+                String durationText = p.isPermanent() ? "Permanent" : formatSimpleDuration(p.getDuration());
+                String serverName = p.getServer() != null ? p.getServer() : proxyConfig.getNetworkName();
+                String broadcastMsg = proxyConfig.isBroadcastNetworkWide()
+                    ? "\n<dark_gray><strikethrough>          </strikethrough></dark_gray> <gradient:#ff4b4b:#aa0000><bold>NETWORK BAN</bold></gradient> <dark_gray><strikethrough>          </strikethrough></dark_gray>\n<color:#ff5555>"
+                        + p.getName() + "</color> <gray>has been banned on</gray> <yellow>" + serverName
+                        + "</yellow> <gray>for</gray> <color:#ffaa00>" + durationText
+                        + "</color><gray>.</gray>\n<gray>Reason:</gray> <white>" + p.getReason()
+                        + "</white>\n<dark_gray><strikethrough>                                                  </strikethrough></dark_gray>\n"
+                    : null;
+                NetworkPayload payload = NetworkPayload.forPunishmentApplied(p, broadcastMsg);
+                byte[] forward = NetworkCodec.toBytes(payload);
+                if (p.getType() == PunishmentType.IP_BAN && proxyConfig.isKickFromAllServers()) {
+                    results.add(ProxyKickResult.withIpKick(forward, p));
+                } else if (proxyConfig.isKickFromAllServers()) {
+                    results.add(ProxyKickResult.withUuidKick(forward, p));
+                } else {
+                    results.add(ProxyKickResult.forwardOnly(forward));
+                }
+            } else if ("unban".equalsIgnoreCase(act.action)) {
+                if (p.getUuid() != null) {
+                    removeCachedBan(p.getUuid());
+                }
+                String serverName = p.getServer() != null ? p.getServer() : proxyConfig.getNetworkName();
+                String broadcastMsg = proxyConfig.isBroadcastNetworkWide()
+                    ? "\n<dark_gray><strikethrough>          </strikethrough></dark_gray> <gradient:#55ff55:#00aa00><bold>NETWORK UNBAN</bold></gradient> <dark_gray><strikethrough>          </strikethrough></dark_gray>\n<color:#55ff55>"
+                        + p.getName() + "</color> <gray>has been pardoned on</gray> <yellow>" + serverName
+                        + "</yellow><gray>.</gray>\n<dark_gray><strikethrough>                                                  </strikethrough></dark_gray>\n"
+                    : null;
+                NetworkPayload payload = NetworkPayload.forPunishmentRemoved(
+                    p, broadcastMsg, p.getStaffName(), p.getStaffUuid());
+                results.add(ProxyKickResult.forwardOnly(NetworkCodec.toBytes(payload)));
+            }
+        }
+        return results;
+    }
+
+    private static String formatSimpleDuration(long millis) {
+        if (millis <= 0L) return "0s";
+        long s = millis / 1000L;
+        long m = s / 60L;
+        long h = m / 60L;
+        long d = h / 24L;
+        if (d > 0) return d + "d" + (h % 24 > 0 ? " " + (h % 24) + "h" : "");
+        if (h > 0) return h + "h" + (m % 60 > 0 ? " " + (m % 60) + "m" : "");
+        if (m > 0) return m + "m" + (s % 60 > 0 ? " " + (s % 60) + "s" : "");
+        return s + "s";
+    }
+
     public void disable() {
         if (rustBridge != null) {
+            rustBridge.shutdownDiscordBot();
             rustBridge.reportTelemetryStatus("3.0", false, false);
         }
         if (tcpServer != null) {

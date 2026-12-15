@@ -30,9 +30,7 @@ public class UnwarnCommand implements CommandExecutor {
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
-        if (!sender.hasPermission("craftersban.unwarn")
-                && !sender.hasPermission("craftersban.removewarn")
-                && !sender.hasPermission("craftersban.admin")) {
+        if (!dev.xunknown.craftersban.utils.CommandPermissions.has(sender, "craftersban.unwarn", "craftersban.removewarn")) {
             messageManager.sendComponent(sender, "errors.no-permission");
             return true;
         }
@@ -91,8 +89,10 @@ public class UnwarnCommand implements CommandExecutor {
             }
         }
 
+        int unwarnId;
         try {
-            punishmentRepository.deactivate(warn.getId(), getStaffUUID(sender), sender.getName());
+            unwarnId = punishmentRepository.deactivateWithCounter(
+                    warn.getId(), getStaffUUID(sender), sender.getName());
         } catch (Exception exception) {
             messageManager.sendComponent(sender, "errors.database-error");
             plugin.getLogger().severe("Error disabling warning: " + exception.getMessage());
@@ -102,12 +102,12 @@ public class UnwarnCommand implements CommandExecutor {
         messageManager.sendComponent(sender, 
             "unwarn.executor",
             "%craftersban_player%", actualTargetName,
-            "%craftersban_id%", String.valueOf(warn.getTypeId())
+            "%craftersban_id%", String.valueOf(unwarnId)
         );
         Component staffMessage = messageManager.getComponent(
             "unwarn.staff-notify",
             "%craftersban_player%", actualTargetName,
-            "%craftersban_id%", String.valueOf(warn.getTypeId()),
+            "%craftersban_id%", String.valueOf(unwarnId),
             "%craftersban_staff%", sender.getName(),
             "%craftersban_server%", warn.getServer(),
             "%craftersban_server_online%", String.valueOf(Bukkit.getOnlinePlayers().size())
@@ -115,7 +115,7 @@ public class UnwarnCommand implements CommandExecutor {
         plugin.syncPunishmentRemoved(warn, null, staffMessage, "craftersban.notify", sender);
 
         for (Player online : Bukkit.getOnlinePlayers()) {
-            if (online.hasPermission("craftersban.notify")) {
+            if (dev.xunknown.craftersban.utils.CommandPermissions.has(online, "craftersban.notify")) {
                 if (online.equals(sender)) {
                     continue;
                 }

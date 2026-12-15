@@ -192,6 +192,10 @@ public final class CraftersGatePlugin extends JavaPlugin {
             GateBukkitCommand handler = new GateBukkitCommand(this);
             crafters.setExecutor(handler);
             crafters.setTabCompleter(handler);
+            GateTelemetryConfig.MessageTemplates messages = GateTelemetryReporter.loadCommandMessages(
+                    getDataFolder().toPath(), getClass().getClassLoader());
+            crafters.setPermissionMessage(GateTelemetryReporter.formatSingleMessage(
+                    messages.noPermission(), messages));
         }
     }
 

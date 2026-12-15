@@ -51,6 +51,31 @@ public final class ProxyConfigLoader {
 
     public static void ensureDefaultFiles(ClassLoader classLoader, Path dataDirectory) throws IOException {
         ProxyResourceUtils.copyIfMissing(classLoader, "proxy-config.yml", dataDirectory.resolve("proxy-config.yml"));
+        ProxyResourceUtils.copyIfMissing(classLoader, "discord-bot.yml", dataDirectory.resolve("discord-bot.yml"));
+    }
+
+    public static String loadDiscordBotConfigJson(Path dataDirectory, String networkName) {
+        Path botPath = dataDirectory.resolve("discord-bot.yml");
+        Map<?, ?> rawMap = java.util.Collections.emptyMap();
+        if (Files.exists(botPath)) {
+            Yaml yaml = new Yaml();
+            try (Reader reader = Files.newBufferedReader(botPath, StandardCharsets.UTF_8)) {
+                Object loaded = yaml.load(reader);
+                if (loaded instanceof Map<?, ?> map) {
+                    rawMap = map;
+                }
+            } catch (IOException ignored) {
+            }
+        }
+        return dev.xunknown.craftersban.discord.DiscordBotConfigData.fromMap(
+                rawMap,
+                networkName,
+                "No reason specified",
+                3650L * 86_400_000L,
+                "Permanent",
+                "ACTIVE",
+                "INACTIVE"
+        ).toJson();
     }
 
     private static String stringValue(Object value, String fallback) {

@@ -42,6 +42,10 @@ public final class BungeeCommands {
 
         @Override
         public void execute(CommandSender sender, String[] args) {
+            if (!sender.hasPermission(definition.permission())) {
+                sender.sendMessage(new TextComponent("You do not have permission to use this command."));
+                return;
+            }
             if (!(sender instanceof ProxiedPlayer player)) {
                 sender.sendMessage(new TextComponent("This command can only be run by a player."));
                 return;

@@ -25,7 +25,7 @@ public class InspectCommand implements CommandExecutor {
 
         Player player = (Player) sender;
 
-        if (!player.hasPermission("craftersstaff.inspect")) {
+        if (!com.craftersstaff.plugin.utils.CommandPermissions.has(player, "craftersstaff.inspect")) {
             player.sendMessage(plugin.getConfigManager().getMessage("general.no-permission"));
             return true;
         }

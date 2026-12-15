@@ -31,7 +31,7 @@ public class BanListCommand implements CommandExecutor {
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
 
         // PASO 1 — Verificar permiso
-        if (!sender.hasPermission("craftersban.banlist")) {
+        if (!dev.xunknown.craftersban.utils.CommandPermissions.has(sender, "craftersban.banlist")) {
             messageManager.sendComponent(sender, "errors.no-permission");
             return true;
         }

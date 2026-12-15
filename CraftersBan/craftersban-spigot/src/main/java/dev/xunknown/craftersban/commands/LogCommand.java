@@ -35,7 +35,7 @@ public class LogCommand implements CommandExecutor {
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
-        if (!sender.hasPermission("craftersban.logs.chat") && !sender.hasPermission("craftersban.admin")) {
+        if (!dev.xunknown.craftersban.utils.CommandPermissions.has(sender, "craftersban.logs.chat")) {
             plugin.getMessageManager().sendComponent(sender, "errors.no-permission");
             return true;
         }
@@ -101,7 +101,7 @@ public class LogCommand implements CommandExecutor {
                     String hoverText = "<yellow>Details:\n" +
                                        "<gray>Staff: <white>" + (p.getStaffName() != null ? p.getStaffName() : "CONSOLE") + "\n" +
                                        "<gray>Date: <white>" + TimeFormatter.formatDate(p.getStart()) + "\n" +
-                                       "<gray>ID: <white>#" + p.getId();
+                                       "<gray>ID: <white>#" + p.getTypeId();
                     
                     Component punishmentLine = plugin.getMessageManager().parseComponent(
                             "<gray>- [" + p.getType().name() + "] <white>" + p.getReason() + " <gray>(" + duration + ")"

@@ -33,7 +33,7 @@ public class HistoryCommand implements CommandExecutor {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
 
-        if (!sender.hasPermission("craftersban.history") && !sender.hasPermission("craftersban.admin")) {
+        if (!dev.xunknown.craftersban.utils.CommandPermissions.has(sender, "craftersban.history")) {
             messageManager.sendComponent(sender, "errors.no-permission");
             return true;
         }
@@ -45,8 +45,7 @@ public class HistoryCommand implements CommandExecutor {
 
         String targetNameCheck = args[0];
         if (!targetNameCheck.equalsIgnoreCase(sender.getName())
-                && !sender.hasPermission("craftersban.history.others")
-                && !sender.hasPermission("craftersban.admin")) {
+                && !dev.xunknown.craftersban.utils.CommandPermissions.has(sender, "craftersban.history.others")) {
             messageManager.sendComponent(sender, "errors.no-permission");
             return true;
         }

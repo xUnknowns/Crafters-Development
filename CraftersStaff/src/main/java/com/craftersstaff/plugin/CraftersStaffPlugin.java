@@ -348,6 +348,9 @@ public class CraftersStaffPlugin extends JavaPlugin {
             }
 
             String name = getConfigManager().getConfig("commands").getString(key + ".name", key);
+            if (!"report".equals(key)) {
+                pluginCommand.setPermissionMessage(getConfigManager().getMessage("general.no-permission"));
+            }
             initialCommandNames.put(key, name.toLowerCase());
             commandMap.register(PluginInfo.name(this).toLowerCase(), pluginCommand);
         }

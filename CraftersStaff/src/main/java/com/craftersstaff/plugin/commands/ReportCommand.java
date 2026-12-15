@@ -41,7 +41,7 @@ public class ReportCommand implements CommandExecutor, TabCompleter, Listener {
                         "&cThat command opens a menu, so only a player can run it."));
                 return true;
             }
-            if (player.hasPermission("craftersstaff.report.admin")) {
+            if (com.craftersstaff.plugin.utils.CommandPermissions.has(player, "craftersstaff.report.admin")) {
                 plugin.getReportManager().openReportsMenu(player);
             } else {
                 sendUsage(player);
@@ -55,7 +55,7 @@ public class ReportCommand implements CommandExecutor, TabCompleter, Listener {
                         "&cThat command opens a menu, so only a player can run it."));
                 return true;
             }
-            if (!player.hasPermission("craftersstaff.report.admin")) {
+            if (!com.craftersstaff.plugin.utils.CommandPermissions.has(player, "craftersstaff.report.admin")) {
                 player.sendMessage(plugin.getConfigManager().getMessage("general.no-permission"));
                 return true;
             }
@@ -71,6 +71,12 @@ public class ReportCommand implements CommandExecutor, TabCompleter, Listener {
         // A report is signed by the player who files it, so it cannot come from the console.
         if (!(sender instanceof Player player)) {
             sender.sendMessage(plugin.getConfigManager().getMessage("general.must-be-player"));
+            return true;
+        }
+
+        // /report <player> <category> <explanation> is a user command unless explicitly revoked.
+        if (!com.craftersstaff.plugin.utils.CommandPermissions.has(player, "craftersstaff.report")) {
+            player.sendMessage(plugin.getConfigManager().getMessage("general.no-permission"));
             return true;
         }
 
@@ -111,7 +117,7 @@ public class ReportCommand implements CommandExecutor, TabCompleter, Listener {
                             .replace("%craftersstaff_category%", report.getCategory());
 
                     for (Player online : Bukkit.getOnlinePlayers()) {
-                        if (online.hasPermission("craftersstaff.report.notify")) {
+                        if (com.craftersstaff.plugin.utils.CommandPermissions.has(online, "craftersstaff.report.notify")) {
                             online.sendMessage(staffMsg);
                         }
                     }
@@ -124,7 +130,7 @@ public class ReportCommand implements CommandExecutor, TabCompleter, Listener {
         sender.sendMessage(ColorUtils.translate("&cUsage: /report <player> <category> <explanation>"));
         List<String> categories = plugin.getConfig().getStringList("features.reports.categories");
         sender.sendMessage(ColorUtils.translate("&7Categories: &f" + String.join(", ", categories)));
-        if (sender.hasPermission("craftersstaff.report.admin")) {
+        if (com.craftersstaff.plugin.utils.CommandPermissions.has(sender, "craftersstaff.report.admin")) {
             sender.sendMessage(ColorUtils.translate("&e/report list &7- View reports menu"));
         }
     }
@@ -133,7 +139,7 @@ public class ReportCommand implements CommandExecutor, TabCompleter, Listener {
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         if (args.length == 1) {
             List<String> completions = Bukkit.getOnlinePlayers().stream().map(p -> p.getName()).collect(Collectors.toList());
-            if (sender.hasPermission("craftersstaff.report.admin")) {
+            if (com.craftersstaff.plugin.utils.CommandPermissions.has(sender, "craftersstaff.report.admin")) {
                 completions.add("list");
             }
             return completions.stream().filter(s -> s.toLowerCase().startsWith(args[0].toLowerCase())).collect(Collectors.toList());
@@ -226,7 +232,7 @@ public class ReportCommand implements CommandExecutor, TabCompleter, Listener {
 
     /** Left click: deletes the report, unless the core still considers it evidence. */
     private void deleteReport(Player player, Report report, int page) {
-        if (!player.hasPermission("craftersstaff.report.manage")) {
+        if (!com.craftersstaff.plugin.utils.CommandPermissions.has(player, "craftersstaff.report.manage")) {
             player.sendMessage(plugin.getConfigManager().getMessage("general.no-permission"));
             return;
         }
@@ -250,7 +256,7 @@ public class ReportCommand implements CommandExecutor, TabCompleter, Listener {
 
     /** Right click: takes charge. The core refuses if somebody else already did. */
     private void claimReport(Player player, Report report, int page) {
-        if (!player.hasPermission("craftersstaff.report.manage")) {
+        if (!com.craftersstaff.plugin.utils.CommandPermissions.has(player, "craftersstaff.report.manage")) {
             player.sendMessage(plugin.getConfigManager().getMessage("general.no-permission"));
             return;
         }

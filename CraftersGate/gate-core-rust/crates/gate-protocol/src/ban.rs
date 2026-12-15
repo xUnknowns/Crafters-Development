@@ -87,6 +87,10 @@ pub mod event {
     pub const RESOLVE_TRACK: u16 = 0x0209;
     pub const EVALUATE_EXTERNAL_FORM: u16 = 0x020a;
     pub const CONFIG: u16 = 0x020b;
+    pub const DISCORD_BOT_CONFIG: u16 = 0x020c;
+    pub const DISCORD_BOT_POLL: u16 = 0x020d;
+    pub const DISCORD_BOT_SHUTDOWN: u16 = 0x020e;
+    pub const DISCORD_BOT_STATS: u16 = 0x020f;
 
     // Database-backed (0x0220..0x023F)
     pub const PUNISH_APPLY: u16 = 0x0220;
@@ -127,6 +131,7 @@ pub mod effect {
     pub const BAN_COUNT: u16 = 0x020a;
     pub const TRACK_RESOLVED: u16 = 0x020b;
     pub const EXTERNAL_FORM_PARSED: u16 = 0x020c;
+    pub const DISCORD_ACTION: u16 = 0x020d;
 }
 
 pub fn is_state_kind(kind: u16) -> bool {
@@ -432,20 +437,31 @@ pub fn parse_duration(input: &str) -> i64 {
             break;
         }
         let unit = (bytes[i] as char).to_ascii_lowercase();
-        let mult: i64 = match unit {
-            's' => 1_000,
-            'm' => 60 * 1_000,
-            'h' => 60 * 60 * 1_000,
-            'd' => 24 * 60 * 60 * 1_000,
-            'w' => 7 * 24 * 60 * 60 * 1_000,
-            'y' => 365 * 24 * 60 * 60 * 1_000,
-            _ => continue,
+        let (mult, consume) = if unit == 'm'
+            && i + 1 < bytes.len()
+            && (bytes[i + 1] as char).eq_ignore_ascii_case(&'o')
+        {
+            (30 * 24 * 60 * 60 * 1_000, 2)
+        } else {
+            let mult: i64 = match unit {
+                's' => 1_000,
+                'm' => 60 * 1_000,
+                'h' => 60 * 60 * 1_000,
+                'd' => 24 * 60 * 60 * 1_000,
+                'w' => 7 * 24 * 60 * 60 * 1_000,
+                'y' => 365 * 24 * 60 * 60 * 1_000,
+                _ => {
+                    i += 1;
+                    continue;
+                }
+            };
+            (mult, 1)
         };
         if let Ok(amount) = trimmed[start..i].parse::<i64>() {
             total_ms = total_ms.saturating_add(amount.saturating_mul(mult));
             found = true;
         }
-        i += 1;
+        i += consume;
     }
 
     if found {

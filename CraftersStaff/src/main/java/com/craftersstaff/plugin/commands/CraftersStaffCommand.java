@@ -2,6 +2,7 @@ package com.craftersstaff.plugin.commands;
 
 import com.craftersstaff.plugin.managers.ConfigManager;
 import com.craftersstaff.plugin.managers.StaffManager;
+import com.craftersstaff.plugin.utils.CommandPermissions;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabExecutor;
@@ -28,13 +29,18 @@ public class CraftersStaffCommand implements TabExecutor {
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        if (!CommandPermissions.has(sender, "craftersstaff.help", "craftersstaff.use")) {
+            sender.sendMessage(configManager.getMessage("general.no-permission"));
+            return true;
+        }
+
         if (args.length == 0 || args[0].equalsIgnoreCase("help")) {
             sendHelp(sender);
             return true;
         }
         
         if (args[0].equalsIgnoreCase("reload")) {
-            if (!sender.hasPermission("craftersstaff.admin")) {
+            if (!CommandPermissions.has(sender, "craftersstaff.admin")) {
                 sender.sendMessage(configManager.getMessage("general.no-permission"));
                 return true;
             }
@@ -90,8 +96,10 @@ public class CraftersStaffCommand implements TabExecutor {
         List<String> completions = new ArrayList<>();
         if (args.length == 1) {
             List<String> subCommands = new ArrayList<>();
-            subCommands.add("help");
-            if (sender.hasPermission("craftersstaff.admin")) {
+            if (CommandPermissions.has(sender, "craftersstaff.help", "craftersstaff.use")) {
+                subCommands.add("help");
+            }
+            if (CommandPermissions.has(sender, "craftersstaff.admin")) {
                 subCommands.add("reload");
             }
             StringUtil.copyPartialMatches(args[0], subCommands, completions);

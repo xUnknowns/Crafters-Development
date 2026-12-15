@@ -36,7 +36,7 @@ public class FreezerChatCommand implements CommandExecutor {
             return true;
         }
 
-        if (!player.hasPermission("craftersstaff.freezerchat")) {
+        if (!com.craftersstaff.plugin.utils.CommandPermissions.has(player, "craftersstaff.freezerchat")) {
             player.sendMessage(configManager.getMessage("general.no-permission"));
             return true;
         }

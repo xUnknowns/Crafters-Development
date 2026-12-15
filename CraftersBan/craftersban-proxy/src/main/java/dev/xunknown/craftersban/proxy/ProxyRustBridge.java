@@ -185,6 +185,26 @@ public final class ProxyRustBridge {
         send(BanEnvelopes.setLockdown(false, enabled, server, reason, staff));
     }
 
+    public void configureDiscordBot(String configJson, String serverName) {
+        send(BanEnvelopes.discordBotConfig(configJson, serverName));
+    }
+
+    public void updateDiscordBotStats(int onlinePlayers, int maxPlayers) {
+        BanEnvelopes.BanStats stats = BanEnvelopes.extractStats(send(BanEnvelopes.punishStats(null))).orElse(null);
+        int totalBans = stats != null ? (stats.permBans() + stats.tempBans() + stats.ipBans()) : 0;
+        int activeBans = stats != null ? stats.activeBans() : 0;
+        int totalSanctions = stats != null ? stats.total() : 0;
+        send(BanEnvelopes.discordBotStats(onlinePlayers, maxPlayers, totalBans, activeBans, totalSanctions));
+    }
+
+    public java.util.List<String> pollDiscordActions() {
+        return BanEnvelopes.extractDiscordActions(send(BanEnvelopes.discordBotPoll()));
+    }
+
+    public void shutdownDiscordBot() {
+        send(BanEnvelopes.discordBotShutdown());
+    }
+
     private static UUID safeUuid(String raw) {
         if (raw == null || raw.isBlank()) {
             return BanEnvelopes.ZERO_UUID;

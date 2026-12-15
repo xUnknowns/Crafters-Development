@@ -47,6 +47,12 @@ final class GateVelocityCommand implements SimpleCommand {
         GateTelemetryConfig.MessageTemplates messages =
                 GateTelemetryReporter.loadCommandMessages(dataDirectory, loader);
 
+        if (!hasPermission(invocation)) {
+            source.sendMessage(SECTION_SERIALIZER.deserialize(
+                    GateTelemetryReporter.formatSingleMessage(messages.noPermission(), messages)));
+            return;
+        }
+
         if (args.length < 2 || !"telemetry".equalsIgnoreCase(args[0])) {
             sendLines(source, GateTelemetryReporter.formatHelpLines(messages));
             return;

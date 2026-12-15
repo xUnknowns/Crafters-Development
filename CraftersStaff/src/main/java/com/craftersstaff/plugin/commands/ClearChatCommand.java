@@ -20,7 +20,7 @@ public class ClearChatCommand implements CommandExecutor {
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
-        if (!sender.hasPermission("craftersstaff.clearchat")) {
+        if (!com.craftersstaff.plugin.utils.CommandPermissions.has(sender, "craftersstaff.clearchat")) {
             sender.sendMessage(configManager.getMessage("general.no-permission"));
             return true;
         }

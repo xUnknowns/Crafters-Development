@@ -474,6 +474,14 @@ public final class GateWire {
         public static final int EVALUATE_EXTERNAL_FORM = 0x020a;
         /** {@code Text(version), Int(telemetryEnabled)} - registers CraftersBan satellite telemetry. */
         public static final int CONFIG = 0x020b;
+        /** {@code Text(jsonConfig), Text(serverName)} - configures CraftersBan's native Rust Discord bot. */
+        public static final int DISCORD_BOT_CONFIG = 0x020c;
+        /** Polls queued Discord-triggered ban/unban sync actions for Bukkit/Proxy execution. */
+        public static final int DISCORD_BOT_POLL = 0x020d;
+        /** Signals clean shutdown for the CraftersBan native Rust Discord bot. */
+        public static final int DISCORD_BOT_SHUTDOWN = 0x020e;
+        /** {@code Int(onlinePlayers), Int(maxPlayers), Int(totalBans), Int(activeBans), Int(totalSanctions)} */
+        public static final int DISCORD_BOT_STATS = 0x020f;
 
         // Database-backed operations (0x0220..0x023F)
         /** {@code Int(typeCode), Text(targetName), Text(ip), Text(reason), Text(staffUuid), Text(staffName), Text(server), Int(durationMs), Int(nowMs), Int(silent)} */
@@ -552,6 +560,8 @@ public final class GateWire {
         public static final int TRACK_RESOLVED = 0x020b;
         /** {@code Text(sender), Text(username), Int(typeCode), Int(durationMs), Text(reason), Int(timestampMs)} */
         public static final int EXTERNAL_FORM_PARSED = 0x020c;
+        /** {@code Text(jsonPayload)} - action queued by Discord bot for Java kick/broadcast sync. */
+        public static final int DISCORD_ACTION = 0x020d;
 
         private BanEffect() {
             throw new AssertionError("No instances.");

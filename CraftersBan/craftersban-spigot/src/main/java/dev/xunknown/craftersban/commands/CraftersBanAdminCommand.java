@@ -59,6 +59,10 @@ public class CraftersBanAdminCommand implements CommandExecutor {
                         true,
                         plugin.getConfigManager().isTelemetryEnabled()
                     );
+                    plugin.getBanGate().configureDiscordBot(
+                        plugin.getConfigManager().buildDiscordBotConfigJson(),
+                        plugin.getConfigManager().getServerName()
+                    );
                 }
                 this.messageManager = plugin.getMessageManager();
                 messageManager.sendComponent(sender, "craftersban.reload");
@@ -131,16 +135,19 @@ public class CraftersBanAdminCommand implements CommandExecutor {
     }
 
     private boolean hasAnyAdminPermission(CommandSender sender) {
-        return sender.hasPermission("craftersban.admin")
-            || sender.hasPermission("craftersban.admin.help")
-            || sender.hasPermission("craftersban.admin.reload")
-            || sender.hasPermission("craftersban.admin.info")
-            || sender.hasPermission("craftersban.admin.import")
-            || sender.hasPermission("craftersban.admin.reset");
+        return dev.xunknown.craftersban.utils.CommandPermissions.has(
+            sender,
+            "craftersban.admin.use",
+            "craftersban.admin.help",
+            "craftersban.admin.reload",
+            "craftersban.admin.info",
+            "craftersban.admin.import",
+            "craftersban.admin.reset"
+        );
     }
 
     private boolean hasAdminSubPermission(CommandSender sender, String perm) {
-        return sender.hasPermission(perm) || sender.hasPermission("craftersban.admin");
+        return dev.xunknown.craftersban.utils.CommandPermissions.has(sender, perm);
     }
 }
 

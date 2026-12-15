@@ -33,7 +33,7 @@ public class UnmuteCommand implements CommandExecutor {
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
-        if (!sender.hasPermission("craftersban.unmute") && !sender.hasPermission("craftersban.admin")) {
+        if (!dev.xunknown.craftersban.utils.CommandPermissions.has(sender, "craftersban.unmute")) {
             messageManager.sendComponent(sender, "errors.no-permission");
             return true;
         }
@@ -83,8 +83,10 @@ public class UnmuteCommand implements CommandExecutor {
             return true;
         }
 
+        int unmuteId;
         try {
-            punishmentRepository.deactivate(activeMute.getId(), getStaffUUID(sender), sender.getName());
+            unmuteId = punishmentRepository.deactivateWithCounter(
+                    activeMute.getId(), getStaffUUID(sender), sender.getName());
         } catch (Exception exception) {
             messageManager.sendComponent(sender, "errors.database-error");
             plugin.getLogger().severe("Error disabling mute: " + exception.getMessage());
@@ -97,20 +99,39 @@ public class UnmuteCommand implements CommandExecutor {
             messageManager.sendComponent(target, "unmute.player-notify");
         }
 
-        messageManager.sendComponent(sender, "unmute.executor", "%craftersban_player%", activeMute.getName());
+        String idStr = String.valueOf(unmuteId);
+        messageManager.sendComponent(sender, "unmute.executor",
+            "%craftersban_player%", activeMute.getName(),
+            "%craftersban_id%", idStr
+        );
         Component staffMessage = messageManager.getComponent(
             "unmute.staff-notify",
             "%craftersban_player%", activeMute.getName(),
             "%craftersban_staff%", sender.getName(),
             "%craftersban_server%", activeMute.getServer(),
+            "%craftersban_id%", idStr,
             "%craftersban_server_online%", String.valueOf(Bukkit.getOnlinePlayers().size())
         );
-        String broadcastMessage = messageManager.getRawString("unmute.broadcast", "%craftersban_player%", activeMute.getName());
-        Bukkit.broadcast(plugin.getMessageManager().parseComponent(broadcastMessage));
+        messageManager.broadcastLocal(
+            "unmute.broadcast",
+            false,
+            "%craftersban_player%", activeMute.getName(),
+            "%craftersban_staff%", sender.getName(),
+            "%craftersban_id%", idStr,
+            "%craftersban_server%", activeMute.getServer()
+        );
+        String broadcastMessage = messageManager.buildProxyBroadcast(
+            "unmute.proxy-broadcast",
+            false,
+            "%craftersban_player%", activeMute.getName(),
+            "%craftersban_staff%", sender.getName(),
+            "%craftersban_id%", idStr,
+            "%craftersban_server%", activeMute.getServer()
+        );
         plugin.syncPunishmentRemoved(activeMute, broadcastMessage, staffMessage, "craftersban.notify", sender);
 
         for (Player online : Bukkit.getOnlinePlayers()) {
-            if (online.hasPermission("craftersban.notify")) {
+            if (dev.xunknown.craftersban.utils.CommandPermissions.has(online, "craftersban.notify")) {
                 if (online.equals(sender)) {
                     continue;
                 }

@@ -31,6 +31,12 @@ final class GateBungeeCommand extends Command implements TabExecutor {
         GateTelemetryConfig.MessageTemplates messages =
                 GateTelemetryReporter.loadCommandMessages(dataDir, loader);
 
+        if (!sender.hasPermission(GateTelemetryReporter.PERMISSION)) {
+            sender.sendMessage(TextComponent.fromLegacy(
+                    GateTelemetryReporter.formatSingleMessage(messages.noPermission(), messages)));
+            return;
+        }
+
         if (args.length < 2 || !"telemetry".equalsIgnoreCase(args[0])) {
             sendLines(sender, GateTelemetryReporter.formatHelpLines(messages));
             return;

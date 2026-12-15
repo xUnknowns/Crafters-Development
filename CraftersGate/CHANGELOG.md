@@ -5,14 +5,17 @@
 ### CraftersBan Native Compatibility & Punishment Engine
 - Introduced full native support in the Rust core for **CraftersBan 3.0** across Paper, Spigot, BungeeCord, and Velocity.
 - Added an isolated SQL storage pool dedicated to punishment data supporting SQLite and MySQL/MariaDB, preventing resource contention with staff moderation storage.
+- Maintained strictly independent sequential counters per category so permanent bans, temporary bans, IP bans, mutes, warnings, kicks, unbans, unmutes, and unwarns each keep their own dedicated numbering sequence, backed by expanded global statistics counters.
 - Implemented bounded in-memory negative caching for active punishments and known player IP addresses to reduce repetitive database lookups under high load.
-- Added native input validation, duration parsing, human-readable duration formatting, progressive track escalation, and preflight protection checks.
+- Added native input validation, extended duration parsing (supporting seconds, minutes, hours, days, weeks, months, and years), progressive track escalation, and preflight protection checks.
 - Implemented native evaluation for external sanction forms with anti-replay timestamps, action whitelists, and maximum duration caps.
 - Added atomic staff rollback support alongside native queries for recent sanction history, staff activity logs, active warnings, known IP lookups, and per-type punishment counters.
 
-### Consolidated Telemetry & Ecosystem Sync
+### Consolidated Telemetry, Permissions, Discord Bot & Ecosystem Sync
+- Built an optional, asynchronous native Discord Bot runtime directly inside the core for **CraftersBan**, running off the main server thread with zero server tick impact, live player-count status support, Guild slash command registration, custom role/channel restrictions, ephemeral responses, and bidirectional kick/announcement sync.
 - Connected **CraftersBan** into CraftersGate's consolidated telemetry pipeline across backend servers and proxy networks.
 - Added support for reporting CraftersBan installation state, active status, version metadata, periodic health heartbeats, and graceful shutdown signals.
+- Enforced permission requirements across every available CraftersGate command on Paper, Spigot, BungeeCord, and Velocity, while granting server operators (OP) automatic access on backend servers without requiring individual permission nodes.
 - Synchronized plugin descriptors, API artifacts, multi-platform banners, and native core metadata to **v2.1**.
 
 ### Proxy Compatibility & Build Stability

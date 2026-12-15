@@ -60,6 +60,14 @@ public interface PunishmentRepository {
     void deactivate(int punishmentId, UUID removedBy, String removedByName) throws Exception;
 
     /**
+     * Deactivates a punishment and returns the type-specific revocation ID (e.g. unban #1, unmute #1).
+     */
+    default int deactivateWithCounter(int punishmentId, UUID removedBy, String removedByName) throws Exception {
+        deactivate(punishmentId, removedBy, removedByName);
+        return punishmentId;
+    }
+
+    /**
      * Upserts an IP address to a UUID's known addresses.
      */
     void upsertPlayerIp(UUID uuid, String name, String ip);
@@ -154,6 +162,25 @@ public interface PunishmentRepository {
      * Counts the total number of IP bans in the system globally.
      */
     int countTotalIpBans();
+
+    /**
+     * Counts all bans in the system globally (permanent, temporary, and IP bans).
+     */
+    default int countTotalBans() {
+        return countTotalPermanentBans() + countTotalTemporaryBans() + countTotalIpBans();
+    }
+
+    /**
+     * Counts currently active bans across BAN and IP_BAN entries.
+     */
+    default int countTotalActiveBans() {
+        return countActivePunishments(PunishmentType.BAN) + countActivePunishments(PunishmentType.IP_BAN);
+    }
+
+    default int countTotalMutes() { return 0; }
+    default int countTotalWarns() { return 0; }
+    default int countTotalKicks() { return 0; }
+    default int countTotalUnbans() { return 0; }
 
     /**
      * Deactivates all punishments for a UUID applied by a specific staff member

@@ -205,7 +205,7 @@ public class DiscordWebhookManager {
             .replace("%craftersban_reason%",      p.getReason()      != null ? p.getReason()            : "N/A")
             .replace("%craftersban_duration%",    duration)
             .replace("%craftersban_expires%",     expires)
-            .replace("%craftersban_id%",          String.valueOf(p.getId()))
+            .replace("%craftersban_id%",          String.valueOf(p.getTypeId()))
             .replace("%craftersban_server%",      serverName)
             .replace("%craftersban_network%",     networkName)
             .replace("%craftersban_ip%",          p.getIp()          != null ? p.getIp()               : "N/A")

@@ -7,6 +7,7 @@ import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabCompleter;
+import org.bukkit.entity.Player;
 
 import java.nio.file.Path;
 import java.util.Collections;
@@ -31,7 +32,7 @@ final class GateBukkitCommand implements CommandExecutor, TabCompleter {
         GateTelemetryConfig.MessageTemplates messages =
                 GateTelemetryReporter.loadCommandMessages(dataDir, loader);
 
-        if (!sender.hasPermission(GateTelemetryReporter.PERMISSION)) {
+        if (!hasAccess(sender)) {
             sender.sendMessage(GateTelemetryReporter.formatSingleMessage(
                     messages.noPermission(), messages));
             return true;
@@ -70,9 +71,15 @@ final class GateBukkitCommand implements CommandExecutor, TabCompleter {
     @Override
     public List<String> onTabComplete(
             CommandSender sender, Command command, String alias, String[] args) {
-        return sender.hasPermission(GateTelemetryReporter.PERMISSION)
+        return hasAccess(sender)
                 ? GateTelemetryReporter.tabComplete(args)
                 : Collections.emptyList();
+    }
+
+    private static boolean hasAccess(CommandSender sender) {
+        return !(sender instanceof Player)
+                || sender.isOp()
+                || sender.hasPermission(GateTelemetryReporter.PERMISSION);
     }
 
     private static void sendLines(CommandSender sender, List<String> lines) {

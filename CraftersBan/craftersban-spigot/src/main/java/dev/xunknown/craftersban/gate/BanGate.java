@@ -106,6 +106,27 @@ public final class BanGate {
         send(BanEnvelopes.telemetryStatus(version, installed, telemetryEnabled));
     }
 
+    /** Configures or restarts CraftersBan's asynchronous Discord bot inside CraftersGate. */
+    public GateDecision configureDiscordBot(String configJson, String serverName) {
+        return send(BanEnvelopes.discordBotConfig(configJson, serverName));
+    }
+
+    /** Updates live placeholder metrics for the Discord bot presence. */
+    public void updateDiscordBotStats(
+            int onlinePlayers, int maxPlayers, int totalBans, int activeBans, int totalSanctions) {
+        send(BanEnvelopes.discordBotStats(onlinePlayers, maxPlayers, totalBans, activeBans, totalSanctions));
+    }
+
+    /** Polls queued Discord-triggered ban/unban sync actions. */
+    public java.util.List<String> pollDiscordActions() {
+        return BanEnvelopes.extractDiscordActions(send(BanEnvelopes.discordBotPoll()));
+    }
+
+    /** Requests clean shutdown of the native Rust Discord bot connection. */
+    public void shutdownDiscordBot() {
+        send(BanEnvelopes.discordBotShutdown());
+    }
+
     /** Configures or reconnects CraftersBan's dedicated SQL pool inside Rust. */
     public GateDecision configureStore(ConfigManager config, Path dataDirectory) {
         Objects.requireNonNull(config, "config");

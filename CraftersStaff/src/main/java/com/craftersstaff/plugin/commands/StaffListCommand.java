@@ -27,7 +27,7 @@ public class StaffListCommand implements CommandExecutor {
 
         Player player = (Player) sender;
 
-        if (!player.hasPermission("craftersstaff.list")) {
+        if (!com.craftersstaff.plugin.utils.CommandPermissions.has(player, "craftersstaff.list")) {
             player.sendMessage(plugin.getConfigManager().getMessage("general.no-permission"));
             return true;
         }

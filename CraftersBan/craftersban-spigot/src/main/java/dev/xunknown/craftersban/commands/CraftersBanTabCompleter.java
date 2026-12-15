@@ -7,6 +7,7 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabCompleter;
 import org.bukkit.configuration.file.YamlConfiguration;
 import dev.xunknown.craftersban.CraftersBan;
+import dev.xunknown.craftersban.utils.CommandPermissions;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -57,17 +58,17 @@ public class CraftersBanTabCompleter implements TabCompleter {
                 List<String> allowedSubCmds = new ArrayList<>();
                 for (String sub : ADMIN_SUBCMDS) {
                     if (sub.equals("help") || sub.equals("version")) {
-                        if (sender.hasPermission("craftersban.admin.help") || sender.hasPermission("craftersban.admin")) allowedSubCmds.add(sub);
+                        if (CommandPermissions.has(sender, "craftersban.admin.help")) allowedSubCmds.add(sub);
                     } else if (sub.equals("reset-database")) {
-                        if (sender.hasPermission("craftersban.admin.reset") || sender.hasPermission("craftersban.admin")) allowedSubCmds.add(sub);
+                        if (CommandPermissions.has(sender, "craftersban.admin.reset")) allowedSubCmds.add(sub);
                     } else {
-                        if (sender.hasPermission("craftersban.admin." + sub) || sender.hasPermission("craftersban.admin")) allowedSubCmds.add(sub);
+                        if (CommandPermissions.has(sender, "craftersban.admin." + sub)) allowedSubCmds.add(sub);
                     }
                 }
                 return filter(allowedSubCmds, current);
             }
             if (args.length == 2 && args[0].equalsIgnoreCase("reset-database")) {
-                if (sender.hasPermission("craftersban.admin.reset") || sender.hasPermission("craftersban.admin")) {
+                if (CommandPermissions.has(sender, "craftersban.admin.reset")) {
                     return filter(Collections.singletonList("CONFIRM"), current);
                 }
             }
@@ -99,7 +100,17 @@ public class CraftersBanTabCompleter implements TabCompleter {
         }
 
         if (pos == 1 && DURATION_COMMANDS.contains(cmd)) {
-            return filter(DEFAULT_DURATIONS, current);
+            List<String> durations = plugin.getConfigManager().getPunishDurations();
+            List<String> suggestions = new ArrayList<>(
+                (durations != null && !durations.isEmpty()) ? durations : DEFAULT_DURATIONS
+            );
+            suggestions.addAll(plugin.getConfigManager().getQuickReasons());
+            return filter(suggestions, current);
+        }
+
+        if ((pos == 2 && DURATION_COMMANDS.contains(cmd))
+                || (pos == 1 && (cmd.equals("kick") || cmd.equals("warn")))) {
+            return filter(plugin.getConfigManager().getQuickReasons(), current);
         }
 
         return Collections.emptyList();
@@ -158,22 +169,24 @@ public class CraftersBanTabCompleter implements TabCompleter {
     }
 
     private boolean hasCommandPermission(CommandSender sender, String cmd) {
-        if (sender.hasPermission("craftersban.admin")) {
+        if (CommandPermissions.has(sender)) {
             return true;
         }
         return switch (cmd) {
             case "craftersban", "craftersbanadmin" ->
-                sender.hasPermission("craftersban.admin.help")
-                    || sender.hasPermission("craftersban.admin.reload")
-                    || sender.hasPermission("craftersban.admin.info")
-                    || sender.hasPermission("craftersban.admin.import")
-                    || sender.hasPermission("craftersban.admin.reset");
-            case "ipban" -> sender.hasPermission("craftersban.ipban") || sender.hasPermission("craftersban.ban.ip");
-            case "ipmute" -> sender.hasPermission("craftersban.ipmute") || sender.hasPermission("craftersban.mute.ip");
-            case "removewarn" -> sender.hasPermission("craftersban.unwarn") || sender.hasPermission("craftersban.removewarn");
-            case "sanctionlogs" -> sender.hasPermission("craftersban.logs.gui");
-            case "log" -> sender.hasPermission("craftersban.logs.chat");
-            default -> sender.hasPermission("craftersban." + cmd);
+                CommandPermissions.has(sender,
+                    "craftersban.admin.use",
+                    "craftersban.admin.help",
+                    "craftersban.admin.reload",
+                    "craftersban.admin.info",
+                    "craftersban.admin.import",
+                    "craftersban.admin.reset");
+            case "ipban" -> CommandPermissions.has(sender, "craftersban.ipban", "craftersban.ban.ip");
+            case "ipmute" -> CommandPermissions.has(sender, "craftersban.ipmute", "craftersban.mute.ip");
+            case "removewarn" -> CommandPermissions.has(sender, "craftersban.unwarn", "craftersban.removewarn");
+            case "sanctionlogs" -> CommandPermissions.has(sender, "craftersban.logs.gui");
+            case "log" -> CommandPermissions.has(sender, "craftersban.logs.chat");
+            default -> CommandPermissions.has(sender, "craftersban." + cmd);
         };
     }
 }

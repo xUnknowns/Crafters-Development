@@ -32,11 +32,20 @@ permissions:
     description: "Manage notes"
     default: op
   craftersstaff.help:
-    description: "View plugin help"
-    default: true
+    description: "View staff help menu (/craftersstaff)"
+    default: op
   craftersstaff.report:
-    description: "Report players"
+    description: "Submit reports against players (user command)"
     default: true
+  craftersstaff.report.admin:
+    description: "View staff reports GUI (/report list)"
+    default: op
+  craftersstaff.report.manage:
+    description: "Claim and delete staff reports"
+    default: op
+  craftersstaff.report.notify:
+    description: "Receive notifications when new player reports arrive"
+    default: op
   craftersstaff.chat:
     description: "Use staff chat"
     default: op
@@ -46,9 +55,49 @@ permissions:
   craftersstaff.list:
     description: "Open the staff list menu"
     default: op
+  craftersstaff.players:
+    description: "Open the online players staff menu (/staff players)"
+    default: op
+  craftersstaff.note.list:
+    description: "List and inspect staff notes"
+    default: op
+  craftersstaff.note.add:
+    description: "Create notes for players"
+    default: op
+  craftersstaff.note.admin:
+    description: "Manage or delete notes created by other staff"
+    default: op
+  craftersstaff.staffpass.log:
+    description: "View staff activity audit log (/staff log)"
+    default: op
   craftersstaff.update.notify:
     description: "Receive the chat notice when a newer CraftersStaff build is published"
     default: op
+  craftersstaff.admin:
+    description: "Full administrative access to CraftersStaff"
+    default: op
+    children:
+      craftersstaff.use: true
+      craftersstaff.freeze: true
+      craftersstaff.vanish: true
+      craftersstaff.clearchat: true
+      craftersstaff.inspect: true
+      craftersstaff.invsee: true
+      craftersstaff.note: true
+      craftersstaff.note.list: true
+      craftersstaff.note.add: true
+      craftersstaff.note.admin: true
+      craftersstaff.help: true
+      craftersstaff.report: true
+      craftersstaff.report.admin: true
+      craftersstaff.report.manage: true
+      craftersstaff.report.notify: true
+      craftersstaff.chat: true
+      craftersstaff.freezerchat: true
+      craftersstaff.list: true
+      craftersstaff.players: true
+      craftersstaff.staffpass.log: true
+      craftersstaff.update.notify: true
 
 depend: [CraftersGate]
 softdepend: [LuckPerms, Vault, PlaceholderAPI]

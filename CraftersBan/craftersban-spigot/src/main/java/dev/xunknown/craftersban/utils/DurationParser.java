@@ -34,16 +34,6 @@ public class DurationParser {
     }
 
     public static String formatDuration(long millis) {
-        BanGate gate = BanGate.active();
-        if (gate == null) {
-            return millis == -1L ? "Permanent" : (millis + "ms");
-        }
-        GateDecision decision = gate.send(BanEnvelopes.formatDuration(millis));
-        for (GateEffect effect : decision.effects()) {
-            if (effect.kind() == GateWire.BanEffect.DURATION_PARSED && effect.args().size() >= 2) {
-                return BanEnvelopes.asText(effect.args().get(1));
-            }
-        }
-        return millis == -1L ? "Permanent" : "0s";
+        return TimeFormatter.formatDuration(millis);
     }
 }

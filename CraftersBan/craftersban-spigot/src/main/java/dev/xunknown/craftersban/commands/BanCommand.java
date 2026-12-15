@@ -9,7 +9,9 @@ import dev.xunknown.craftersban.api.models.PlayerData;
 import dev.xunknown.craftersban.managers.MessageManager;
 import dev.xunknown.craftersban.api.models.Punishment;
 import dev.xunknown.craftersban.api.models.PunishmentType;
+import dev.xunknown.craftersban.utils.CommandPermissions;
 import dev.xunknown.craftersban.utils.DurationParser;
+import dev.xunknown.craftersban.utils.TimeFormatter;
 import dev.xunknown.craftersban.utils.UUIDFetcher;
 
 import java.util.Arrays;
@@ -50,7 +52,7 @@ public class BanCommand implements CommandExecutor {
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
-        if (!sender.hasPermission("craftersban.ban") && !sender.hasPermission("craftersban.admin")) {
+        if (!CommandPermissions.has(sender, "craftersban.ban")) {
             messageManager.sendComponent(sender, "errors.no-permission");
             return true;
         }
@@ -58,7 +60,7 @@ public class BanCommand implements CommandExecutor {
         // ── 1. Parse flags ────────────────────────────────────────────────
         boolean silent = false;
         int argOffset = 0;
-        if (args.length > 0 && args[0].equalsIgnoreCase("-s") && sender.hasPermission("craftersban.silent")) {
+        if (args.length > 0 && args[0].equalsIgnoreCase("-s") && CommandPermissions.has(sender, "craftersban.silent")) {
             silent = true;
             argOffset = 1;
         }
@@ -88,9 +90,19 @@ public class BanCommand implements CommandExecutor {
             }
         }
 
-        if (parsedDuration == -1L && !sender.hasPermission("craftersban.ban.permanent")) {
+        if (parsedDuration == -1L && !CommandPermissions.has(sender, "craftersban.ban.permanent")) {
             messageManager.sendComponent(sender, "errors.no-permanent-permission");
             return true;
+        }
+
+        if (parsedDuration > 0L) {
+            long maxDurationMs = plugin.getConfigManager().getMaxDurationMs();
+            if (maxDurationMs > 0L && parsedDuration > maxDurationMs
+                    && !CommandPermissions.has(sender, "craftersban.bypass.maxduration")) {
+                messageManager.sendComponent(sender, "errors.duration-too-long",
+                    "%craftersban_max_duration%", TimeFormatter.formatDuration(maxDurationMs));
+                return true;
+            }
         }
 
         String rawReason = args.length > reasonStart
@@ -222,11 +234,34 @@ public class BanCommand implements CommandExecutor {
                         "%craftersban_server_online%", String.valueOf(Bukkit.getOnlinePlayers().size())
                     );
                     for (Player online : Bukkit.getOnlinePlayers()) {
-                        if (online.hasPermission("craftersban.notify")) {
+                        if (CommandPermissions.has(online, "craftersban.notify")) {
                             if (!isSilent && online == sender) continue;
                             online.sendMessage(staffMsg);
                         }
                     }
+
+                    // Public announcement on local server and proxy network
+                    messageManager.broadcastLocal(
+                        "ban.broadcast",
+                        isSilent,
+                        "%craftersban_player%", ban.getName(),
+                        "%craftersban_staff%", staffName,
+                        "%craftersban_reason%", ban.getReason(),
+                        "%craftersban_duration%", durationText,
+                        "%craftersban_id%", String.valueOf(ban.getTypeId()),
+                        "%craftersban_server%", ban.getServer()
+                    );
+                    String proxyBroadcast = messageManager.buildProxyBroadcast(
+                        "ban.proxy-broadcast",
+                        isSilent,
+                        "%craftersban_player%", ban.getName(),
+                        "%craftersban_staff%", staffName,
+                        "%craftersban_reason%", ban.getReason(),
+                        "%craftersban_duration%", durationText,
+                        "%craftersban_id%", String.valueOf(ban.getTypeId()),
+                        "%craftersban_server%", ban.getServer()
+                    );
+                    plugin.syncPunishmentApplied(ban, proxyBroadcast, staffMsg, "craftersban.notify");
 
                     // Kick the player if still online.
                     // Double-check: getPlayer() re-fetches from main-thread registry,

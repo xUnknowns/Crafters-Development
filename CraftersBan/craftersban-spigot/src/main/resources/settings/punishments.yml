@@ -3,15 +3,54 @@
 #   Version: 3.0 (RECODING)
 # ==============================================================================
 
-config-version: 2
+config-version: 3
 
 # ── General Behavior ─────────────────────────────────────────────────────────
-default-reason: "Inappropriate conduct"
+default-reason: "No reason specified"
+max-duration: "3650d"             # Max temporary duration (e.g. 3650d = 10y, or -1 / unlimited)
 broadcast-public: true
 allow-stacking: false
 notify-on-expiry: true
 kick-on-all-servers: true
-expiry-check-interval: 60       # Seconds between expired punishment scans
+expiry-check-interval: 60        # Seconds between expired punishment scans
+
+# ── Duration Formatting & Localization ───────────────────────────────────────
+# Translate how durations appear in logs, broadcasts, GUIs, and kick screens.
+# Set compact: true for short codes ("1d 2h") or false for readable labels ("1 day 2 hours").
+duration-format:
+  compact: false
+  permanent: "Permanent"
+  expired: "Expired"
+  zero: "0 seconds"
+  units:
+    year:
+      singular: "year"
+      plural: "years"
+      short: "y"
+    month:
+      singular: "month"
+      plural: "months"
+      short: "mo"
+    week:
+      singular: "week"
+      plural: "weeks"
+      short: "w"
+    day:
+      singular: "day"
+      plural: "days"
+      short: "d"
+    hour:
+      singular: "hour"
+      plural: "hours"
+      short: "h"
+    minute:
+      singular: "minute"
+      plural: "minutes"
+      short: "m"
+    second:
+      singular: "second"
+      plural: "seconds"
+      short: "s"
 
 # ── Quick Reasons ────────────────────────────────────────────────────────────
 # Usage: /ban <player> [1] -> uses reason #1
@@ -50,6 +89,9 @@ punish-durations:
   - 7d
   - 14d
   - 30d
+  - 90d
+  - 180d
+  - 365d
   - perm
 
 # ── Escalation Tracks (/punish <player> <track>) ─────────────────────────────

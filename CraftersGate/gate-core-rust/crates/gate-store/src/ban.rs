@@ -7,7 +7,7 @@ use gate_protocol::ban::{
 };
 use gate_protocol::wire::{Arg, Decision, Effect, Envelope, Subject};
 
-use crate::{schema, Store, StoreError};
+use crate::{schema, Backend, Store, StoreError};
 
 #[derive(Clone, Debug)]
 pub struct PunishmentRow {
@@ -132,17 +132,123 @@ fn failed(seq: u64, error: StoreError) -> Decision {
     Decision::deny(seq, error.code()).with_effect(failure(error.code(), &error.to_string()))
 }
 
-async fn next_type_id(store: &Store, kind: &str, permanent: bool) -> Result<i64, StoreError> {
-    let sql = if permanent {
-        "SELECT COALESCE(MAX(type_id), 0) + 1 FROM craftersban_punishments WHERE type = ? AND duration = -1"
+fn ban_counter_key(kind: &str, permanent: bool) -> &'static str {
+    match kind {
+        "BAN" => {
+            if permanent {
+                "cb_ban_perm"
+            } else {
+                "cb_ban_temp"
+            }
+        }
+        "IP_BAN" => {
+            if permanent {
+                "cb_ip_ban_perm"
+            } else {
+                "cb_ip_ban_temp"
+            }
+        }
+        "MUTE" => {
+            if permanent {
+                "cb_mute_perm"
+            } else {
+                "cb_mute_temp"
+            }
+        }
+        "IP_MUTE" => {
+            if permanent {
+                "cb_ip_mute_perm"
+            } else {
+                "cb_ip_mute_temp"
+            }
+        }
+        "WARN" => "cb_warn",
+        "KICK" => "cb_kick",
+        _ => "cb_other",
+    }
+}
+
+fn revoke_counter_key(kind: &str) -> &'static str {
+    match kind {
+        "BAN" | "IP_BAN" => "cb_unban",
+        "MUTE" | "IP_MUTE" => "cb_unmute",
+        "WARN" => "cb_unwarn",
+        _ => "cb_unban",
+    }
+}
+
+async fn max_existing_type_id(
+    store: &Store,
+    kind: &str,
+    permanent: bool,
+) -> Result<i64, StoreError> {
+    let uses_duration_split = matches!(kind, "BAN" | "IP_BAN" | "MUTE" | "IP_MUTE");
+    let sql = if !uses_duration_split {
+        "SELECT COALESCE(MAX(type_id), 0) FROM craftersban_punishments WHERE type = ?"
+    } else if permanent {
+        "SELECT COALESCE(MAX(type_id), 0) FROM craftersban_punishments WHERE type = ? AND duration = -1"
     } else {
-        "SELECT COALESCE(MAX(type_id), 0) + 1 FROM craftersban_punishments WHERE type = ? AND duration != -1"
+        "SELECT COALESCE(MAX(type_id), 0) FROM craftersban_punishments WHERE type = ? AND duration != -1"
     };
-    let next: i64 = sqlx::query_scalar(sql)
+    let current_max: i64 = sqlx::query_scalar(sql)
         .bind(kind)
         .fetch_one(store.pool())
         .await?;
-    Ok(next)
+    Ok(current_max)
+}
+
+async fn ensure_counter_seeded(store: &Store, key: &str, initial: i64) -> Result<(), StoreError> {
+    let sql = match store.backend() {
+        Backend::MySql => "INSERT IGNORE INTO gate_counters (name, value) VALUES (?, ?)",
+        Backend::Sqlite => "INSERT OR IGNORE INTO gate_counters (name, value) VALUES (?, ?)",
+    };
+    sqlx::query(sql)
+        .bind(key)
+        .bind(initial)
+        .execute(store.pool())
+        .await?;
+    Ok(())
+}
+
+async fn increment_counter(store: &Store, key: &str) -> Result<i64, StoreError> {
+    sqlx::query("UPDATE gate_counters SET value = value + 1 WHERE name = ?")
+        .bind(key)
+        .execute(store.pool())
+        .await?;
+    let val: i64 = sqlx::query_scalar("SELECT value FROM gate_counters WHERE name = ?")
+        .bind(key)
+        .fetch_one(store.pool())
+        .await?;
+    Ok(val)
+}
+
+async fn allocate_type_id(
+    store: &Store,
+    kind: &str,
+    permanent: bool,
+) -> Result<i64, StoreError> {
+    let key = ban_counter_key(kind, permanent);
+    let max_existing = max_existing_type_id(store, kind, permanent).await?;
+    ensure_counter_seeded(store, key, max_existing).await?;
+    let allocated = increment_counter(store, key).await?;
+    Ok(allocated.max(max_existing + 1))
+}
+
+async fn allocate_revoke_id(store: &Store, kind: &str) -> Result<i64, StoreError> {
+    let key = revoke_counter_key(kind);
+    ensure_counter_seeded(store, key, 0).await?;
+    increment_counter(store, key).await
+}
+
+async fn next_type_id(store: &Store, kind: &str, permanent: bool) -> Result<i64, StoreError> {
+    let key = ban_counter_key(kind, permanent);
+    let max_existing = max_existing_type_id(store, kind, permanent).await?;
+    let counter_val: Option<i64> =
+        sqlx::query_scalar("SELECT value FROM gate_counters WHERE name = ?")
+            .bind(key)
+            .fetch_optional(store.pool())
+            .await?;
+    Ok(counter_val.unwrap_or(0).max(max_existing) + 1)
 }
 
 async fn scalar_count(store: &Store, sql: &str) -> Result<i64, StoreError> {
@@ -181,7 +287,7 @@ pub async fn handle(store: &Store, envelope: &Envelope) -> Decision {
             let end_time = if permanent { -1 } else { now.saturating_add(duration) };
             let active = i64::from(type_code != punishment_type::KICK);
 
-            let type_id = match next_type_id(store, kind_str, permanent).await {
+            let type_id = match allocate_type_id(store, kind_str, permanent).await {
                 Ok(id) => id,
                 Err(e) => return failed(seq, e),
             };
@@ -242,6 +348,15 @@ pub async fn handle(store: &Store, envelope: &Envelope) -> Decision {
             let id = arg_int(args, 0);
             let removed_by = arg_text(args, 1);
             let now = arg_int(args, 3);
+            let existing_kind: Option<String> = sqlx::query_scalar(
+                "SELECT type FROM craftersban_punishments WHERE id = ? AND active = 1",
+            )
+            .bind(id)
+            .fetch_optional(store.pool())
+            .await
+            .ok()
+            .flatten();
+
             match sqlx::query(
                 "UPDATE craftersban_punishments SET active = 0, removed_by = ?, removed_at = ? WHERE id = ?",
             )
@@ -251,7 +366,18 @@ pub async fn handle(store: &Store, envelope: &Envelope) -> Decision {
             .execute(store.pool())
             .await
             {
-                Ok(_) => Decision::allow(seq).with_effect(ack("ban.deactivated", id, 0)),
+                Ok(done) => {
+                    let rev_id = if done.rows_affected() > 0 {
+                        if let Some(kind_str) = existing_kind.as_deref() {
+                            allocate_revoke_id(store, kind_str).await.unwrap_or(0)
+                        } else {
+                            0
+                        }
+                    } else {
+                        0
+                    };
+                    Decision::allow(seq).with_effect(ack("ban.deactivated", id, rev_id))
+                }
                 Err(e) => failed(seq, StoreError::Database(e)),
             }
         }
@@ -291,11 +417,18 @@ pub async fn handle(store: &Store, envelope: &Envelope) -> Decision {
             };
 
             match res {
-                Ok(done) => Decision::allow(seq).with_effect(ack(
-                    "ban.deactivated-active",
-                    done.rows_affected() as i64,
-                    type_code,
-                )),
+                Ok(done) => {
+                    let rev_id = if done.rows_affected() > 0 {
+                        allocate_revoke_id(store, kind_str).await.unwrap_or(0)
+                    } else {
+                        0
+                    };
+                    Decision::allow(seq).with_effect(ack(
+                        "ban.deactivated-active",
+                        done.rows_affected() as i64,
+                        rev_id,
+                    ))
+                }
                 Err(e) => failed(seq, StoreError::Database(e)),
             }
         }
@@ -546,6 +679,37 @@ pub async fn handle(store: &Store, envelope: &Envelope) -> Decision {
                 (p_total, p_perm, p_temp, p_ip, p_warns, p_mutes, p_kicks)
             };
 
+            let active_bans = scalar_count(
+                store,
+                "SELECT COUNT(*) FROM craftersban_punishments WHERE (type = 'BAN' OR type = 'IP_BAN') AND active = 1",
+            )
+            .await
+            .unwrap_or(0);
+            let total_mutes = scalar_count(
+                store,
+                "SELECT COUNT(*) FROM craftersban_punishments WHERE type = 'MUTE' OR type = 'IP_MUTE'",
+            )
+            .await
+            .unwrap_or(0);
+            let total_warns = scalar_count(
+                store,
+                "SELECT COUNT(*) FROM craftersban_punishments WHERE type = 'WARN'",
+            )
+            .await
+            .unwrap_or(0);
+            let total_kicks = scalar_count(
+                store,
+                "SELECT COUNT(*) FROM craftersban_punishments WHERE type = 'KICK'",
+            )
+            .await
+            .unwrap_or(0);
+            let total_unbans = scalar_count(
+                store,
+                "SELECT COALESCE(MAX(value), 0) FROM gate_counters WHERE name = 'cb_unban'",
+            )
+            .await
+            .unwrap_or(0);
+
             Decision::allow(seq).with_effect(
                 Effect::new(effect::BAN_STATS)
                     .with_arg(Arg::Int(total))
@@ -558,7 +722,12 @@ pub async fn handle(store: &Store, envelope: &Envelope) -> Decision {
                     .with_arg(Arg::Int(p_ip))
                     .with_arg(Arg::Int(p_warns))
                     .with_arg(Arg::Int(p_mutes))
-                    .with_arg(Arg::Int(p_kicks)),
+                    .with_arg(Arg::Int(p_kicks))
+                    .with_arg(Arg::Int(active_bans))
+                    .with_arg(Arg::Int(total_mutes))
+                    .with_arg(Arg::Int(total_warns))
+                    .with_arg(Arg::Int(total_kicks))
+                    .with_arg(Arg::Int(total_unbans)),
             )
         }
 

@@ -33,7 +33,7 @@ public class UnbanCommand implements CommandExecutor {
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
-        if (!sender.hasPermission("craftersban.unban") && !sender.hasPermission("craftersban.admin")) {
+        if (!dev.xunknown.craftersban.utils.CommandPermissions.has(sender, "craftersban.unban")) {
             messageManager.sendComponent(sender, "errors.no-permission");
             return true;
         }
@@ -84,8 +84,10 @@ public class UnbanCommand implements CommandExecutor {
                 return;
             }
 
+            final int unbanId;
             try {
-                punishmentRepository.deactivate(activeBan.getId(), getStaffUUID(sender), sender.getName());
+                unbanId = punishmentRepository.deactivateWithCounter(
+                        activeBan.getId(), getStaffUUID(sender), sender.getName());
             } catch (Exception exception) {
                 messageManager.sendComponent(sender, "errors.database-error");
                 plugin.getLogger().severe("Error disabling ban: " + exception.getMessage());
@@ -95,20 +97,39 @@ public class UnbanCommand implements CommandExecutor {
             final Punishment finalBan = activeBan;
 
             Bukkit.getScheduler().runTask(plugin, () -> {
-                messageManager.sendComponent(sender, "unban.executor", "%craftersban_player%", finalBan.getName());
+                String idStr = String.valueOf(unbanId);
+                messageManager.sendComponent(sender, "unban.executor",
+                    "%craftersban_player%", finalBan.getName(),
+                    "%craftersban_id%", idStr
+                );
                 Component staffMessage = messageManager.getComponent(
                     "unban.staff-notify",
                     "%craftersban_player%", finalBan.getName(),
                     "%craftersban_staff%", sender.getName(),
                     "%craftersban_server%", finalBan.getServer(),
+                    "%craftersban_id%", idStr,
                     "%craftersban_server_online%", String.valueOf(Bukkit.getOnlinePlayers().size())
                 );
-                String broadcastMessage = messageManager.getRawString("unban.broadcast", "%craftersban_player%", finalBan.getName());
-                Bukkit.broadcast(plugin.getMessageManager().parseComponent(broadcastMessage));
+                messageManager.broadcastLocal(
+                    "unban.broadcast",
+                    false,
+                    "%craftersban_player%", finalBan.getName(),
+                    "%craftersban_staff%", sender.getName(),
+                    "%craftersban_id%", idStr,
+                    "%craftersban_server%", finalBan.getServer()
+                );
+                String broadcastMessage = messageManager.buildProxyBroadcast(
+                    "unban.proxy-broadcast",
+                    false,
+                    "%craftersban_player%", finalBan.getName(),
+                    "%craftersban_staff%", sender.getName(),
+                    "%craftersban_id%", idStr,
+                    "%craftersban_server%", finalBan.getServer()
+                );
                 plugin.syncPunishmentRemoved(finalBan, broadcastMessage, staffMessage, "craftersban.notify", sender);
 
                 for (Player online : Bukkit.getOnlinePlayers()) {
-                    if (online.hasPermission("craftersban.notify")) {
+                    if (dev.xunknown.craftersban.utils.CommandPermissions.has(online, "craftersban.notify")) {
                         if (online.equals(sender)) {
                             continue;
                         }

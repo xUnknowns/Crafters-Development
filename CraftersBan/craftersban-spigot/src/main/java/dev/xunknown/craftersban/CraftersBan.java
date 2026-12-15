@@ -87,6 +87,7 @@ public class CraftersBan extends JavaPlugin {
     private dev.xunknown.craftersban.utils.UpdateChecker updateChecker;
 
     private org.bukkit.scheduler.BukkitTask telemetryTask;
+    private org.bukkit.scheduler.BukkitTask discordBotTask;
 
     @Override
     public void onEnable() {
@@ -156,6 +157,8 @@ public class CraftersBan extends JavaPlugin {
         registerTabCompleters(injector);
         startExpiryTask();
         startTelemetryTask();
+        banGate.configureDiscordBot(configManager.buildDiscordBotConfigJson(), configManager.getServerName());
+        startDiscordBotTask();
 
         updateChecker = new dev.xunknown.craftersban.utils.UpdateChecker(this);
         updateChecker.checkForUpdates();
@@ -172,11 +175,16 @@ public class CraftersBan extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        if (discordBotTask != null) {
+            discordBotTask.cancel();
+            discordBotTask = null;
+        }
         if (telemetryTask != null) {
             telemetryTask.cancel();
             telemetryTask = null;
         }
         if (banGate != null) {
+            banGate.shutdownDiscordBot();
             banGate.reportTelemetryStatus(getPluginMeta().getVersion(), false, false);
         }
         if (geoIpManager != null) {
@@ -280,6 +288,125 @@ public class CraftersBan extends JavaPlugin {
                 banGate.reportTelemetryStatus(version, true, configManager.isTelemetryEnabled());
             }
         }, 6000L, 6000L);
+    }
+
+    private void startDiscordBotTask() {
+        final java.util.concurrent.atomic.AtomicInteger ticks = new java.util.concurrent.atomic.AtomicInteger();
+        discordBotTask = Bukkit.getScheduler().runTaskTimerAsynchronously(this, () -> {
+            if (banGate == null) {
+                return;
+            }
+            if (ticks.getAndIncrement() % 15 == 0 && punishmentRepository != null) {
+                banGate.updateDiscordBotStats(
+                    Bukkit.getOnlinePlayers().size(),
+                    Bukkit.getMaxPlayers(),
+                    punishmentRepository.countTotalBans(),
+                    punishmentRepository.countTotalActiveBans(),
+                    punishmentRepository.countTotalPunishments()
+                );
+            }
+            List<String> actions = banGate.pollDiscordActions();
+            if (actions.isEmpty()) {
+                return;
+            }
+            Bukkit.getScheduler().runTask(this, () -> {
+                for (String raw : actions) {
+                    handleDiscordAction(dev.xunknown.craftersban.discord.DiscordBotAction.fromJson(raw));
+                }
+            });
+        }, 40L, 40L);
+    }
+
+    private void handleDiscordAction(dev.xunknown.craftersban.discord.DiscordBotAction action) {
+        if (action == null) {
+            return;
+        }
+        Punishment p = action.toPunishment();
+        String idStr = String.valueOf(p.getTypeId());
+        if ("ban".equalsIgnoreCase(action.action)) {
+            String durationText = p.isPermanent()
+                ? dev.xunknown.craftersban.utils.TimeFormatter.getPermanentLabel()
+                : dev.xunknown.craftersban.utils.TimeFormatter.formatDuration(p.getDuration());
+
+            Player target = p.getUuid() != null ? Bukkit.getPlayer(p.getUuid()) : null;
+            if (target == null && p.getName() != null) {
+                target = Bukkit.getPlayerExact(p.getName());
+            }
+            if (target != null && target.isOnline()) {
+                Component kickScreen = messageManager.getKickScreenComponent(
+                    p.isPermanent() ? "ban" : "ban.temp", p);
+                target.kick(kickScreen);
+            }
+
+            Component staffMsg = messageManager.getComponent(
+                "ban.staff-notify",
+                "%craftersban_player%", p.getName(),
+                "%craftersban_staff%", p.getStaffName(),
+                "%craftersban_reason%", p.getReason(),
+                "%craftersban_id%", idStr,
+                "%craftersban_server%", p.getServer(),
+                "%craftersban_duration%", durationText,
+                "%craftersban_server_online%", String.valueOf(Bukkit.getOnlinePlayers().size())
+            );
+            for (Player online : Bukkit.getOnlinePlayers()) {
+                if (dev.xunknown.craftersban.utils.CommandPermissions.has(online, "craftersban.notify")) {
+                    online.sendMessage(staffMsg);
+                }
+            }
+            messageManager.broadcastLocal(
+                "ban.broadcast",
+                false,
+                "%craftersban_player%", p.getName(),
+                "%craftersban_staff%", p.getStaffName(),
+                "%craftersban_reason%", p.getReason(),
+                "%craftersban_duration%", durationText,
+                "%craftersban_id%", idStr,
+                "%craftersban_server%", p.getServer()
+            );
+            String proxyBroadcast = messageManager.buildProxyBroadcast(
+                "ban.proxy-broadcast",
+                false,
+                "%craftersban_player%", p.getName(),
+                "%craftersban_staff%", p.getStaffName(),
+                "%craftersban_reason%", p.getReason(),
+                "%craftersban_duration%", durationText,
+                "%craftersban_id%", idStr,
+                "%craftersban_server%", p.getServer()
+            );
+            syncPunishmentApplied(p, proxyBroadcast, staffMsg, "craftersban.notify");
+            Bukkit.getScheduler().runTaskAsynchronously(this, () -> getPunishmentLogger().log(p));
+        } else if ("unban".equalsIgnoreCase(action.action)) {
+            Component staffMsg = messageManager.getComponent(
+                "unban.staff-notify",
+                "%craftersban_player%", p.getName(),
+                "%craftersban_staff%", p.getStaffName(),
+                "%craftersban_server%", p.getServer(),
+                "%craftersban_id%", idStr,
+                "%craftersban_server_online%", String.valueOf(Bukkit.getOnlinePlayers().size())
+            );
+            for (Player online : Bukkit.getOnlinePlayers()) {
+                if (dev.xunknown.craftersban.utils.CommandPermissions.has(online, "craftersban.notify")) {
+                    online.sendMessage(staffMsg);
+                }
+            }
+            messageManager.broadcastLocal(
+                "unban.broadcast",
+                false,
+                "%craftersban_player%", p.getName(),
+                "%craftersban_staff%", p.getStaffName(),
+                "%craftersban_id%", idStr,
+                "%craftersban_server%", p.getServer()
+            );
+            String proxyBroadcast = messageManager.buildProxyBroadcast(
+                "unban.proxy-broadcast",
+                false,
+                "%craftersban_player%", p.getName(),
+                "%craftersban_staff%", p.getStaffName(),
+                "%craftersban_id%", idStr,
+                "%craftersban_server%", p.getServer()
+            );
+            syncPunishmentRemoved(p, proxyBroadcast, staffMsg, "craftersban.notify", Bukkit.getConsoleSender());
+        }
     }
 
     private void registerTabCompleters(Injector injector) {

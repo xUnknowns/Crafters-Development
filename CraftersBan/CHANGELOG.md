@@ -3,22 +3,29 @@
 ## [3.0] - 2026-12-07 — RECODING
 
 ### Native Rust Architecture & CraftersGate 2.1 Integration
-- **Full Rust Core Migration**: Rebuilt CraftersBan around a thin Java bridge powered by **CraftersGate 2.1**, moving database operations, negative caching, validation, and moderation logic into the native Rust core.
-- **Isolated Storage & Built-In Caching**: Replaced external Java connection pools, database drivers, local caches, and Redis clients with an isolated SQLite and MySQL/MariaDB pool plus automatic in-memory caching.
-- **Unified Rule & Form Evaluation**: Handled duration parsing, time formatting, input validation, track scaling, lockdown restrictions, shadow bans, and external form security checks natively across backends and proxies.
+- **Full Rust Core Migration**: Rebuilt CraftersBan around a thin translation layer powered by **CraftersGate 2.1**, moving database operations, negative caching, validation, and moderation logic into the native Rust core.
+- **Isolated Storage & Independent Per-Type IDs**: Replaced external Java connection pools, drivers, caches, and Redis clients with an isolated SQLite and MySQL/MariaDB engine and dedicated atomic counters so permanent bans, temporary bans, IP bans, mutes, warnings, kicks, unbans, unmutes, and unwarns each generate their own sequential ID instead of exposing global database totals.
+- **Unified Rule & Form Evaluation**: Handled duration parsing, input validation, track scaling, lockdown restrictions, shadow bans, and external form security checks natively across backends and proxies.
 - **Atomic Staff Rollbacks**: Upgraded staff rollback operations to revert all sanctions issued by a moderator within a single atomic transaction.
 - **Consolidated Telemetry Heartbeats**: Connected Spigot, Paper, BungeeCord, and Velocity installations to CraftersGate telemetry with startup registration, periodic 5-minute health pulses, and clean shutdown reporting.
 
+### Dual Announcements, Native Discord Bot & Moderation Workflow
+- **Built-In Native Discord Bot Integration (Optional, Self-Hosted)**: Added a customizable Discord bot configuration across backend and proxy deployments powered asynchronously inside CraftersGate 2.1 with zero tick impact and zero external hosting costs.
+  - Supports custom Bot Token, Guild ID, and live bot presence with `%online%` and server statistic placeholders.
+  - Supports customizable slash command names, descriptions, and embeds (`history`, `checkban`, `alts`, `ban`, `unban`) with per-command Role ID, Channel ID, and ephemeral privacy controls.
+  - Supports bidirectional sync so bans and unbans issued from Discord immediately disconnect online players and broadcast across the server or proxy network.
+- **Local & Network-Wide Sanction Broadcasts**: Split public announcements into a local server broadcast (displaying the punished player, reason, and permanent or timed duration) and a separate proxy-wide network announcement that also identifies the originating server.
+- **Default Reason & Quick-Reason Suggestions**: Added a configurable default reason when none is provided and added optional quick-reason auto-completion on punishment commands while keeping custom reasons flexible.
+- **Translatable Duration Units & Extended Caps**: Added full unit customization for years, months, weeks, days, hours, minutes, seconds, permanent, and expired labels so formatted durations in logs and messages can be freely localized, and extended the default temporary duration ceiling up to 10 years.
+
 ### Command Permissions & Access Control
-- **Complete Permission Enforcement**: Added explicit permission nodes across all 30 plugin commands so every moderation, lookup, utility, and administration action requires authorization.
-- **Root Admin Command Protection**: Blocked unauthorized players from running main administrative commands or viewing help and usage details without permission, returning clear formatted error messages instead.
-- **Granular Moderation Bypasses**: Added dedicated permissions for inspecting other players' sanction histories and bypassing global chat locks.
+- **Complete Permission Enforcement**: Added explicit permissions across all 30 plugin commands so every moderation, lookup, utility, and administration action requires authorization.
+- **Operator Full Access**: Granted server operators (OP) automatic access to all commands without requiring individual permission nodes, while blocking unauthorized players from running administrative commands or viewing restricted help and usage menus.
+- **Granular Moderation Bypasses**: Added dedicated permissions for viewing other players' sanction histories, bypassing global chat locks, and exceeding maximum temporary duration caps.
 
-### Configuration Overhaul & Console Experience
-- **Restructured Configuration Suite**: Completely rewrote and reorganized all configuration files—including main settings, database options, feature modules, punishment tracks, Discord webhooks, GUI log menus, language messages, and proxy templates—with clear documentation and UTF-8 support.
-- **Redesigned Startup Banner & English Logs**: Introduced a clean, structured startup console banner displaying version, environment, database type, CraftersGate status, PlaceholderAPI integration, and boot time, and standardized all console logs and warnings to English.
-
-### Color Engine, Placeholders & Stability Fixes
-- **Universal Color & UTF-8 Support**: Upgraded text formatting across chat, menus, and kick screens to cleanly support MiniMessage tags, multiple hex color syntaxes, BungeeCord hex sequences, gradients, and case-insensitive legacy color codes without corrupting Unicode symbols.
-- **Command & Menu Fixes**: Improved previous-UUID lookups, aligned global chat mute bypass behavior, fixed missing permission denial and success messages, and polished sanction log menu placeholders.
-- **Java 17 & Multi-Platform Alignment**: Standardized Paper/Spigot, BungeeCord, and Velocity descriptors to v3.0 on Java 17 and synced proxy configuration and bridge handling with CraftersGate 2.1.
+### Configuration Overhaul, Placeholders & Stability Fixes
+- **Restructured Configuration Suite**: Completely rewrote and reorganized all configuration settings—including general behavior, database options, modules, punishment rules, Discord webhooks, GUI log menus, language messages, and proxy templates—with UTF-8 support.
+- **Redesigned Startup Banner & English Logs**: Introduced a clean, structured startup console banner displaying version, environment, database type, CraftersGate status, PlaceholderAPI integration, and boot time, and standardized console output to English.
+- **Placeholder & ID Accuracy Fixes**: Fixed global server ban total placeholders so they work both globally and alongside players, fixed sanction log GUI permanent vs. temporary ban counts, and fixed Discord webhook and interactive log IDs to always show category-specific IDs.
+- **Universal Color & UTF-8 Support**: Upgraded text formatting across chat, menus, and kick screens to support MiniMessage, multiple hex syntaxes, BungeeCord hex codes, gradients, and case-insensitive legacy codes cleanly.
+- **Java 17 & Multi-Platform Alignment**: Standardized Paper/Spigot, BungeeCord, and Velocity packages to v3.0 on Java 17 and synced proxy bridging with CraftersGate 2.1.

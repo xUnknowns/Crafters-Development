@@ -60,6 +60,8 @@ public class CraftersBanVelocityBootstrap {
     private final ChannelIdentifier channelIdentifier;
     private ProxyCoordinator coordinator;
     private ScheduledTask telemetryTask;
+    private ScheduledTask discordBotTask;
+    private final java.util.concurrent.atomic.AtomicInteger discordStatTick = new java.util.concurrent.atomic.AtomicInteger();
 
     public CraftersBanVelocityBootstrap(ProxyServer proxyServer, Logger logger, @DataDirectory Path dataDirectory) {
         this.proxyServer       = proxyServer;
@@ -104,6 +106,26 @@ public class CraftersBanVelocityBootstrap {
         telemetryTask = proxyServer.getScheduler()
             .buildTask(this, () -> coordinator.refreshTelemetry())
             .repeat(5, TimeUnit.MINUTES)
+            .schedule();
+        discordBotTask = proxyServer.getScheduler()
+            .buildTask(this, () -> {
+                if (coordinator == null) return;
+                if (discordStatTick.getAndIncrement() % 15 == 0) {
+                    coordinator.refreshDiscordBotStats(
+                        proxyServer.getAllPlayers().size(),
+                        proxyServer.getConfiguration().getShowMaxPlayers()
+                    );
+                }
+                for (ProxyKickResult res : coordinator.pollDiscordActions()) {
+                    if (res.shouldKick()) {
+                        enforceKick(res);
+                    }
+                    if (res.forwardPayload != null) {
+                        forwardToAllServers(res.forwardPayload, null);
+                    }
+                }
+            })
+            .repeat(2, TimeUnit.SECONDS)
             .schedule();
     }
 
@@ -237,6 +259,10 @@ public class CraftersBanVelocityBootstrap {
 
     @Subscribe
     public void onProxyShutdown(ProxyShutdownEvent event) {
+        if (discordBotTask != null) {
+            discordBotTask.cancel();
+            discordBotTask = null;
+        }
         if (telemetryTask != null) {
             telemetryTask.cancel();
             telemetryTask = null;

@@ -29,7 +29,7 @@ public class PunishCommand implements CommandExecutor {
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
-        if (!sender.hasPermission("craftersban.punish")) {
+        if (!dev.xunknown.craftersban.utils.CommandPermissions.has(sender, "craftersban.punish")) {
             messageManager.sendComponent(sender, "errors.no-permission");
             return true;
         }

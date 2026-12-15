@@ -22,7 +22,7 @@ public class MuteChatCommand implements CommandExecutor {
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
-        if (!sender.hasPermission("craftersban.mutechat") && !sender.hasPermission("craftersban.admin")) {
+        if (!dev.xunknown.craftersban.utils.CommandPermissions.has(sender, "craftersban.mutechat")) {
             messageManager.sendComponent(sender, "errors.no-permission");
             return true;
         }

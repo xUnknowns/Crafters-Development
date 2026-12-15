@@ -25,7 +25,7 @@ public class InvSeeCommand implements CommandExecutor {
 
         Player player = (Player) sender;
 
-        if (!player.hasPermission("craftersstaff.invsee")) {
+        if (!com.craftersstaff.plugin.utils.CommandPermissions.has(player, "craftersstaff.invsee")) {
             player.sendMessage(configManager.getMessage("general.no-permission"));
             return true;
         }

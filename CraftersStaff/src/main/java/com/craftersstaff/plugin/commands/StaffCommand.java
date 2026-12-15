@@ -39,7 +39,7 @@ public class StaffCommand implements TabExecutor {
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
-        if (!sender.hasPermission("craftersstaff.use")) {
+        if (!com.craftersstaff.plugin.utils.CommandPermissions.has(sender, "craftersstaff.use")) {
             sender.sendMessage(configManager.getMessage("general.no-permission"));
             return true;
         }
@@ -90,7 +90,7 @@ public class StaffCommand implements TabExecutor {
 
         switch (subCommand) {
             case "list":
-                if (player.hasPermission("craftersstaff.list")) {
+                if (com.craftersstaff.plugin.utils.CommandPermissions.has(player, "craftersstaff.list")) {
                     player.openInventory(new com.craftersstaff.plugin.utils.StaffMenuBuilder(plugin).createStaffListMenu());
                 } else {
                     player.sendMessage(plugin.getConfigManager().getMessage("general.no-permission"));
@@ -98,7 +98,7 @@ public class StaffCommand implements TabExecutor {
                 return true;
 
             case "chat":
-                if (player.hasPermission("craftersstaff.chat")) {
+                if (com.craftersstaff.plugin.utils.CommandPermissions.has(player, "craftersstaff.chat")) {
                     if (staffManager.isStaffChat(player)) {
                         staffManager.setStaffChat(player, false);
                     } else {
@@ -110,7 +110,7 @@ public class StaffCommand implements TabExecutor {
                 return true;
 
             case "players":
-                if (player.hasPermission("craftersstaff.players")) {
+                if (com.craftersstaff.plugin.utils.CommandPermissions.has(player, "craftersstaff.players")) {
                     player.openInventory(new com.craftersstaff.plugin.utils.StaffMenuBuilder(plugin).createPlayerListMenu());
                 } else {
                     player.sendMessage(configManager.getMessage("general.no-permission"));
@@ -118,7 +118,7 @@ public class StaffCommand implements TabExecutor {
                 return true;
 
             case "reports":
-                if (player.hasPermission("craftersstaff.report.admin")) {
+                if (com.craftersstaff.plugin.utils.CommandPermissions.has(player, "craftersstaff.report.admin")) {
                     reportManager.openReportsMenu(player);
                 } else {
                     player.sendMessage(configManager.getMessage("general.no-permission"));
@@ -139,7 +139,7 @@ public class StaffCommand implements TabExecutor {
      * the offset the core is asked for.</p>
      */
     private void sendActivityLog(CommandSender sender, String[] args) {
-        if (!sender.hasPermission("craftersstaff.staffpass.log")) {
+        if (!com.craftersstaff.plugin.utils.CommandPermissions.has(sender, "craftersstaff.staffpass.log")) {
             sender.sendMessage(configManager.getMessage("general.no-permission"));
             return;
         }
@@ -196,11 +196,11 @@ public class StaffCommand implements TabExecutor {
         List<String> completions = new ArrayList<>();
         if (args.length == 1) {
             List<String> subCommands = new ArrayList<>();
-            if (sender.hasPermission("craftersstaff.list")) subCommands.add("list");
-            if (sender.hasPermission("craftersstaff.chat")) subCommands.add("chat");
-            if (sender.hasPermission("craftersstaff.players")) subCommands.add("players");
-            if (sender.hasPermission("craftersstaff.report.admin")) subCommands.add("reports");
-            if (sender.hasPermission("craftersstaff.staffpass.log")) subCommands.add("log");
+            if (com.craftersstaff.plugin.utils.CommandPermissions.has(sender, "craftersstaff.list")) subCommands.add("list");
+            if (com.craftersstaff.plugin.utils.CommandPermissions.has(sender, "craftersstaff.chat")) subCommands.add("chat");
+            if (com.craftersstaff.plugin.utils.CommandPermissions.has(sender, "craftersstaff.players")) subCommands.add("players");
+            if (com.craftersstaff.plugin.utils.CommandPermissions.has(sender, "craftersstaff.report.admin")) subCommands.add("reports");
+            if (com.craftersstaff.plugin.utils.CommandPermissions.has(sender, "craftersstaff.staffpass.log")) subCommands.add("log");
 
             StringUtil.copyPartialMatches(args[0], subCommands, completions);
         }

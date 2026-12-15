@@ -35,9 +35,7 @@ public class IpBanCommand implements CommandExecutor {
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
-        if (!sender.hasPermission("craftersban.ipban")
-                && !sender.hasPermission("craftersban.ban.ip")
-                && !sender.hasPermission("craftersban.admin")) {
+        if (!dev.xunknown.craftersban.utils.CommandPermissions.has(sender, "craftersban.ipban", "craftersban.ban.ip")) {
             messageManager.sendComponent(sender, "errors.no-permission");
             return true;
         }
@@ -45,7 +43,8 @@ public class IpBanCommand implements CommandExecutor {
         boolean silent = false;
         int argOffset = 0;
 
-        if (args.length > 0 && args[0].equalsIgnoreCase("-s") && sender.hasPermission("craftersban.silent")) {
+        if (args.length > 0 && args[0].equalsIgnoreCase("-s")
+                && dev.xunknown.craftersban.utils.CommandPermissions.has(sender, "craftersban.silent")) {
             silent = true;
             argOffset = 1;
         }
@@ -130,9 +129,19 @@ public class IpBanCommand implements CommandExecutor {
             }
         }
 
-        if (duration == -1L && !sender.hasPermission("craftersban.ban.permanent")) {
+        if (duration == -1L && !dev.xunknown.craftersban.utils.CommandPermissions.has(sender, "craftersban.ban.permanent")) {
             messageManager.sendComponent(sender, "errors.no-permanent-permission");
             return true;
+        }
+
+        if (duration > 0L) {
+            long maxDurationMs = plugin.getConfigManager().getMaxDurationMs();
+            if (maxDurationMs > 0L && duration > maxDurationMs
+                    && !dev.xunknown.craftersban.utils.CommandPermissions.has(sender, "craftersban.bypass.maxduration")) {
+                messageManager.sendComponent(sender, "errors.duration-too-long",
+                    "%craftersban_max_duration%", dev.xunknown.craftersban.utils.TimeFormatter.formatDuration(maxDurationMs));
+                return true;
+            }
         }
 
         String reason = String.join(" ", Arrays.copyOfRange(args, reasonStart, args.length));
@@ -223,15 +232,34 @@ public class IpBanCommand implements CommandExecutor {
             "%craftersban_server_online%", String.valueOf(Bukkit.getOnlinePlayers().size())
         );
 
-        String broadcastMessage = null;
-        if (!silent) {
-            broadcastMessage = messageManager.getRawString("ipban.broadcast", "%craftersban_player%", targetDisplay, "%craftersban_target%", targetDisplay, "%craftersban_ip%", targetIp);
-            Bukkit.broadcast(plugin.getMessageManager().parseComponent(broadcastMessage));
-        }
+        messageManager.broadcastLocal(
+            "ipban.broadcast",
+            silent,
+            "%craftersban_player%", targetDisplay,
+            "%craftersban_target%", targetDisplay,
+            "%craftersban_ip%", targetIp,
+            "%craftersban_staff%", sender.getName(),
+            "%craftersban_reason%", reason,
+            "%craftersban_duration%", durationText,
+            "%craftersban_id%", String.valueOf(ban.getTypeId()),
+            "%craftersban_server%", ban.getServer()
+        );
+        String broadcastMessage = messageManager.buildProxyBroadcast(
+            "ipban.proxy-broadcast",
+            silent,
+            "%craftersban_player%", targetDisplay,
+            "%craftersban_target%", targetDisplay,
+            "%craftersban_ip%", targetIp,
+            "%craftersban_staff%", sender.getName(),
+            "%craftersban_reason%", reason,
+            "%craftersban_duration%", durationText,
+            "%craftersban_id%", String.valueOf(ban.getTypeId()),
+            "%craftersban_server%", ban.getServer()
+        );
         plugin.syncPunishmentApplied(ban, broadcastMessage, staffMessage, "craftersban.notify");
 
         for (Player online : Bukkit.getOnlinePlayers()) {
-            if (online.hasPermission("craftersban.notify")) {
+            if (dev.xunknown.craftersban.utils.CommandPermissions.has(online, "craftersban.notify")) {
                 if (!silent && online.equals(sender)) {
                     continue;
                 }

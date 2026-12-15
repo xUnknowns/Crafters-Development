@@ -30,7 +30,7 @@ public class LockdownCommand implements CommandExecutor {
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
-        if (!sender.hasPermission("craftersban.lockdown")) {
+        if (!dev.xunknown.craftersban.utils.CommandPermissions.has(sender, "craftersban.lockdown")) {
             messageManager.sendComponent(sender, "errors.no-permission");
             return true;
         }
@@ -87,7 +87,7 @@ public class LockdownCommand implements CommandExecutor {
             final String finalServerName = serverName;
             Bukkit.getScheduler().runTask(plugin, () -> {
                 for (Player online : Bukkit.getOnlinePlayers()) {
-                    if (!online.hasPermission("craftersban.lockdown.bypass") && !online.equals(sender)) {
+                    if (!dev.xunknown.craftersban.utils.CommandPermissions.has(online, "craftersban.lockdown.bypass") && !online.equals(sender)) {
                         dev.xunknown.craftersban.core.models.PunishmentImpl lockdownPunishment = new dev.xunknown.craftersban.core.models.PunishmentImpl();
                         lockdownPunishment.setName(online.getName());
                         lockdownPunishment.setUuid(online.getUniqueId());

@@ -100,6 +100,12 @@ public class MessageManager {
         if (message.contains("%craftersban_total_sanctions%")) {
             message = message.replace("%craftersban_total_sanctions%", String.valueOf(plugin.getPunishmentRepository().countTotalPunishments()));
         }
+        if (message.contains("%craftersban_total_bans%")) {
+            message = message.replace("%craftersban_total_bans%", String.valueOf(plugin.getPunishmentRepository().countTotalBans()));
+        }
+        if (message.contains("%craftersban_total_active_bans%")) {
+            message = message.replace("%craftersban_total_active_bans%", String.valueOf(plugin.getPunishmentRepository().countTotalActiveBans()));
+        }
         if (message.contains("%craftersban_total_permanent_bans%")) {
             message = message.replace("%craftersban_total_permanent_bans%", String.valueOf(plugin.getPunishmentRepository().countTotalPermanentBans()));
         }
@@ -108,6 +114,18 @@ public class MessageManager {
         }
         if (message.contains("%craftersban_total_ip_bans%")) {
             message = message.replace("%craftersban_total_ip_bans%", String.valueOf(plugin.getPunishmentRepository().countTotalIpBans()));
+        }
+        if (message.contains("%craftersban_total_mutes%")) {
+            message = message.replace("%craftersban_total_mutes%", String.valueOf(plugin.getPunishmentRepository().countTotalMutes()));
+        }
+        if (message.contains("%craftersban_total_warns%")) {
+            message = message.replace("%craftersban_total_warns%", String.valueOf(plugin.getPunishmentRepository().countTotalWarns()));
+        }
+        if (message.contains("%craftersban_total_kicks%")) {
+            message = message.replace("%craftersban_total_kicks%", String.valueOf(plugin.getPunishmentRepository().countTotalKicks()));
+        }
+        if (message.contains("%craftersban_total_unbans%")) {
+            message = message.replace("%craftersban_total_unbans%", String.valueOf(plugin.getPunishmentRepository().countTotalUnbans()));
         }
 
         if (shouldApplyPrefix(key)) {
@@ -126,6 +144,22 @@ public class MessageManager {
      */
     public Component getComponent(String key, String... replacements) {
         return parseComponent(getRawString(key, replacements));
+    }
+
+    /** Broadcasts a public server announcement if not silent and public broadcasts are enabled. */
+    public void broadcastLocal(String key, boolean silent, String... replacements) {
+        if (silent || !plugin.getConfigManager().isBroadcastPublic()) {
+            return;
+        }
+        org.bukkit.Bukkit.broadcast(getComponent(key, replacements));
+    }
+
+    /** Builds a proxy-wide broadcast payload if not silent and public broadcasts are enabled. */
+    public String buildProxyBroadcast(String key, boolean silent, String... replacements) {
+        if (silent || !plugin.getConfigManager().isBroadcastPublic()) {
+            return null;
+        }
+        return getRawString(key, replacements);
     }
 
     /**
@@ -347,6 +381,11 @@ public class MessageManager {
                 return "<dark_gray>----------------------------------------</dark_gray>";
             case "lockdown.staff-notify-disabled":
                 return "<dark_gray>[<red>Staff</red>]</dark_gray> <yellow>%craftersban_staff%</yellow> <green>deactivated lockdown on</green> <yellow>%craftersban_server%</yellow>";
+            case "errors.duration-too-long":
+                return "<red>Duration exceeds the maximum allowed limit</red> <dark_gray>(max: <yellow>%craftersban_max_duration%</yellow>)</dark_gray><red>.</red>";
+            case "duration.permanent":
+            case "duration.permanent-long":
+                return TimeFormatter.getPermanentLabel();
             case "updates.available":
                 return "<yellow>A new version of CraftersBan is available!</yellow> <gray>(v%craftersban_new_version%)</gray> <click:open_url:'%craftersban_update_url%'><green>[Download here]</green></click>";
             default:
@@ -386,6 +425,8 @@ public class MessageManager {
             .replace("%craftersban_network%", plugin.getConfigManager().getNetworkName())
             .replace("%craftersban_ip%", punishment.getIp() != null ? punishment.getIp() : "N/A")
             .replace("%craftersban_total_sanctions%", String.valueOf(plugin.getPunishmentRepository().countTotalPunishments()))
+            .replace("%craftersban_total_bans%", String.valueOf(plugin.getPunishmentRepository().countTotalBans()))
+            .replace("%craftersban_total_active_bans%", String.valueOf(plugin.getPunishmentRepository().countTotalActiveBans()))
             .replace("%craftersban_total_permanent_bans%", String.valueOf(plugin.getPunishmentRepository().countTotalPermanentBans()))
             .replace("%craftersban_total_temporary_bans%", String.valueOf(plugin.getPunishmentRepository().countTotalTemporaryBans()))
             .replace("%craftersban_total_ip_bans%", String.valueOf(plugin.getPunishmentRepository().countTotalIpBans()));
@@ -396,7 +437,7 @@ public class MessageManager {
             return false;
         }
         // Never apply prefix to broadcast messages or kick screens
-        if (key.contains(".broadcast") || key.contains("kick-screen")) {
+        if (key.contains(".broadcast") || key.contains(".proxy-broadcast") || key.contains("kick-screen")) {
             return false;
         }
         // Never apply prefix to warn messages (they have their own formatting)

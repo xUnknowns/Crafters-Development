@@ -41,8 +41,9 @@ public final class ConfigManager {
     // ── Config-version constants ──────────────────────────────────────────────
     private static final int VERSION_MAIN          = 3;
     private static final int VERSION_DATABASE      = 2;
-    private static final int VERSION_PUNISHMENTS   = 2;
+    private static final int VERSION_PUNISHMENTS   = 3;
     private static final int VERSION_MODULES       = 2;
+    private static final int VERSION_DISCORD_BOT   = 1;
 
     private static final DateTimeFormatter BACKUP_TIMESTAMP =
         DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss");
@@ -53,6 +54,7 @@ public final class ConfigManager {
     private static final String PATH_PUNISHMENTS   = "settings/punishments.yml";
     private static final String PATH_MODULES       = "settings/modules.yml";
     private static final String PATH_LOGS_MENU     = "menus/logs.yml";
+    private static final String PATH_DISCORD_BOT   = "discord-bot.yml";
 
     // ── State ─────────────────────────────────────────────────────────────────
     private final CraftersBan plugin;
@@ -62,6 +64,7 @@ public final class ConfigManager {
     private FileConfiguration punishmentsConfig;
     private FileConfiguration modulesConfig;
     private FileConfiguration logsMenuConfig;
+    private FileConfiguration discordBotConfig;
 
     // ─────────────────────────────────────────────────────────────────────────
     //  Construction & lifecycle
@@ -82,10 +85,14 @@ public final class ConfigManager {
         punishmentsConfig = load(PATH_PUNISHMENTS, VERSION_PUNISHMENTS);
         modulesConfig     = load(PATH_MODULES,     VERSION_MODULES);
         logsMenuConfig    = loadMenu(PATH_LOGS_MENU);
+        discordBotConfig  = load(PATH_DISCORD_BOT, VERSION_DISCORD_BOT);
 
         dev.xunknown.craftersban.utils.TimeFormatter.setFormats(
             getDateFormat(),
             getTimeFormat()
+        );
+        dev.xunknown.craftersban.utils.TimeFormatter.configureDurationFormat(
+            punishmentsConfig.getConfigurationSection("duration-format")
         );
 
         plugin.getLogger().info("[ConfigManager] All configuration files loaded successfully.");
@@ -318,7 +325,23 @@ public final class ConfigManager {
     //  TYPED ACCESSORS — settings/punishments.yml
     // =========================================================================
 
-    public String  getDefaultReason()       { return punishmentsConfig.getString("default-reason", "Inappropriate conduct"); }
+    public String  getDefaultReason()       { return punishmentsConfig.getString("default-reason", "No reason specified"); }
+    public String  getMaxDurationRaw()      { return punishmentsConfig.getString("max-duration", "3650d"); }
+
+    /** Returns max temporary duration in milliseconds, or {@code -1L} when unlimited. */
+    public long getMaxDurationMs() {
+        String raw = getMaxDurationRaw();
+        if (raw == null || raw.isBlank() || "-1".equals(raw.trim())
+                || "unlimited".equalsIgnoreCase(raw.trim()) || "none".equalsIgnoreCase(raw.trim())) {
+            return -1L;
+        }
+        long parsed = dev.xunknown.craftersban.utils.DurationParser.parse(raw.trim());
+        if (parsed == -2L) {
+            return 3650L * 86_400_000L;
+        }
+        return parsed;
+    }
+
     public long    getExpiryCheckInterval() { return punishmentsConfig.getLong("expiry-check-interval", 60L); }
     public boolean isBroadcastPublic()      { return punishmentsConfig.getBoolean("broadcast-public", true); }
     public boolean isAllowStacking()        { return punishmentsConfig.getBoolean("allow-stacking", false); }
@@ -334,6 +357,21 @@ public final class ConfigManager {
     // Quick reasons
     public String getQuickReason(int id) {
         return punishmentsConfig.getString("quick-reasons." + id, null);
+    }
+
+    public List<String> getQuickReasons() {
+        var section = punishmentsConfig.getConfigurationSection("quick-reasons");
+        if (section == null) {
+            return java.util.Collections.emptyList();
+        }
+        List<String> list = new java.util.ArrayList<>();
+        for (String key : section.getKeys(false)) {
+            String value = section.getString(key);
+            if (value != null && !value.isBlank()) {
+                list.add(value);
+            }
+        }
+        return list;
     }
 
     public List<String> getPunishDurations() {
@@ -421,4 +459,32 @@ public final class ConfigManager {
 
     /** Returns the loaded {@code menus/logs.yml} configuration. */
     public FileConfiguration getLogsMenuConfig()    { return logsMenuConfig; }
+    public FileConfiguration getDiscordBotConfig()  { return discordBotConfig; }
+
+    /** Builds JSON payload for CraftersGate's native Rust Discord bot. */
+    public String buildDiscordBotConfigJson() {
+        File discordBotFile = new File(plugin.getDataFolder(), PATH_DISCORD_BOT);
+        java.util.Map<?, ?> rawMap = java.util.Collections.emptyMap();
+        if (discordBotFile.exists()) {
+            try (java.io.Reader reader = java.nio.file.Files.newBufferedReader(
+                    discordBotFile.toPath(), java.nio.charset.StandardCharsets.UTF_8)) {
+                Object loaded = new org.yaml.snakeyaml.Yaml().load(reader);
+                if (loaded instanceof java.util.Map<?, ?> map) {
+                    rawMap = map;
+                }
+            } catch (IOException e) {
+                plugin.getLogger().warning("[ConfigManager] Failed to parse discord-bot.yml: " + e.getMessage());
+            }
+        }
+        String permanentLabel = dev.xunknown.craftersban.utils.TimeFormatter.getPermanentLabel();
+        return dev.xunknown.craftersban.discord.DiscordBotConfigData.fromMap(
+                rawMap,
+                getServerName(),
+                getDefaultReason(),
+                getMaxDurationMs(),
+                permanentLabel,
+                "ACTIVE",
+                "INACTIVE"
+        ).toJson();
+    }
 }
