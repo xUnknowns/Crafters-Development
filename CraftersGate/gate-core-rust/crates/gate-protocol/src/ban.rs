@@ -91,6 +91,7 @@ pub mod event {
     pub const DISCORD_BOT_POLL: u16 = 0x020d;
     pub const DISCORD_BOT_SHUTDOWN: u16 = 0x020e;
     pub const DISCORD_BOT_STATS: u16 = 0x020f;
+    pub const DISCORD_BOT_PLAYER_SEEN: u16 = 0x0210;
 
     // Database-backed (0x0220..0x023F)
     pub const PUNISH_APPLY: u16 = 0x0220;

@@ -24,9 +24,19 @@ public final class DiscordBotConfigData {
     public String permanentLabel;
     public String activeLabel;
     public String inactiveLabel;
+    public boolean resolveMojangFallback = true;
+    public List<String> protectedPlayers = new ArrayList<>();
+    public ProtectionConfig protection = new ProtectionConfig();
     public StatusConfig status = new StatusConfig();
     public Map<String, CommandConfig> commands = new LinkedHashMap<>();
     public Map<String, String> messages = new LinkedHashMap<>();
+
+    public static final class ProtectionConfig {
+        public boolean respectProtectedPlayers = true;
+        public boolean protectOpAndPermission = true;
+        public boolean allowDiscordAdminBypass = false;
+        public List<String> bypassRoles = List.of();
+    }
 
     public static final class StatusConfig {
         public boolean enabled = true;
@@ -57,6 +67,27 @@ public final class DiscordBotConfigData {
             String permanentLabel,
             String activeLabel,
             String inactiveLabel) {
+        return fromMap(
+                root,
+                serverName,
+                defaultReason,
+                maxDurationMs,
+                permanentLabel,
+                activeLabel,
+                inactiveLabel,
+                List.of());
+    }
+
+    @SuppressWarnings("unchecked")
+    public static DiscordBotConfigData fromMap(
+            Map<?, ?> root,
+            String serverName,
+            String defaultReason,
+            long maxDurationMs,
+            String permanentLabel,
+            String activeLabel,
+            String inactiveLabel,
+            List<String> extraProtectedPlayers) {
         DiscordBotConfigData data = new DiscordBotConfigData();
         data.serverName = nonNull(serverName, "Server");
         data.defaultReason = nonNull(defaultReason, "No reason specified");
@@ -64,6 +95,13 @@ public final class DiscordBotConfigData {
         data.permanentLabel = nonNull(permanentLabel, "Permanent");
         data.activeLabel = nonNull(activeLabel, "ACTIVE");
         data.inactiveLabel = nonNull(inactiveLabel, "INACTIVE");
+        if (extraProtectedPlayers != null) {
+            for (String name : extraProtectedPlayers) {
+                if (name != null && !name.isBlank()) {
+                    data.protectedPlayers.add(name.trim());
+                }
+            }
+        }
 
         if (root == null) {
             return data;
@@ -74,6 +112,7 @@ public final class DiscordBotConfigData {
             data.enabled = asBoolean(botMap.get("enabled"), false);
             data.token = nonNull(asString(botMap.get("token"), ""), "");
             data.guildId = nonNull(asString(botMap.get("guild-id"), ""), "");
+            data.resolveMojangFallback = asBoolean(botMap.get("resolve-mojang-fallback"), true);
 
             Map<?, ?> statusMap = asMap(botMap.get("status"));
             if (statusMap != null) {
@@ -81,6 +120,19 @@ public final class DiscordBotConfigData {
                 data.status.type = nonNull(asString(statusMap.get("type"), "WATCHING"), "WATCHING");
                 data.status.text = nonNull(asString(statusMap.get("text"), "%online% players"), "%online% players");
                 data.status.updateIntervalSeconds = asLong(statusMap.get("update-interval-seconds"), 60L);
+            }
+        }
+
+        Map<?, ?> protMap = asMap(root.get("protection"));
+        if (protMap != null) {
+            data.protection.respectProtectedPlayers = asBoolean(protMap.get("respect-protected-players"), true);
+            data.protection.protectOpAndPermission = asBoolean(protMap.get("protect-op-and-permission"), true);
+            data.protection.allowDiscordAdminBypass = asBoolean(protMap.get("allow-discord-admin-bypass"), false);
+            data.protection.bypassRoles = asStringList(protMap.get("bypass-roles"));
+            for (String p : asStringList(protMap.get("protected-players"))) {
+                if (!data.protectedPlayers.contains(p)) {
+                    data.protectedPlayers.add(p);
+                }
             }
         }
 

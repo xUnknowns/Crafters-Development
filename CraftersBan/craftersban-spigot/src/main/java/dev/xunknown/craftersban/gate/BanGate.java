@@ -117,6 +117,11 @@ public final class BanGate {
         send(BanEnvelopes.discordBotStats(onlinePlayers, maxPlayers, totalBans, activeBans, totalSanctions));
     }
 
+    /** Records a player's online status and protection state for Discord autocomplete & rules. */
+    public void recordPlayerSeen(UUID uuid, String playerName, boolean online, boolean protectedPlayer) {
+        send(BanEnvelopes.discordBotPlayerSeen(uuid, playerName, online, protectedPlayer));
+    }
+
     /** Polls queued Discord-triggered ban/unban sync actions. */
     public java.util.List<String> pollDiscordActions() {
         return BanEnvelopes.extractDiscordActions(send(BanEnvelopes.discordBotPoll()));

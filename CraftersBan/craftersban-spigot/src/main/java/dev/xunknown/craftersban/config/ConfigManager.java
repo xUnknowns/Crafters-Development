@@ -351,6 +351,8 @@ public final class ConfigManager {
     // Protected players
     public boolean      isProtectedPlayersEnabled()          { return punishmentsConfig.getBoolean("protected-players.enabled", true); }
     public String       getProtectedPlayersBypassPermission() { return punishmentsConfig.getString("protected-players.bypass-permission", "craftersban.bypass.protection"); }
+    public boolean      isProtectedConsoleOnlyBypass()      { return punishmentsConfig.getBoolean("protected-players.console-only-bypass", true); }
+    public boolean      isAllowOpPunishProtected()          { return mainConfig.getBoolean("protection.allow-op-punish-protected", false); }
     public String       getProtectedPlayersMessage()          { return punishmentsConfig.getString("protected-players.message", "&cYou cannot punish that player, they are protected."); }
     public List<String> getProtectedPlayersList()             { return punishmentsConfig.getStringList("protected-players.players"); }
 
@@ -484,7 +486,8 @@ public final class ConfigManager {
                 getMaxDurationMs(),
                 permanentLabel,
                 "ACTIVE",
-                "INACTIVE"
+                "INACTIVE",
+                getProtectedPlayersList()
         ).toJson();
     }
 }

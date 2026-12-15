@@ -127,6 +127,14 @@ public final class BanEnvelopes {
                 .with(GateArg.of(totalSanctions));
     }
 
+    public static GateEnvelope discordBotPlayerSeen(
+            UUID uuid, String playerName, boolean online, boolean protectedPlayer) {
+        return GateEnvelope.of(GateWire.BanEvent.DISCORD_BOT_PLAYER_SEEN, subjectOrZero(uuid))
+                .with(GateArg.text(nonNull(playerName)))
+                .with(GateArg.of(online ? 1L : 0L))
+                .with(GateArg.of(protectedPlayer ? 1L : 0L));
+    }
+
     /** Consolidated satellite heartbeat packet consumed by CraftersGate telemetry. */
     public static GateEnvelope telemetryStatus(String version, boolean installed, boolean enabled) {
         return GateEnvelope.of(GateWire.EventKind.TELEMETRY_STATUS, ZERO_UUID)

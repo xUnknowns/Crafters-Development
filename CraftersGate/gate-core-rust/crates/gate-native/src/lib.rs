@@ -645,6 +645,10 @@ fn route(envelope: &Envelope) -> Decision {
         return discord_bot::update_stats(envelope);
     }
 
+    if envelope.kind == ban::event::DISCORD_BOT_PLAYER_SEEN {
+        return discord_bot::record_player_seen(envelope);
+    }
+
     if ban::is_state_kind(envelope.kind) {
         let mut guard = ban_state()
             .lock()

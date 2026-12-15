@@ -3,6 +3,7 @@ package dev.xunknown.craftersban.proxy.velocity;
 import com.velocitypowered.api.event.Subscribe;
 import com.velocitypowered.api.event.connection.DisconnectEvent;
 import com.velocitypowered.api.event.connection.PluginMessageEvent;
+import com.velocitypowered.api.event.connection.PostLoginEvent;
 import com.velocitypowered.api.event.player.ServerPreConnectEvent;
 import com.velocitypowered.api.event.proxy.ProxyInitializeEvent;
 import com.velocitypowered.api.event.proxy.ProxyShutdownEvent;
@@ -247,14 +248,34 @@ public class CraftersBanVelocityBootstrap {
         }).schedule();
     }
 
-    // ── Disconnect cleanup ─────────────────────────────────────────────────
+    // ── Disconnect & Join sync ─────────────────────────────────────────────
+
+    @Subscribe
+    public void onPostLogin(PostLoginEvent event) {
+        if (coordinator == null) {
+            return;
+        }
+        Player player = event.getPlayer();
+        String ip = player.getRemoteAddress() instanceof InetSocketAddress addr
+            ? addr.getAddress().getHostAddress()
+            : "";
+        boolean isProtected = player.hasPermission("craftersban.player.protect");
+        proxyServer.getScheduler().buildTask(this, () ->
+            coordinator.recordPlayerJoin(player.getUniqueId(), player.getUsername(), ip, isProtected)
+        ).schedule();
+    }
 
     @Subscribe
     public void onDisconnect(DisconnectEvent event) {
         if (coordinator == null) {
             return;
         }
-        coordinator.removePlayer(event.getPlayer().getUniqueId());
+        Player player = event.getPlayer();
+        coordinator.removePlayer(player.getUniqueId());
+        boolean isProtected = player.hasPermission("craftersban.player.protect");
+        proxyServer.getScheduler().buildTask(this, () ->
+            coordinator.recordPlayerQuit(player.getUniqueId(), player.getUsername(), isProtected)
+        ).schedule();
     }
 
     @Subscribe

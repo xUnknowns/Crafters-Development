@@ -304,6 +304,11 @@ public class CraftersBan extends JavaPlugin {
                     punishmentRepository.countTotalActiveBans(),
                     punishmentRepository.countTotalPunishments()
                 );
+                Bukkit.getScheduler().runTask(this, () -> {
+                    for (Player online : Bukkit.getOnlinePlayers()) {
+                        syncDiscordPlayerState(online, true);
+                    }
+                });
             }
             List<String> actions = banGate.pollDiscordActions();
             if (actions.isEmpty()) {
@@ -481,12 +486,31 @@ public class CraftersBan extends JavaPlugin {
         getLogger().fine("[CraftersBan] addMissingKeys() delegated to ConfigManager.");
     }
 
+    public void syncDiscordPlayerState(Player player, boolean online) {
+        if (banGate == null || player == null) {
+            return;
+        }
+        boolean isProtected = player.isOp()
+                || player.hasPermission("craftersban.player.protect")
+                || (configManager != null && configManager.getProtectedPlayersList().stream()
+                        .anyMatch(n -> n.equalsIgnoreCase(player.getName())));
+        banGate.recordPlayerSeen(player.getUniqueId(), player.getName(), online, isProtected);
+    }
+
     public boolean isProtected(String playerName, CommandSender sender) {
         if (!configManager.isProtectedPlayersEnabled()) return false;
         if (!(sender instanceof Player)) return false;
 
-        if (sender.hasPermission("craftersban.bypass")
-                || sender.hasPermission(configManager.getProtectedPlayersBypassPermission())) {
+        boolean canBypass = false;
+        if (!configManager.isProtectedConsoleOnlyBypass()) {
+            if (sender.isOp()) {
+                canBypass = configManager.isAllowOpPunishProtected();
+            } else {
+                canBypass = sender.hasPermission("craftersban.bypass")
+                        || sender.hasPermission(configManager.getProtectedPlayersBypassPermission());
+            }
+        }
+        if (canBypass) {
             return false;
         }
 
@@ -500,7 +524,13 @@ public class CraftersBan extends JavaPlugin {
         }
 
         if (protectedStatus) {
-            messageManager.sendComponent(sender, "errors.protected-player");
+            Runnable notify = () -> messageManager.sendComponent(
+                    sender, "errors.protected-player", "%craftersban_player%", playerName);
+            if (Bukkit.isPrimaryThread()) {
+                notify.run();
+            } else {
+                Bukkit.getScheduler().runTask(this, notify);
+            }
             return true;
         }
         return false;

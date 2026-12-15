@@ -160,10 +160,8 @@ public class BanCommand implements CommandExecutor {
             UUID targetUuid = UUID.fromString(resolved[0]);
             String resolvedName = resolved[1];
 
-            // 5b. Protection check (sync config read, still on async thread — safe)
+            // 5b. Protection check (sync config read, notifies sender safely)
             if (plugin.isProtected(resolvedName, sender)) {
-                Bukkit.getScheduler().runTask(plugin, () ->
-                    messageManager.sendComponent(sender, "errors.protected-player", "%craftersban_player%", resolvedName));
                 return;
             }
 

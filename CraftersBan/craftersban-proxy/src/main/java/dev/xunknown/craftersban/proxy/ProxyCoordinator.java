@@ -103,6 +103,19 @@ public class ProxyCoordinator {
         }
     }
 
+    public void recordPlayerJoin(UUID uuid, String name, String ip, boolean protectedPlayer) {
+        if (rustBridge != null && uuid != null && name != null && !name.isBlank()) {
+            rustBridge.upsertPlayerIp(uuid, name, ip);
+            rustBridge.recordDiscordPlayerSeen(uuid, name, true, protectedPlayer);
+        }
+    }
+
+    public void recordPlayerQuit(UUID uuid, String name, boolean protectedPlayer) {
+        if (rustBridge != null && name != null && !name.isBlank()) {
+            rustBridge.recordDiscordPlayerSeen(uuid, name, false, protectedPlayer);
+        }
+    }
+
     public java.util.List<ProxyKickResult> pollDiscordActions() {
         if (rustBridge == null) {
             return java.util.Collections.emptyList();

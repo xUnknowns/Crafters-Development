@@ -778,7 +778,37 @@ pub async fn handle(store: &Store, envelope: &Envelope) -> Decision {
                     let last_seen: i64 = row.try_get("last_seen").unwrap_or(0);
                     Decision::allow(seq).with_effect(player_data_effect(&uuid, &name, &ip, last_seen))
                 }
-                Ok(None) => Decision::allow(seq),
+                Ok(None) => {
+                    let pun_res = if envelope.subject != Subject::ZERO {
+                        sqlx::query(
+                            "SELECT uuid, name, ip, start_time FROM craftersban_punishments \
+                             WHERE uuid = ? ORDER BY id DESC LIMIT 1",
+                        )
+                        .bind(envelope.subject.to_string())
+                        .fetch_optional(store.pool())
+                        .await
+                    } else {
+                        sqlx::query(
+                            "SELECT uuid, name, ip, start_time FROM craftersban_punishments \
+                             WHERE LOWER(name) = LOWER(?) ORDER BY id DESC LIMIT 1",
+                        )
+                        .bind(name)
+                        .fetch_optional(store.pool())
+                        .await
+                    };
+                    match pun_res {
+                        Ok(Some(row)) => {
+                            let uuid: String = row.try_get("uuid").unwrap_or_default();
+                            let name: String = row.try_get("name").unwrap_or_default();
+                            let ip: String = row.try_get("ip").unwrap_or_default();
+                            let seen: i64 = row.try_get("start_time").unwrap_or(0);
+                            Decision::allow(seq)
+                                .with_effect(player_data_effect(&uuid, &name, &ip, seen))
+                        }
+                        Ok(None) => Decision::allow(seq),
+                        Err(e) => failed(seq, StoreError::Database(e)),
+                    }
+                }
                 Err(e) => failed(seq, StoreError::Database(e)),
             }
         }
@@ -1067,6 +1097,51 @@ pub async fn handle(store: &Store, envelope: &Envelope) -> Decision {
 
         _ => Decision::allow(seq),
     }
+}
+
+/// Fetches recent known player names (with UUID) from CraftersBan storage for autocomplete caching.
+pub async fn recent_known_players(store: &Store, limit: i64) -> Vec<(String, String)> {
+    let cap = limit.max(1);
+    let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
+    let mut out = Vec::new();
+
+    if let Ok(rows) = sqlx::query(
+        "SELECT uuid, name FROM craftersban_player_ips \
+         WHERE name IS NOT NULL AND name != '' ORDER BY last_seen DESC LIMIT ?",
+    )
+    .bind(cap)
+    .fetch_all(store.pool())
+    .await
+    {
+        for row in rows {
+            let uuid: String = row.try_get("uuid").unwrap_or_default();
+            let name: String = row.try_get("name").unwrap_or_default();
+            let key = name.to_lowercase();
+            if !name.is_empty() && seen.insert(key) {
+                out.push((uuid, name));
+            }
+        }
+    }
+
+    if let Ok(rows) = sqlx::query(
+        "SELECT uuid, name FROM craftersban_punishments \
+         WHERE name IS NOT NULL AND name != '' ORDER BY id DESC LIMIT ?",
+    )
+    .bind(cap)
+    .fetch_all(store.pool())
+    .await
+    {
+        for row in rows {
+            let uuid: String = row.try_get("uuid").unwrap_or_default();
+            let name: String = row.try_get("name").unwrap_or_default();
+            let key = name.to_lowercase();
+            if !name.is_empty() && seen.insert(key) {
+                out.push((uuid, name));
+            }
+        }
+    }
+
+    out
 }
 
 #[cfg(test)]

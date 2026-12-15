@@ -482,6 +482,8 @@ public final class GateWire {
         public static final int DISCORD_BOT_SHUTDOWN = 0x020e;
         /** {@code Int(onlinePlayers), Int(maxPlayers), Int(totalBans), Int(activeBans), Int(totalSanctions)} */
         public static final int DISCORD_BOT_STATS = 0x020f;
+        /** {@code Text(playerName), Int(onlineFlag), Int(protectedFlag)} - records player state for autocomplete/protection. */
+        public static final int DISCORD_BOT_PLAYER_SEEN = 0x0210;
 
         // Database-backed operations (0x0220..0x023F)
         /** {@code Int(typeCode), Text(targetName), Text(ip), Text(reason), Text(staffUuid), Text(staffName), Text(server), Int(durationMs), Int(nowMs), Int(silent)} */

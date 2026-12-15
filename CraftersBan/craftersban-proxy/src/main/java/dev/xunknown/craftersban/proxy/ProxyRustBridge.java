@@ -205,6 +205,20 @@ public final class ProxyRustBridge {
         send(BanEnvelopes.discordBotShutdown());
     }
 
+    public void upsertPlayerIp(UUID uuid, String name, String ip) {
+        if (uuid == null || name == null || name.isBlank()) {
+            return;
+        }
+        send(BanEnvelopes.playerIpUpsert(uuid, name, ip != null ? ip : "", System.currentTimeMillis()));
+    }
+
+    public void recordDiscordPlayerSeen(UUID uuid, String name, boolean online, boolean protectedPlayer) {
+        if (name == null || name.isBlank()) {
+            return;
+        }
+        send(BanEnvelopes.discordBotPlayerSeen(uuid, name, online, protectedPlayer));
+    }
+
     private static UUID safeUuid(String raw) {
         if (raw == null || raw.isBlank()) {
             return BanEnvelopes.ZERO_UUID;

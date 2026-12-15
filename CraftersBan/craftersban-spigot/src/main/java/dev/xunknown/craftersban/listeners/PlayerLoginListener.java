@@ -15,7 +15,9 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 
 import org.bukkit.event.player.AsyncPlayerPreLoginEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerLoginEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 
 public class PlayerLoginListener implements Listener {
     private final CraftersBan plugin;
@@ -83,6 +85,24 @@ public class PlayerLoginListener implements Listener {
                 messageManager.getKickScreenComponent("lockdown", null)
             );
         }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onPlayerJoin(PlayerJoinEvent event) {
+        Player player = event.getPlayer();
+        Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> plugin.syncDiscordPlayerState(player, true));
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onPlayerQuit(PlayerQuitEvent event) {
+        Player player = event.getPlayer();
+        boolean isProtected = player.isOp() || player.hasPermission("craftersban.player.protect");
+        Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
+            if (plugin.getBanGate() != null) {
+                plugin.getBanGate().recordPlayerSeen(
+                        player.getUniqueId(), player.getName(), false, isProtected);
+            }
+        });
     }
 
 

@@ -8,7 +8,9 @@ updates:
     title: "RECODING"
     description: |
       - Migrated core persistence, negative caching, validation, track scaling, lockdown checks, and external form verification to the native Rust core via CraftersGate 2.1.
-      - Added optional self-hosted Discord bot integration powered asynchronously via CraftersGate 2.1 with customizable slash commands, role/channel permissions, ephemeral responses, live %online% status, and instant server/proxy kick sync.
+      - Added optional self-hosted Discord bot integration powered asynchronously via CraftersGate 2.1 with customizable slash commands, ephemeral responses, live %online% status, instant server/proxy kick sync, and live player-name autocomplete fueled as players join backends or proxies.
+      - Added a public `/status` Discord command open by default across channels alongside strict mandatory role and channel checks for all staff Discord commands (`history`, `checkban`, `alts`, `ban`, `unban`), plus resilient player resolution across database records, live cache, and Mojang fallback.
+      - Added configurable protection enforcement for both in-game commands and Discord, including console-only bypass options, explicit OP bypass controls, and configurable Discord protection bypass roles.
       - Maintained independent sequential IDs per sanction and revocation category (bans, temporary bans, IP bans, mutes, warnings, kicks, unbans, unmutes, unwarns) and repaired server ban total placeholders.
       - Split public broadcasts into separate local server announcements and network-wide proxy announcements displaying reason, duration, and originating server.
       - Added configurable default reasons, optional quick-reason auto-completion, customizable duration unit translations, and extended maximum temporary duration limits.

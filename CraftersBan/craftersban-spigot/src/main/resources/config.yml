@@ -55,3 +55,9 @@ proxy-tcp:
 #   STERN   — Also blocks accounts that ever shared an IP with the target.
 #   STRICT  — Applies STERN matching to standard UUID bans as well.
 address-strictness: "NORMAL"
+
+# ── Protection Override Rules ────────────────────────────────────────────────
+# Controls whether in-game OP players can sanction protected players from chat.
+# Console can always sanction anyone regardless of protection rules.
+protection:
+  allow-op-punish-protected: false

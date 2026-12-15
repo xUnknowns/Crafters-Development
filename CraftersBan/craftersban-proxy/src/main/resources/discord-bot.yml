@@ -3,12 +3,13 @@
 #   Powered asynchronously inside CraftersGate (zero proxy lag)
 # ==============================================================================
 
-config-version: 1
+config-version: 2
 
 bot:
   enabled: false
   token: "YOUR_BOT_TOKEN"
   guild-id: "YOUR_SERVER_ID"
+  resolve-mojang-fallback: true
 
   # Dynamic bot presence (placeholders: %online%, %max_players%, %total_bans%, %active_bans%, %total_sanctions%, %server%)
   status:
@@ -17,22 +18,39 @@ bot:
     text: "%online% players"
     update-interval-seconds: 60
 
+# Protection rules for punishments executed from Discord
+protection:
+  respect-protected-players: true   # Respect protected players configured below
+  protect-op-and-permission: true   # Protect online players with craftersban.player.protect / OP
+  allow-discord-admin-bypass: false # If false, Discord Administrator permission does NOT bypass protection
+  bypass-roles: []                  # Optional Discord Role IDs allowed to punish protected players (empty = nobody)
+  protected-players: []             # Protected player names for proxy Discord checks
+
 # Customizable Discord Slash Commands
+# Only 'status' works without roles/channels by default; staff commands require both allowed-roles & allowed-channels.
 commands:
+  status:
+    enabled: true
+    name: "status"
+    description: "Check a player's ban status and punishment summary"
+    allowed-roles: []               # Public by default (leave empty for everyone, or set Role IDs)
+    allowed-channels: []            # Empty = any channel allowed, or set Channel IDs to restrict it
+    ephemeral: true
+
   history:
     enabled: true
     name: "history"
     description: "Check a player's punishment history"
-    allowed-roles: []
-    allowed-channels: []
+    allowed-roles: ["STAFF_ROLE_ID"]
+    allowed-channels: ["STAFF_CHANNEL_ID"]
     ephemeral: true
 
   checkban:
     enabled: true
     name: "checkban"
     description: "Check active ban status for a player or IP"
-    allowed-roles: []
-    allowed-channels: []
+    allowed-roles: ["STAFF_ROLE_ID"]
+    allowed-channels: ["STAFF_CHANNEL_ID"]
     ephemeral: true
 
   alts:
@@ -60,19 +78,38 @@ commands:
     ephemeral: false
 
 messages:
+  error-title: "CraftersBan"
   no-permission: "You do not have permission to execute this command."
+  staff-config-required: "This staff command requires allowed-roles and allowed-channels to be configured in discord-bot.yml."
   channel-not-allowed: "This command cannot be executed in this channel."
+  unknown-command: "Unknown command."
   database-offline: "The CraftersBan database is not ready yet."
+  player-required: "Player name or UUID is required."
+  target-required: "Target player or IP is required."
   player-not-found: "Player `%player%` was not found in the database."
+  protected-player: "You cannot punish **%player%** because they are protected."
   already-banned: "Player **%player%** is already banned."
   not-banned: "**%player%** is not currently banned."
   invalid-duration: "Invalid duration `%duration%`. Example: 30m, 7d, perm."
   duration-too-long: "Duration exceeds maximum allowed limit (%max_duration%)."
+  ban-failed: "Failed to save ban to the database."
+  ban-no-payload: "Ban applied without record payload."
+  unban-failed: "Failed to remove ban in the database."
+  status-title: "Player Status"
+  status-banned: "**Player:** %player%\n**Status:** Banned (#%id%)\n**Reason:** %reason%\n**Duration:** %duration%\n**Total Bans:** %total_bans% | **Total Sanctions:** %total_sanctions%\n**Mutes:** %mutes% | **Warns:** %warns%"
+  status-clean: "**Player:** %player%\n**Status:** Clean (Not Banned)\n**Total Bans:** %total_bans% | **Total Sanctions:** %total_sanctions%\n**Mutes:** %mutes% | **Warns:** %warns%"
   history-title: "History: %player%"
+  history-empty-title: "Punishment History"
   history-empty: "No punishment records found for **%player%**."
+  history-entry: "`#%id%` **[%type%]** (%status%) — %reason% | %duration% | Staff: **%staff%**"
+  history-footer: "Page %page%/%total_pages% | Total: %total%"
+  checkban-title: "Ban Status"
   checkban-banned: "**Player:** %player%\n**Status:** Banned (#%id%)\n**Reason:** %reason%\n**Staff:** %staff%\n**Duration:** %duration%\n**Server:** %server%"
   checkban-clean: "**%player%** is not currently banned."
+  alts-title: "Alternate Accounts"
   alts-empty: "No alternate accounts found for **%player%**."
   alts-found: "Accounts associated with **%player%** (%count%):\n`%alts%`"
+  ban-title: "Player Banned"
   ban-success: "**Player:** %player%\n**Reason:** %reason%\n**Duration:** %duration%\n**Staff:** %staff%\n**ID:** #%id%"
+  unban-title: "Player Unbanned"
   unban-success: "**Player:** %player%\n**Pardoned by:** %staff%\n**Unban ID:** #%id%"

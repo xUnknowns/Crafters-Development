@@ -67,9 +67,11 @@ quick-reasons:
   10: "Hate speech or discrimination"
 
 # ── Protected Players ────────────────────────────────────────────────────────
-# Listed players or holders of craftersban.player.protect require bypass perm.
+# Listed players or holders of craftersban.player.protect cannot be punished by staff.
+# When console-only-bypass is true, ONLY Console can punish protected players.
 protected-players:
   enabled: true
+  console-only-bypass: true
   bypass-permission: "craftersban.bypass.protection"
   message: "&cYou cannot punish that player because they are protected."
   players:

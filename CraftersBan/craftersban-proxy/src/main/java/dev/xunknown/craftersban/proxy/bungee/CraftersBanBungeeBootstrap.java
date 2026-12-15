@@ -16,6 +16,7 @@ import net.md_5.bungee.api.connection.ProxiedPlayer;
 import net.md_5.bungee.api.connection.Server;
 import net.md_5.bungee.api.event.PlayerDisconnectEvent;
 import net.md_5.bungee.api.event.PluginMessageEvent;
+import net.md_5.bungee.api.event.PostLoginEvent;
 import net.md_5.bungee.api.event.ServerConnectEvent;
 import net.md_5.bungee.api.plugin.Listener;
 import net.md_5.bungee.api.plugin.Plugin;
@@ -234,14 +235,32 @@ public class CraftersBanBungeeBootstrap extends Plugin implements Listener {
         });
     }
 
-    // ── Disconnect cleanup ─────────────────────────────────────────────────
+    // ── Disconnect & Join sync ─────────────────────────────────────────────
+
+    @EventHandler
+    public void onPostLogin(PostLoginEvent event) {
+        if (coordinator == null) {
+            return;
+        }
+        ProxiedPlayer player = event.getPlayer();
+        String ip = player.getSocketAddress() instanceof InetSocketAddress addr
+            ? addr.getAddress().getHostAddress()
+            : "";
+        boolean isProtected = player.hasPermission("craftersban.player.protect");
+        getProxy().getScheduler().runAsync(this, () ->
+            coordinator.recordPlayerJoin(player.getUniqueId(), player.getName(), ip, isProtected));
+    }
 
     @EventHandler
     public void onPlayerDisconnect(PlayerDisconnectEvent event) {
         if (coordinator == null) {
             return;
         }
-        coordinator.removePlayer(event.getPlayer().getUniqueId());
+        ProxiedPlayer player = event.getPlayer();
+        coordinator.removePlayer(player.getUniqueId());
+        boolean isProtected = player.hasPermission("craftersban.player.protect");
+        getProxy().getScheduler().runAsync(this, () ->
+            coordinator.recordPlayerQuit(player.getUniqueId(), player.getName(), isProtected));
     }
 
     // ── Helpers ────────────────────────────────────────────────────────────
