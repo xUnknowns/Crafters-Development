@@ -116,6 +116,11 @@ jobs:
           name: native-windows-x86_64
           path: CraftersGate/gate-plugin/src/main/resources/natives/windows-x86_64
 
+      - name: Configure Maven Central mirror
+        run: |
+          mkdir -p ~/.m2
+          printf '%s\n' '<settings><mirrors><mirror><id>google-maven-central</id><name>GCS Maven Central mirror</name><url>https://maven-central.storage-download.googleapis.com/maven2/</url><mirrorOf>central</mirrorOf></mirror></mirrors></settings>' > ~/.m2/settings.xml
+
       - name: Maven build
         run: mvn -B -ntp -Dskip.cargo=true -f CraftersGate/pom.xml clean package
 
@@ -142,7 +147,12 @@ jobs:
           java-version: '21'
           cache: maven
 
-      # gate-api 1.2 is not published: the satellite compiles against the contract in this repo.
+      # gate-api 2.1 is not published: the satellite compiles against the contract in this repo.
+      - name: Configure Maven Central mirror
+        run: |
+          mkdir -p ~/.m2
+          printf '%s\n' '<settings><mirrors><mirror><id>google-maven-central</id><name>GCS Maven Central mirror</name><url>https://maven-central.storage-download.googleapis.com/maven2/</url><mirrorOf>central</mirrorOf></mirror></mirrors></settings>' > ~/.m2/settings.xml
+
       - name: Publish gate-api locally
         run: mvn -B -ntp -q -DskipTests -Dskip.cargo=true -f CraftersGate/pom.xml install -pl gate-api -am
 
@@ -167,6 +177,11 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
+
+      - name: Configure Maven Central mirror
+        run: |
+          mkdir -p ~/.m2
+          printf '%s\n' '<settings><mirrors><mirror><id>google-maven-central</id><name>GCS Maven Central mirror</name><url>https://maven-central.storage-download.googleapis.com/maven2/</url><mirrorOf>central</mirrorOf></mirror></mirrors></settings>' > ~/.m2/settings.xml
 
       - name: Publish gate-api locally
         run: mvn -B -ntp -q -DskipTests -Dskip.cargo=true -f CraftersGate/pom.xml install -pl gate-api -am

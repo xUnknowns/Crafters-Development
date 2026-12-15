@@ -300,10 +300,18 @@ fn render_placeholders(template: &str, pairs: &[(&str, String)]) -> String {
     out
 }
 
+fn render_msg(
+    cfg: &DiscordBotConfig,
+    key: &str,
+    fallback: &str,
+    pairs: &[(&str, String)],
+) -> String {
+    let tpl = msg_template(cfg, key, fallback);
+    render_placeholders(tpl, pairs)
+}
+
 fn first_snap(dec: &Decision) -> Option<PunishmentSnapshot> {
-    dec.effects
-        .iter()
-        .find_map(PunishmentSnapshot::from_effect)
+    dec.effects.iter().find_map(PunishmentSnapshot::from_effect)
 }
 
 fn render_status_text(cfg: &DiscordBotConfig) -> String {
@@ -462,14 +470,10 @@ async fn run_bot_supervisor(
 
     let app_id = fetch_application_id(&client, &auth_header).await;
     if let Some(ref aid) = app_id {
-        let _ = register_guild_commands(
-            &client,
-            &auth_header,
-            aid,
-            &cfg.guild_id,
-            &command_payloads,
-        )
-        .await;
+        let auth = auth_header.as_str();
+        let gid = &cfg.guild_id;
+        let cmds = &command_payloads;
+        let _ = register_guild_commands(&client, auth, aid, gid, cmds).await;
     }
 
     let mut backoff_secs = 3u64;
@@ -557,6 +561,55 @@ async fn register_guild_commands(
     }
 }
 
+struct GatewayShared<'a> {
+    client: &'a reqwest::Client,
+    auth: &'a str,
+    cfg: &'a DiscordBotConfig,
+    routing: &'a HashMap<String, String>,
+    commands: &'a [Value],
+}
+
+async fn send_ws_json<S: SinkExt<Message> + Unpin>(write: &mut S, payload: &Value) -> bool {
+    let frame = Message::Text(payload.to_string());
+    write.send(frame).await.is_ok()
+}
+
+async fn on_gateway_dispatch(
+    shared: &GatewayShared<'_>,
+    payload: &Value,
+    active_app_id: &mut Option<String>,
+    commands_synced: &mut bool,
+) {
+    let event_name = payload.get("t").and_then(Value::as_str).unwrap_or("");
+    if event_name == "READY" {
+        if active_app_id.is_none() {
+            *active_app_id = payload
+                .get("d")
+                .and_then(|d| d.get("application"))
+                .and_then(|a| a.get("id"))
+                .and_then(Value::as_str)
+                .map(str::to_owned);
+        }
+        if !*commands_synced {
+            if let Some(ref aid) = *active_app_id {
+                let (c, a, cmds) = (shared.client, shared.auth, shared.commands);
+                let gid = &shared.cfg.guild_id;
+                *commands_synced = register_guild_commands(c, a, aid, gid, cmds).await;
+            }
+        }
+    } else if event_name == "INTERACTION_CREATE" {
+        if let Some(data) = payload.get("d").cloned() {
+            let c = shared.client.clone();
+            let bot_cfg = shared.cfg.clone();
+            let routing = shared.routing.clone();
+            let fallback_aid = active_app_id.clone();
+            tokio::spawn(async move {
+                handle_interaction(c, bot_cfg, routing, fallback_aid, data).await;
+            });
+        }
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 async fn run_gateway_session(
     client: &reqwest::Client,
@@ -596,7 +649,7 @@ async fn run_gateway_session(
             "presence": presence_payload(cfg)
         }
     });
-    if write.send(Message::Text(identify.to_string())).await.is_err() {
+    if !send_ws_json(&mut write, &identify).await {
         return false;
     }
 
@@ -630,14 +683,14 @@ async fn run_gateway_session(
                 }
                 acked = false;
                 let hb = json!({ "op": 1, "d": seq });
-                if write.send(Message::Text(hb.to_string())).await.is_err() {
+                if !send_ws_json(&mut write, &hb).await {
                     return false;
                 }
             }
             _ = status_tick.tick(), if cfg.status.enabled => {
                 let presence = presence_payload(cfg);
                 let frame = json!({ "op": 3, "d": presence });
-                if write.send(Message::Text(frame.to_string())).await.is_err() {
+                if !send_ws_json(&mut write, &frame).await {
                     return false;
                 }
             }
@@ -654,7 +707,7 @@ async fn run_gateway_session(
                         match op {
                             1 => {
                                 let hb = json!({ "op": 1, "d": seq });
-                                if write.send(Message::Text(hb.to_string())).await.is_err() {
+                                if !send_ws_json(&mut write, &hb).await {
                                     return false;
                                 }
                             }
@@ -663,49 +716,20 @@ async fn run_gateway_session(
                                 acked = true;
                             }
                             0 => {
-                                let event_name =
-                                    payload.get("t").and_then(Value::as_str).unwrap_or("");
-                                if event_name == "READY" {
-                                    if active_app_id.is_none() {
-                                        active_app_id = payload
-                                            .get("d")
-                                            .and_then(|d| d.get("application"))
-                                            .and_then(|a| a.get("id"))
-                                            .and_then(Value::as_str)
-                                            .map(str::to_owned);
-                                    }
-                                    if !commands_synced {
-                                        if let Some(ref aid) = active_app_id {
-                                            commands_synced = register_guild_commands(
-                                                client,
-                                                auth,
-                                                aid,
-                                                &cfg.guild_id,
-                                                command_payloads,
-                                            )
-                                            .await;
-                                        }
-                                    }
-                                } else if event_name == "INTERACTION_CREATE" {
-                                    if let Some(data) = payload.get("d").cloned() {
-                                        let c = client.clone();
-                                        let a = auth.to_owned();
-                                        let bot_cfg = cfg.clone();
-                                        let routing = name_to_action.clone();
-                                        let fallback_aid = active_app_id.clone();
-                                        tokio::spawn(async move {
-                                            handle_interaction(
-                                                c,
-                                                a,
-                                                bot_cfg,
-                                                routing,
-                                                fallback_aid,
-                                                data,
-                                            )
-                                            .await;
-                                        });
-                                    }
-                                }
+                                let shared = GatewayShared {
+                                    client,
+                                    auth,
+                                    cfg,
+                                    routing: name_to_action,
+                                    commands: command_payloads,
+                                };
+                                on_gateway_dispatch(
+                                    &shared,
+                                    &payload,
+                                    &mut active_app_id,
+                                    &mut commands_synced,
+                                )
+                                .await;
                             }
                             _ => {}
                         }
@@ -817,7 +841,6 @@ fn extract_option_int(data: &Value, name: &str, default_val: i64) -> i64 {
 
 async fn handle_interaction(
     client: reqwest::Client,
-    _auth: String,
     cfg: DiscordBotConfig,
     routing: HashMap<String, String>,
     fallback_app_id: Option<String>,
@@ -869,14 +892,9 @@ async fn handle_interaction(
     if !cmd_cfg.allowed_channels.is_empty()
         && !cmd_cfg.allowed_channels.iter().any(|c| c == channel_id)
     {
-        let msg = render_placeholders(
-            msg_template(
-                &cfg,
-                "channel-not-allowed",
-                "This command cannot be used in this channel.",
-            ),
-            &[("%channel%", channel_id.to_owned())],
-        );
+        let fb = "This command cannot be used in this channel.";
+        let pairs = [("%channel%", channel_id.to_owned())];
+        let msg = render_msg(&cfg, "channel-not-allowed", fb, &pairs);
         send_immediate_ephemeral(&client, interaction_id, interaction_token, &msg).await;
         return;
     }
@@ -899,11 +917,8 @@ async fn handle_interaction(
         .unwrap_or(0);
 
     if !has_command_permission(cmd_cfg, action_key, &roles, member_perms) {
-        let msg = msg_template(
-            &cfg,
-            "no-permission",
-            "You do not have permission to use this command.",
-        );
+        let fb = "You do not have permission to use this command.";
+        let msg = msg_template(&cfg, "no-permission", fb);
         send_immediate_ephemeral(&client, interaction_id, interaction_token, msg).await;
         return;
     }
@@ -915,13 +930,8 @@ async fn handle_interaction(
         .and_then(Value::as_str)
         .unwrap_or("DiscordUser");
 
-    let deferred = send_deferred_ack(
-        &client,
-        interaction_id,
-        interaction_token,
-        cmd_cfg.ephemeral,
-    )
-    .await;
+    let (id, tok, eph) = (interaction_id, interaction_token, cmd_cfg.ephemeral);
+    let deferred = send_deferred_ack(&client, id, tok, eph).await;
     if !deferred {
         return;
     }
@@ -947,12 +957,9 @@ async fn handle_interaction(
 }
 
 fn player_not_found_embed(cfg: &DiscordBotConfig, target: &str) -> Value {
-    let tpl = msg_template(
-        cfg,
-        "player-not-found",
-        "Player `%player%` was not found in the database.",
-    );
-    let msg = render_placeholders(tpl, &[("%player%", target.to_owned())]);
+    let fb = "Player `%player%` was not found in the database.";
+    let pairs = [("%player%", target.to_owned())];
+    let msg = render_msg(cfg, "player-not-found", fb, &pairs);
     error_embed(&msg)
 }
 
@@ -1084,10 +1091,9 @@ async fn execute_checkban(store: &Store, cfg: &DiscordBotConfig, data: &Value) -
             })
         }
         None => {
-            let desc = render_placeholders(
-                msg_template(cfg, "checkban-clean", "**%player%** is not currently banned."),
-                &[("%player%", display_target)],
-            );
+            let fb = "**%player%** is not currently banned.";
+            let pairs = [("%player%", display_target)];
+            let desc = render_msg(cfg, "checkban-clean", fb, &pairs);
             json!({
                 "title": "Ban Status",
                 "description": desc,
@@ -1134,10 +1140,9 @@ async fn execute_history(store: &Store, cfg: &DiscordBotConfig, data: &Value) ->
         .collect();
 
     if entries.is_empty() {
-        let desc = render_placeholders(
-            msg_template(cfg, "history-empty", "No punishment records found for **%player%**."),
-            &[("%player%", real_name)],
-        );
+        let fb = "No punishment records found for **%player%**.";
+        let pairs = [("%player%", real_name)];
+        let desc = render_msg(cfg, "history-empty", fb, &pairs);
         return json!({
             "title": "Punishment History",
             "description": desc,
@@ -1201,10 +1206,9 @@ async fn execute_alts(store: &Store, cfg: &DiscordBotConfig, data: &Value) -> Va
     };
 
     let Some(ip) = ip_opt else {
-        let desc = render_placeholders(
-            msg_template(cfg, "alts-empty", "No alternate accounts found for **%player%**."),
-            &[("%player%", display_target)],
-        );
+        let fb = "No alternate accounts found for **%player%**.";
+        let pairs = [("%player%", display_target)];
+        let desc = render_msg(cfg, "alts-empty", fb, &pairs);
         return json!({
             "title": "Alternate Accounts",
             "description": desc,
@@ -1212,8 +1216,8 @@ async fn execute_alts(store: &Store, cfg: &DiscordBotConfig, data: &Value) -> Va
         });
     };
 
-    let env = Envelope::new(0, event::PLAYER_ALTS, Subject::ZERO)
-        .with_arg(Arg::Text(ip));
+    let subj = Subject::ZERO;
+    let env = Envelope::new(0, event::PLAYER_ALTS, subj).with_arg(Arg::Text(ip));
     let dec = gate_store::ban::handle(store, &env).await;
     let mut accounts: Vec<String> = dec
         .effects
@@ -1226,10 +1230,9 @@ async fn execute_alts(store: &Store, cfg: &DiscordBotConfig, data: &Value) -> Va
     accounts.dedup();
 
     if accounts.is_empty() {
-        let desc = render_placeholders(
-            msg_template(cfg, "alts-empty", "No alternate accounts found for **%player%**."),
-            &[("%player%", display_target)],
-        );
+        let fb = "No alternate accounts found for **%player%**.";
+        let pairs = [("%player%", display_target)];
+        let desc = render_msg(cfg, "alts-empty", fb, &pairs);
         return json!({
             "title": "Alternate Accounts",
             "description": desc,
@@ -1277,12 +1280,9 @@ async fn execute_ban(
     } else {
         let parsed = parse_duration(raw_duration);
         if parsed == -2 {
-            let tpl = msg_template(
-                cfg,
-                "invalid-duration",
-                "Invalid duration `%duration%`. Example: 30m, 7d, perm.",
-            );
-            let msg = render_placeholders(tpl, &[("%duration%", raw_duration.to_owned())]);
+            let fb = "Invalid duration `%duration%`. Example: 30m, 7d, perm.";
+            let pairs = [("%duration%", raw_duration.to_owned())];
+            let msg = render_msg(cfg, "invalid-duration", fb, &pairs);
             return error_embed(&msg);
         }
         parsed
@@ -1290,12 +1290,9 @@ async fn execute_ban(
 
     if duration_ms > 0 && cfg.max_duration_ms > 0 && duration_ms > cfg.max_duration_ms {
         let max_txt = format_duration_text(cfg, cfg.max_duration_ms);
-        let tpl = msg_template(
-            cfg,
-            "duration-too-long",
-            "Duration exceeds maximum allowed limit (%max_duration%).",
-        );
-        let msg = render_placeholders(tpl, &[("%max_duration%", max_txt)]);
+        let fb = "Duration exceeds maximum allowed limit (%max_duration%).";
+        let pairs = [("%max_duration%", max_txt)];
+        let msg = render_msg(cfg, "duration-too-long", fb, &pairs);
         return error_embed(&msg);
     }
 
@@ -1312,10 +1309,9 @@ async fn execute_ban(
         .with_arg(Arg::Int(now));
     let existing = gate_store::ban::handle(store, &check_env).await;
     if existing.effects.iter().any(|e| e.kind == ban::effect::PUNISHMENT_RECORD) {
-        let msg = render_placeholders(
-            msg_template(cfg, "already-banned", "Player **%player%** is already banned."),
-            &[("%player%", real_name)],
-        );
+        let fb = "Player **%player%** is already banned.";
+        let pairs = [("%player%", real_name)];
+        let msg = render_msg(cfg, "already-banned", fb, &pairs);
         return error_embed(&msg);
     }
 
@@ -1438,10 +1434,9 @@ async fn execute_unban(
     };
 
     let Some(active) = found else {
-        let msg = render_placeholders(
-            msg_template(cfg, "not-banned", "**%player%** is not currently banned."),
-            &[("%player%", display_name)],
-        );
+        let fb = "**%player%** is not currently banned.";
+        let pairs = [("%player%", display_name)];
+        let msg = render_msg(cfg, "not-banned", fb, &pairs);
         return error_embed(&msg);
     };
 
@@ -1491,19 +1486,14 @@ async fn execute_unban(
         end: active.end_time,
     });
 
-    let desc = render_placeholders(
-        msg_template(
-            cfg,
-            "unban-success",
-            "**Player:** %player%\n**Pardoned by:** %staff%\n**Unban ID:** #%id%",
-        ),
-        &[
-            ("%player%", display_name),
-            ("%staff%", staff_name),
-            ("%id%", rev_id.to_string()),
-            ("%server%", server),
-        ],
-    );
+    let fb = "**Player:** %player%\n**Pardoned by:** %staff%\n**Unban ID:** #%id%";
+    let pairs = [
+        ("%player%", display_name),
+        ("%staff%", staff_name),
+        ("%id%", rev_id.to_string()),
+        ("%server%", server),
+    ];
+    let desc = render_msg(cfg, "unban-success", fb, &pairs);
 
     json!({
         "title": "Player Unbanned",
