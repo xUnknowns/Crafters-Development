@@ -256,7 +256,8 @@ public class CraftersBanVelocityBootstrap {
             return;
         }
         Player player = event.getPlayer();
-        String ip = player.getRemoteAddress() instanceof InetSocketAddress addr
+        InetSocketAddress addr = player.getRemoteAddress();
+        String ip = (addr != null && addr.getAddress() != null)
             ? addr.getAddress().getHostAddress()
             : "";
         boolean isProtected = player.hasPermission("craftersban.player.protect");
