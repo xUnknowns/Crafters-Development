@@ -104,9 +104,14 @@ public final class BanEnvelopes {
     }
 
     public static GateEnvelope discordBotConfig(String configJson, String serverName) {
-        return GateEnvelope.of(GateWire.BanEvent.DISCORD_BOT_CONFIG, ZERO_UUID)
-                .with(GateArg.text(nonNull(configJson)))
+        List<String> chunks = splitUtf8Chunks(nonNull(configJson), 3000);
+        GateEnvelope env = GateEnvelope.of(GateWire.BanEvent.DISCORD_BOT_CONFIG, ZERO_UUID)
+                .with(GateArg.text(chunks.isEmpty() ? "" : chunks.get(0)))
                 .with(GateArg.text(nonNull(serverName)));
+        for (int i = 1; i < chunks.size(); i++) {
+            env = env.with(GateArg.text(chunks.get(i)));
+        }
+        return env;
     }
 
     public static GateEnvelope discordBotPoll() {
@@ -591,6 +596,32 @@ public final class BanEnvelopes {
         } catch (IllegalArgumentException ignored) {
             return null;
         }
+    }
+
+    private static List<String> splitUtf8Chunks(String text, int maxBytes) {
+        if (text.isEmpty()) {
+            return List.of("");
+        }
+        List<String> chunks = new ArrayList<>();
+        StringBuilder current = new StringBuilder();
+        int currentBytes = 0;
+        for (int i = 0; i < text.length(); ) {
+            int cp = text.codePointAt(i);
+            int charCount = Character.charCount(cp);
+            int byteLen = cp <= 0x7F ? 1 : cp <= 0x7FF ? 2 : cp <= 0xFFFF ? 3 : 4;
+            if (currentBytes > 0 && currentBytes + byteLen > maxBytes) {
+                chunks.add(current.toString());
+                current.setLength(0);
+                currentBytes = 0;
+            }
+            current.appendCodePoint(cp);
+            currentBytes += byteLen;
+            i += charCount;
+        }
+        if (current.length() > 0) {
+            chunks.add(current.toString());
+        }
+        return chunks;
     }
 
     private static String emptyToNull(String value) {

@@ -370,10 +370,16 @@ pub(crate) fn shutdown(seq: u64) -> Decision {
 
 pub(crate) fn configure_from_envelope(envelope: &Envelope) -> Decision {
     let seq = envelope.seq;
-    let raw_json = ban::arg_text(&envelope.args, 0);
+    let first_chunk = ban::arg_text(&envelope.args, 0);
     let server_name = ban::arg_text(&envelope.args, 1);
+    let mut raw_json = String::from(first_chunk);
+    for extra in envelope.args.iter().skip(2) {
+        if let Some(chunk) = extra.as_text() {
+            raw_json.push_str(chunk);
+        }
+    }
 
-    let mut cfg: DiscordBotConfig = match serde_json::from_str(raw_json) {
+    let mut cfg: DiscordBotConfig = match serde_json::from_str(&raw_json) {
         Ok(parsed) => parsed,
         Err(err) => {
             let fail = ban::failure(

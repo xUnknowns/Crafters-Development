@@ -474,7 +474,7 @@ public final class GateWire {
         public static final int EVALUATE_EXTERNAL_FORM = 0x020a;
         /** {@code Text(version), Int(telemetryEnabled)} - registers CraftersBan satellite telemetry. */
         public static final int CONFIG = 0x020b;
-        /** {@code Text(jsonConfig), Text(serverName)} - configures CraftersBan's native Rust Discord bot. */
+        /** {@code Text(jsonChunk0), Text(serverName), [Text(jsonChunk1..N)]} - configures CraftersBan's native Rust Discord bot. */
         public static final int DISCORD_BOT_CONFIG = 0x020c;
         /** Polls queued Discord-triggered ban/unban sync actions for Bukkit/Proxy execution. */
         public static final int DISCORD_BOT_POLL = 0x020d;
