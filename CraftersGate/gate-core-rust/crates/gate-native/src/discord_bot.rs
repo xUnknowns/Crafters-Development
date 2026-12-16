@@ -962,7 +962,8 @@ async fn run_gateway_session(
             return if code == 4004 { fatal } else { fail };
         }
         _ => {
-            push_status_action("ERROR", "", "Timed out waiting for Discord Gateway HELLO.");
+            let msg = "Timed out waiting for Discord Gateway HELLO.";
+            push_status_action("ERROR", "", msg);
             return fail;
         }
     };
@@ -981,7 +982,11 @@ async fn run_gateway_session(
         }
     });
     if !send_ws_json(&mut write, &identify).await {
-        push_status_action("ERROR", "", "Failed sending IDENTIFY frame to Discord Gateway.");
+        push_status_action(
+            "ERROR",
+            "",
+            "Failed sending IDENTIFY frame to Discord Gateway.",
+        );
         return fail;
     }
 
