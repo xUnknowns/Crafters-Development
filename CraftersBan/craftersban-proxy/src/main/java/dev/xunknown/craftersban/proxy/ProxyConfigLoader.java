@@ -50,8 +50,19 @@ public final class ProxyConfigLoader {
     }
 
     public static void ensureDefaultFiles(ClassLoader classLoader, Path dataDirectory) throws IOException {
-        ProxyResourceUtils.copyIfMissing(classLoader, "proxy-config.yml", dataDirectory.resolve("proxy-config.yml"));
-        ProxyResourceUtils.copyIfMissing(classLoader, "discord-bot.yml", dataDirectory.resolve("discord-bot.yml"));
+        Path proxyConfigPath = dataDirectory.resolve("proxy-config.yml");
+        Path discordBotPath = dataDirectory.resolve("discord-bot.yml");
+        ProxyResourceUtils.copyIfMissing(classLoader, "proxy-config.yml", proxyConfigPath);
+        ProxyResourceUtils.copyIfMissing(classLoader, "discord-bot.yml", discordBotPath);
+
+        try (java.io.InputStream proxyDefaults = classLoader.getResourceAsStream("proxy-config.yml")) {
+            dev.xunknown.craftersban.config.YamlFileUpdater.mergeMissingKeys(
+                proxyConfigPath, proxyDefaults, java.util.Set.of(), null);
+        }
+        try (java.io.InputStream botDefaults = classLoader.getResourceAsStream("discord-bot.yml")) {
+            dev.xunknown.craftersban.config.YamlFileUpdater.mergeMissingKeys(
+                discordBotPath, botDefaults, java.util.Set.of(), 2);
+        }
     }
 
     public static String loadDiscordBotConfigJson(Path dataDirectory, String networkName) {

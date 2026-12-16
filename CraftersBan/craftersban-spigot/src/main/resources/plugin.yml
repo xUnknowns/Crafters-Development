@@ -337,8 +337,12 @@ permissions:
       craftersban.logs.gui: true
       craftersban.logs.chat: true
       craftersban.notify: true
+      craftersban.update.notify: true
       craftersban.help: true
       craftersban.silent: true
       craftersban.bypass: true
       craftersban.bypass.protection: true
       craftersban.bypass.maxduration: true
+  craftersban.update.notify:
+    description: Receives CraftersBan update notifications with direct Modrinth version links
+    default: op

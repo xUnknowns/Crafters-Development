@@ -43,7 +43,7 @@ public final class ConfigManager {
     private static final int VERSION_DATABASE      = 2;
     private static final int VERSION_PUNISHMENTS   = 3;
     private static final int VERSION_MODULES       = 2;
-    private static final int VERSION_DISCORD_BOT   = 1;
+    private static final int VERSION_DISCORD_BOT   = 2;
 
     private static final DateTimeFormatter BACKUP_TIMESTAMP =
         DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss");
@@ -136,6 +136,8 @@ public final class ConfigManager {
             }
         }
 
+        syncWithBundledDefaults(file, resourcePath, null);
+
         FileConfiguration config = YamlConfiguration.loadConfiguration(file);
         // Inject JAR defaults so newly added keys are always available
         InputStream defaultStream = plugin.getResource(resourcePath);
@@ -165,28 +167,66 @@ public final class ConfigManager {
             }
         }
 
-        FileConfiguration config = YamlConfiguration.loadConfiguration(file);
-        injectDefaults(config, resourcePath);
-
-        int fileVersion = config.getInt("config-version", 0);
+        FileConfiguration rawDisk = YamlConfiguration.loadConfiguration(file);
+        int fileVersion = rawDisk.getInt("config-version", 0);
 
         if (fileVersion < expectedVersion) {
             plugin.getLogger().warning(
                 "[ConfigManager] '" + resourcePath + "' is outdated (v" + fileVersion
-                + " → v" + expectedVersion + "). Backing up and migrating…"
+                + " → v" + expectedVersion + "). Creating backup and adding missing entries..."
             );
             backupFile(file, fileVersion);
-            config = migrate(file, config, resourcePath, expectedVersion);
-
-        } else if (fileVersion > expectedVersion) {
-            plugin.getLogger().warning(
-                "[ConfigManager] '" + resourcePath + "' version (v" + fileVersion
-                + ") is NEWER than expected (v" + expectedVersion
-                + "). Plugin may behave unexpectedly."
-            );
+            syncWithBundledDefaults(file, resourcePath, expectedVersion);
+        } else {
+            if (fileVersion > expectedVersion) {
+                plugin.getLogger().warning(
+                    "[ConfigManager] '" + resourcePath + "' version (v" + fileVersion
+                    + ") is NEWER than expected (v" + expectedVersion
+                    + "). Plugin may behave unexpectedly."
+                );
+            }
+            syncWithBundledDefaults(file, resourcePath, null);
         }
 
+        FileConfiguration config = YamlConfiguration.loadConfiguration(file);
+        injectDefaults(config, resourcePath);
         return config;
+    }
+
+    private void syncWithBundledDefaults(File file, String resourcePath, Integer targetVersion) {
+        try (InputStream defaultStream = plugin.getResource(resourcePath)) {
+            if (defaultStream == null) {
+                return;
+            }
+            YamlFileUpdater.UpdateResult result = YamlFileUpdater.mergeMissingKeys(
+                file.toPath(),
+                defaultStream,
+                dynamicSectionsFor(resourcePath),
+                targetVersion
+            );
+            for (String key : result.addedKeys()) {
+                plugin.getLogger().info(
+                    "[ConfigManager] Added missing key '" + key + "' to " + resourcePath
+                );
+            }
+            if (result.modified()) {
+                plugin.getLogger().info("[ConfigManager] Updated '" + resourcePath + "' without overwriting existing settings.");
+            }
+        } catch (IOException e) {
+            plugin.getLogger().log(Level.WARNING,
+                "[ConfigManager] Could not update missing entries for: " + resourcePath, e
+            );
+        }
+    }
+
+    private java.util.Set<String> dynamicSectionsFor(String resourcePath) {
+        if (PATH_PUNISHMENTS.equals(resourcePath)) {
+            return java.util.Set.of("quick-reasons", "tracks");
+        }
+        if (PATH_MODULES.equals(resourcePath)) {
+            return java.util.Set.of("sanction-api.authorized-signers");
+        }
+        return java.util.Set.of();
     }
 
     /**
@@ -202,46 +242,6 @@ public final class ConfigManager {
             new InputStreamReader(defaultStream, StandardCharsets.UTF_8)
         );
         config.setDefaults(defaults);
-    }
-
-    /**
-     * Adds every key that exists in the bundled default but is absent from the
-     * user's file, then bumps {@code config-version} and saves.
-     */
-    private FileConfiguration migrate(File file, FileConfiguration current, String resourcePath, int targetVersion) {
-        InputStream defaultStream = plugin.getResource(resourcePath);
-        if (defaultStream == null) {
-            return current;
-        }
-
-        YamlConfiguration defaults = YamlConfiguration.loadConfiguration(
-            new InputStreamReader(defaultStream, StandardCharsets.UTF_8)
-        );
-
-        boolean changed = false;
-        for (String key : defaults.getKeys(true)) {
-            if (!current.contains(key)) {
-                current.set(key, defaults.get(key));
-                plugin.getLogger().info("[ConfigManager] Migration — added key: '" + key + "' to " + resourcePath);
-                changed = true;
-            }
-        }
-
-        // Always write the new version number.
-        current.set("config-version", targetVersion);
-
-        if (changed || current.getInt("config-version", 0) != targetVersion) {
-            try {
-                current.save(file);
-                plugin.getLogger().info("[ConfigManager] Migration complete for: " + resourcePath);
-            } catch (IOException e) {
-                plugin.getLogger().log(Level.WARNING,
-                    "[ConfigManager] Could not save migrated config: " + resourcePath, e
-                );
-            }
-        }
-
-        return current;
     }
 
     /**

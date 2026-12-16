@@ -38,6 +38,19 @@ public class MessageManager {
             plugin.saveResource("messages.yml", false);
         }
 
+        try (InputStream mergeStream = plugin.getResource("messages.yml")) {
+            if (mergeStream != null) {
+                dev.xunknown.craftersban.config.YamlFileUpdater.UpdateResult result =
+                    dev.xunknown.craftersban.config.YamlFileUpdater.mergeMissingKeys(
+                        file.toPath(), mergeStream, java.util.Set.of(), null);
+                for (String key : result.addedKeys()) {
+                    plugin.getLogger().info("[MessageManager] Added missing message key '" + key + "' to messages.yml");
+                }
+            }
+        } catch (java.io.IOException e) {
+            plugin.getLogger().warning("[MessageManager] Could not update missing keys in messages.yml: " + e.getMessage());
+        }
+
         messagesConfig = YamlConfiguration.loadConfiguration(file);
         InputStream defaultStream = plugin.getResource("messages.yml");
         if (defaultStream != null) {
@@ -50,7 +63,8 @@ public class MessageManager {
         messagesConfig.addDefault("geoip.footer", "&8&m----------------------------------------");
         messagesConfig.addDefault("lockdown.staff-notify-disabled", "&8[&cStaff&8] &e%craftersban_staff% &adeactivated lockdown on &e%craftersban_server%");
         messagesConfig.addDefault("errors.exempt-player", "&cThat player is exempt from punishments.");
-        messagesConfig.addDefault("updates.available", "<yellow>A new version of CraftersBan is available!</yellow> <gray>(v%craftersban_new_version%)</gray> <click:open_url:'%craftersban_update_url%'><green>[Download here]</green></click>");
+        messagesConfig.addDefault("updates.available", "<yellow>A new version of CraftersBan is available!</yellow> <gray>(v%craftersban_current_version% -> v%craftersban_new_version%)</gray>\n<gray>Download:</gray> <click:open_url:'%craftersban_update_url%'><aqua><underlined>%craftersban_update_url%</underlined></aqua></click>");
+        messagesConfig.addDefault("updates.console", "<yellow>A new version of CraftersBan is available!</yellow> <gray>(v%craftersban_current_version% -> v%craftersban_new_version%)</gray> <gray>Download:</gray> <aqua>%craftersban_update_url%</aqua>");
     }
 
     /** @deprecated Use getKickScreenComponent for modern kick messages */
@@ -387,7 +401,9 @@ public class MessageManager {
             case "duration.permanent-long":
                 return TimeFormatter.getPermanentLabel();
             case "updates.available":
-                return "<yellow>A new version of CraftersBan is available!</yellow> <gray>(v%craftersban_new_version%)</gray> <click:open_url:'%craftersban_update_url%'><green>[Download here]</green></click>";
+                return "<yellow>A new version of CraftersBan is available!</yellow> <gray>(v%craftersban_current_version% -> v%craftersban_new_version%)</gray>\n<gray>Download:</gray> <click:open_url:'%craftersban_update_url%'><aqua><underlined>%craftersban_update_url%</underlined></aqua></click>";
+            case "updates.console":
+                return "<yellow>A new version of CraftersBan is available!</yellow> <gray>(v%craftersban_current_version% -> v%craftersban_new_version%)</gray> <gray>Download:</gray> <aqua>%craftersban_update_url%</aqua>";
             default:
                 return "<red>An error occurred. Check console for details.</red>";
         }

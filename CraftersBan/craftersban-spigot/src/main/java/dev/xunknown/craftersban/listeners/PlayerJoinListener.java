@@ -20,14 +20,17 @@ public class PlayerJoinListener implements Listener {
             plugin.getBackendNetworkBridge().flushPendingMessages(event.getPlayer());
         }
 
-        if (plugin.getConfigManager().isUpdateCheckerEnabled() && plugin.getConfigManager().isUpdateCheckerNotifyOnJoin()) {
-            if (plugin.getUpdateChecker() != null && plugin.getUpdateChecker().isUpdateAvailable()) {
-                if (event.getPlayer().hasPermission("craftersban.admin") || event.getPlayer().isOp()) {
-                    plugin.getMessageManager().sendComponent(event.getPlayer(), "updates.available",
-                            "%craftersban_new_version%", plugin.getUpdateChecker().getLatestVersion(),
-                            "%craftersban_update_url%", plugin.getUpdateChecker().getUpdateUrl());
-                }
-            }
+        if (plugin.getConfigManager().isUpdateCheckerEnabled()
+                && plugin.getConfigManager().isUpdateCheckerNotifyOnJoin()
+                && plugin.getUpdateChecker() != null
+                && plugin.getUpdateChecker().isUpdateAvailable()
+                && dev.xunknown.craftersban.utils.UpdateChecker.canReceiveUpdateNotice(event.getPlayer())) {
+            plugin.getMessageManager().sendComponent(
+                    event.getPlayer(),
+                    "updates.available",
+                    "%craftersban_current_version%", plugin.getUpdateChecker().getCurrentVersion(),
+                    "%craftersban_new_version%", plugin.getUpdateChecker().getLatestVersion(),
+                    "%craftersban_update_url%", plugin.getUpdateChecker().getUpdateUrl());
         }
     }
 }

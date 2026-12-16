@@ -27,7 +27,9 @@
 - **Granular Moderation Bypasses**: Added dedicated permissions for viewing other players' sanction histories, bypassing global chat locks, and exceeding maximum temporary duration caps.
 
 ### Configuration Overhaul, Placeholders & Stability Fixes
-- **Restructured Configuration Suite**: Completely rewrote and reorganized all configuration settings—including general behavior, database options, modules, punishment rules, Discord webhooks, GUI log menus, language messages, and proxy templates—with UTF-8 support.
+- **Restructured Configuration Suite & Non-Destructive Upgrades**: Completely rewrote and reorganized all configuration settings—including general behavior, database options, modules, punishment rules, Discord webhooks, GUI log menus, language messages, and proxy templates—with UTF-8 support, and introduced comment-preserving configuration merging so new options are appended safely without overwriting user edits, custom formatting, or comments.
+- **Direct Modrinth Version Update Notifications**: Upgraded update alerts to notify console, server operators (OP), and holders of the dedicated update notification permission with configurable messages and the complete direct link to the exact release page on Modrinth.
+- **Fully Localizable Discord Embeds**: Made all Discord bot embed titles, `/status` summaries, history entries, footers, and error messages customizable.
 - **Redesigned Startup Banner & English Logs**: Introduced a clean, structured startup console banner displaying version, environment, database type, CraftersGate status, PlaceholderAPI integration, and boot time, and standardized console output to English.
 - **Placeholder & ID Accuracy Fixes**: Fixed global server ban total placeholders so they work both globally and alongside players, fixed sanction log GUI permanent vs. temporary ban counts, and fixed Discord webhook and interactive log IDs to always show category-specific IDs.
 - **Universal Color & UTF-8 Support**: Upgraded text formatting across chat, menus, and kick screens to support MiniMessage, multiple hex syntaxes, BungeeCord hex codes, gradients, and case-insensitive legacy codes cleanly.

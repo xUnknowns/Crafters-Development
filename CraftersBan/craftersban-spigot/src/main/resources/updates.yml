@@ -15,7 +15,8 @@ updates:
       - Split public broadcasts into separate local server announcements and network-wide proxy announcements displaying reason, duration, and originating server.
       - Added configurable default reasons, optional quick-reason auto-completion, customizable duration unit translations, and extended maximum temporary duration limits.
       - Enforced strict permissions across all 30 commands with full server operator (OP) access and clear denial messages for unauthorized users.
-      - Rewrote and restructured the full configuration suite with cleaner organization, inline documentation, and UTF-8 support.
+      - Rewrote and restructured the full configuration suite with cleaner organization, inline documentation, UTF-8 support, and non-destructive key merging that appends missing entries without erasing comments or custom settings.
+      - Upgraded Modrinth update notifications to deliver configurable messages and the direct release-version link to console, OPs, and holders of the dedicated update permission, and made all Discord bot embed titles and `/status` responses translatable.
       - Upgraded text formatting to support MiniMessage, multiple hex syntaxes, gradients, BungeeCord hex codes, and case-insensitive legacy colors without Unicode corruption.
       - Standardized console output to English, redesigned the startup banner, and fixed previous-UUID lookups, chat mute bypass behavior, and GUI log statistics.
   "2.9":

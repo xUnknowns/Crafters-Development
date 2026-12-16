@@ -43,6 +43,16 @@ public class DiscordWebhookManager {
         if (!file.exists()) {
             plugin.saveResource("discord.yml", false);
         }
+
+        try (InputStream mergeStream = plugin.getResource("discord.yml")) {
+            if (mergeStream != null) {
+                dev.xunknown.craftersban.config.YamlFileUpdater.mergeMissingKeys(
+                    file.toPath(), mergeStream, java.util.Set.of(), null);
+            }
+        } catch (IOException e) {
+            plugin.getLogger().warning("[Discord] Could not update missing keys in discord.yml: " + e.getMessage());
+        }
+
         discordConfig = YamlConfiguration.loadConfiguration(file);
 
         // Merge JAR defaults so missing keys fall back gracefully

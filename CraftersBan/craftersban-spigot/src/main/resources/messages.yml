@@ -411,4 +411,5 @@ errors:
   usage-sanctionlogs: "<red>Usage:</red> <white>/sanctionlogs <player></white>"
 
 updates:
-  available: "<yellow>A new version of CraftersBan is available!</yellow> <gray>(v%craftersban_new_version%)</gray> <click:open_url:'%craftersban_update_url%'><green>[Download here]</green></click>"
+  available: "<yellow>A new version of CraftersBan is available!</yellow> <gray>(v%craftersban_current_version% -> v%craftersban_new_version%)</gray>\n<gray>Download:</gray> <click:open_url:'%craftersban_update_url%'><aqua><underlined>%craftersban_update_url%</underlined></aqua></click>"
+  console: "<yellow>A new version of CraftersBan is available!</yellow> <gray>(v%craftersban_current_version% -> v%craftersban_new_version%)</gray> <gray>Download:</gray> <aqua>%craftersban_update_url%</aqua>"
