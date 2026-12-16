@@ -1,11 +1,14 @@
 package dev.xunknown.craftersban.discord;
 
 import com.google.gson.Gson;
+import com.craftersgate.api.wire.GateDecision;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 /**
  * Serialized Discord Bot configuration forwarded to CraftersGate's native Rust core.
@@ -56,6 +59,96 @@ public final class DiscordBotConfigData {
 
     public String toJson() {
         return GSON.toJson(this);
+    }
+
+    public String normalizedToken() {
+        if (token == null) {
+            return "";
+        }
+        String trimmed = token.trim();
+        if (trimmed.length() >= 4 && trimmed.regionMatches(true, 0, "Bot ", 0, 4)) {
+            return trimmed.substring(4).trim();
+        }
+        return trimmed;
+    }
+
+    public boolean hasValidToken() {
+        String clean = normalizedToken();
+        return !clean.isEmpty() && !clean.contains("YOUR_BOT_TOKEN");
+    }
+
+    public boolean hasValidGuildId() {
+        if (guildId == null) {
+            return false;
+        }
+        String trimmed = guildId.trim();
+        return !trimmed.isEmpty() && !trimmed.contains("YOUR_SERVER_ID");
+    }
+
+    /**
+     * Runs the staged Discord bot startup sequence:
+     * 1) check bot enabled status -> 2) verify token -> 3) dispatch launch -> 4) await online status.
+     */
+    public static boolean launchWithStartupChecks(
+            DiscordBotConfigData cfg,
+            Consumer<String> info,
+            Consumer<String> warn,
+            Supplier<GateDecision> launcher) {
+        info.accept("[DiscordBot] Checking bot status...");
+        if (cfg == null || !cfg.enabled) {
+            info.accept("[DiscordBot] Bot status is disabled (enabled: false). Skipping Discord bot startup.");
+            return false;
+        }
+
+        info.accept("[DiscordBot] Bot status is enabled. Verifying bot token...");
+        if (!cfg.hasValidToken()) {
+            warn.accept("[DiscordBot] No valid bot token configured in discord-bot.yml. Skipping Discord bot startup.");
+            return false;
+        }
+
+        info.accept("[DiscordBot] Bot token verified. Launching Discord bot...");
+        if (!cfg.hasValidGuildId()) {
+            info.accept("[DiscordBot] guild-id is not set; slash commands will register globally.");
+        }
+
+        GateDecision decision = launcher.get();
+        if (decision == null || !decision.allowed()) {
+            String reason = (decision != null && decision.reason() != null && !decision.reason().isBlank())
+                    ? decision.reason()
+                    : "unknown native core error";
+            warn.accept("[DiscordBot] Failed to launch Discord bot: " + reason);
+            return false;
+        }
+
+        info.accept("[DiscordBot] Discord bot launched. Waiting for online confirmation...");
+        return true;
+    }
+
+    /** Handles a {@code bot_status} lifecycle action emitted by Rust and logs it cleanly. */
+    public static boolean handleStatusAction(
+            DiscordBotAction act,
+            Consumer<String> info,
+            Consumer<String> warn,
+            Consumer<String> onState) {
+        if (act == null || !"bot_status".equalsIgnoreCase(act.action)) {
+            return false;
+        }
+        String state = act.name != null ? act.name.trim().toUpperCase() : "UNKNOWN";
+        String detail = act.reason != null ? act.reason.trim() : "";
+        String botTag = act.server != null && !act.server.isBlank() ? act.server : "CraftersBanBot";
+
+        if ("ONLINE".equals(state)) {
+            String suffix = detail.isEmpty() ? "" : " (" + detail + ")";
+            info.accept("[DiscordBot] Confirmed: Bot is ONLINE as " + botTag + suffix + ".");
+        } else if ("WARN".equals(state)) {
+            warn.accept("[DiscordBot] " + detail);
+        } else {
+            warn.accept("[DiscordBot] Bot connection failed: " + (detail.isEmpty() ? state : detail));
+        }
+        if (onState != null) {
+            onState.accept(state);
+        }
+        return true;
     }
 
     @SuppressWarnings("unchecked")

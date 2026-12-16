@@ -65,7 +65,8 @@ public final class ProxyConfigLoader {
         }
     }
 
-    public static String loadDiscordBotConfigJson(Path dataDirectory, String networkName) {
+    public static dev.xunknown.craftersban.discord.DiscordBotConfigData loadDiscordBotConfig(
+            Path dataDirectory, String networkName) {
         Path botPath = dataDirectory.resolve("discord-bot.yml");
         Map<?, ?> rawMap = java.util.Collections.emptyMap();
         if (Files.exists(botPath)) {
@@ -86,7 +87,11 @@ public final class ProxyConfigLoader {
                 "Permanent",
                 "ACTIVE",
                 "INACTIVE"
-        ).toJson();
+        );
+    }
+
+    public static String loadDiscordBotConfigJson(Path dataDirectory, String networkName) {
+        return loadDiscordBotConfig(dataDirectory, networkName).toJson();
     }
 
     private static String stringValue(Object value, String fallback) {

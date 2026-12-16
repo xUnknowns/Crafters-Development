@@ -14,6 +14,7 @@
 ### Consolidated Telemetry, Permissions, Discord Bot & Ecosystem Sync
 - Built an optional, asynchronous native Discord Bot runtime directly inside the core for **CraftersBan**, running off the main server thread with zero server tick impact, live player-count status support, Guild slash command registration, custom role/channel restrictions, ephemeral responses, and bidirectional kick/announcement sync.
 - Added real-time player join indexing and live slash-command autocomplete suggestions (prioritizing online players), resilient player resolution across known IPs, punishment history, live session cache, and Mojang profile fallback, plus configurable Discord protection validation and a public `/status` command alongside mandatory role/channel configuration for staff commands.
+- Improved native Discord bot startup diagnostics, token normalization, global slash-command fallback when no Guild ID is configured, and live online/error gateway state reporting.
 - Connected **CraftersBan** into CraftersGate's consolidated telemetry pipeline across backend servers and proxy networks.
 - Added support for reporting CraftersBan installation state, active status, version metadata, periodic health heartbeats, and graceful shutdown signals.
 - Enforced permission requirements across every available CraftersGate command on Paper, Spigot, BungeeCord, and Velocity, while granting server operators (OP) automatic access on backend servers without requiring individual permission nodes.

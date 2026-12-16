@@ -88,6 +88,8 @@ public class CraftersBan extends JavaPlugin {
 
     private org.bukkit.scheduler.BukkitTask telemetryTask;
     private org.bukkit.scheduler.BukkitTask discordBotTask;
+    private volatile long discordLaunchStartedAtMs;
+    private volatile boolean discordAwaitingOnline;
 
     @Override
     public void onEnable() {
@@ -157,7 +159,7 @@ public class CraftersBan extends JavaPlugin {
         registerTabCompleters(injector);
         startExpiryTask();
         startTelemetryTask();
-        banGate.configureDiscordBot(configManager.buildDiscordBotConfigJson(), configManager.getServerName());
+        launchDiscordBot(true);
         startDiscordBotTask();
 
         updateChecker = new dev.xunknown.craftersban.utils.UpdateChecker(this);
@@ -290,6 +292,26 @@ public class CraftersBan extends JavaPlugin {
         }, 6000L, 6000L);
     }
 
+    public void launchDiscordBot(boolean initialStartup) {
+        if (banGate == null || configManager == null) {
+            return;
+        }
+        dev.xunknown.craftersban.discord.DiscordBotConfigData botCfg = configManager.buildDiscordBotConfigData();
+        discordAwaitingOnline = false;
+        boolean launched = dev.xunknown.craftersban.discord.DiscordBotConfigData.launchWithStartupChecks(
+                botCfg,
+                msg -> getLogger().info(msg),
+                msg -> getLogger().warning(msg),
+                () -> banGate.configureDiscordBot(botCfg.toJson(), configManager.getServerName())
+        );
+        if (launched) {
+            discordLaunchStartedAtMs = System.currentTimeMillis();
+            discordAwaitingOnline = true;
+        } else if (!initialStartup) {
+            banGate.configureDiscordBot(botCfg.toJson(), configManager.getServerName());
+        }
+    }
+
     private void startDiscordBotTask() {
         final java.util.concurrent.atomic.AtomicInteger ticks = new java.util.concurrent.atomic.AtomicInteger();
         discordBotTask = Bukkit.getScheduler().runTaskTimerAsynchronously(this, () -> {
@@ -311,19 +333,33 @@ public class CraftersBan extends JavaPlugin {
                 });
             }
             List<String> actions = banGate.pollDiscordActions();
-            if (actions.isEmpty()) {
-                return;
+            if (!actions.isEmpty()) {
+                Bukkit.getScheduler().runTask(this, () -> {
+                    for (String raw : actions) {
+                        handleDiscordAction(dev.xunknown.craftersban.discord.DiscordBotAction.fromJson(raw));
+                    }
+                });
             }
-            Bukkit.getScheduler().runTask(this, () -> {
-                for (String raw : actions) {
-                    handleDiscordAction(dev.xunknown.craftersban.discord.DiscordBotAction.fromJson(raw));
-                }
-            });
-        }, 40L, 40L);
+            if (discordAwaitingOnline && (System.currentTimeMillis() - discordLaunchStartedAtMs) >= 16_000L) {
+                discordAwaitingOnline = false;
+                getLogger().warning("[DiscordBot] Still waiting for Discord Gateway confirmation (check bot token, internet access, or firewall).");
+            }
+        }, 20L, 40L);
     }
 
     private void handleDiscordAction(dev.xunknown.craftersban.discord.DiscordBotAction action) {
         if (action == null) {
+            return;
+        }
+        if (dev.xunknown.craftersban.discord.DiscordBotConfigData.handleStatusAction(
+                action,
+                msg -> getLogger().info(msg),
+                msg -> getLogger().warning(msg),
+                state -> {
+                    if ("ONLINE".equals(state) || "ERROR".equals(state)) {
+                        discordAwaitingOnline = false;
+                    }
+                })) {
             return;
         }
         Punishment p = action.toPunishment();

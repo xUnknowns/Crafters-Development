@@ -33,6 +33,8 @@ public class ProxyCoordinator {
     // Kick results produced by the TCP server thread for Bootstraps to consume
     private final java.util.concurrent.ConcurrentLinkedQueue<ProxyKickResult> pendingTcpKickResults
         = new java.util.concurrent.ConcurrentLinkedQueue<>();
+    private volatile long discordLaunchStartedAtMs;
+    private volatile boolean discordAwaitingOnline;
 
     public ProxyCoordinator(String environmentName, ClassLoader classLoader, Path dataDirectory, ProxyLogger logger) {
         this(environmentName, classLoader, null, dataDirectory, logger);
@@ -67,10 +69,19 @@ public class ProxyCoordinator {
             logger.warn("[CraftersBan] Proxy is using local SQLite storage in Rust. No MySQL server is required.");
         }
 
-        rustBridge.configureDiscordBot(
-            ProxyConfigLoader.loadDiscordBotConfigJson(dataDirectory, proxyConfig.getNetworkName()),
-            proxyConfig.getNetworkName()
+        dev.xunknown.craftersban.discord.DiscordBotConfigData botCfg =
+            ProxyConfigLoader.loadDiscordBotConfig(dataDirectory, proxyConfig.getNetworkName());
+        discordAwaitingOnline = false;
+        boolean launched = dev.xunknown.craftersban.discord.DiscordBotConfigData.launchWithStartupChecks(
+            botCfg,
+            logger::info,
+            logger::warn,
+            () -> rustBridge.configureDiscordBot(botCfg.toJson(), proxyConfig.getNetworkName())
         );
+        if (launched) {
+            discordLaunchStartedAtMs = System.currentTimeMillis();
+            discordAwaitingOnline = true;
+        }
 
         // ── TCP internal server ───────────────────────────────────────────
         tcpServer = new ProxyTcpServer(logger, proxyConfig, payload -> {
@@ -120,6 +131,10 @@ public class ProxyCoordinator {
         if (rustBridge == null) {
             return java.util.Collections.emptyList();
         }
+        if (discordAwaitingOnline && (System.currentTimeMillis() - discordLaunchStartedAtMs) >= 16_000L) {
+            discordAwaitingOnline = false;
+            logger.warn("[DiscordBot] Still waiting for Discord Gateway confirmation (check bot token, internet access, or firewall).");
+        }
         java.util.List<String> rawActions = rustBridge.pollDiscordActions();
         if (rawActions.isEmpty()) {
             return java.util.Collections.emptyList();
@@ -129,6 +144,17 @@ public class ProxyCoordinator {
             dev.xunknown.craftersban.discord.DiscordBotAction act =
                 dev.xunknown.craftersban.discord.DiscordBotAction.fromJson(raw);
             if (act == null) {
+                continue;
+            }
+            if (dev.xunknown.craftersban.discord.DiscordBotConfigData.handleStatusAction(
+                    act,
+                    logger::info,
+                    logger::warn,
+                    state -> {
+                        if ("ONLINE".equals(state) || "ERROR".equals(state)) {
+                            discordAwaitingOnline = false;
+                        }
+                    })) {
                 continue;
             }
             Punishment p = act.toPunishment();

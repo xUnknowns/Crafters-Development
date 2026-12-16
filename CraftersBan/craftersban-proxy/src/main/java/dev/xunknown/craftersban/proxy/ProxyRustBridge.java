@@ -185,8 +185,8 @@ public final class ProxyRustBridge {
         send(BanEnvelopes.setLockdown(false, enabled, server, reason, staff));
     }
 
-    public void configureDiscordBot(String configJson, String serverName) {
-        send(BanEnvelopes.discordBotConfig(configJson, serverName));
+    public GateDecision configureDiscordBot(String configJson, String serverName) {
+        return send(BanEnvelopes.discordBotConfig(configJson, serverName));
     }
 
     public void updateDiscordBotStats(int onlinePlayers, int maxPlayers) {

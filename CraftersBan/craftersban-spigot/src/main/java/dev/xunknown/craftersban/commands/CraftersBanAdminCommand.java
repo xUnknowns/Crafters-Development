@@ -59,10 +59,7 @@ public class CraftersBanAdminCommand implements CommandExecutor {
                         true,
                         plugin.getConfigManager().isTelemetryEnabled()
                     );
-                    plugin.getBanGate().configureDiscordBot(
-                        plugin.getConfigManager().buildDiscordBotConfigJson(),
-                        plugin.getConfigManager().getServerName()
-                    );
+                    plugin.launchDiscordBot(false);
                 }
                 this.messageManager = plugin.getMessageManager();
                 messageManager.sendComponent(sender, "craftersban.reload");

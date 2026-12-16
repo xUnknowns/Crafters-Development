@@ -463,8 +463,8 @@ public final class ConfigManager {
     public FileConfiguration getLogsMenuConfig()    { return logsMenuConfig; }
     public FileConfiguration getDiscordBotConfig()  { return discordBotConfig; }
 
-    /** Builds JSON payload for CraftersGate's native Rust Discord bot. */
-    public String buildDiscordBotConfigJson() {
+    /** Builds parsed {@link dev.xunknown.craftersban.discord.DiscordBotConfigData} for CraftersGate. */
+    public dev.xunknown.craftersban.discord.DiscordBotConfigData buildDiscordBotConfigData() {
         File discordBotFile = new File(plugin.getDataFolder(), PATH_DISCORD_BOT);
         java.util.Map<?, ?> rawMap = java.util.Collections.emptyMap();
         if (discordBotFile.exists()) {
@@ -488,6 +488,11 @@ public final class ConfigManager {
                 "ACTIVE",
                 "INACTIVE",
                 getProtectedPlayersList()
-        ).toJson();
+        );
+    }
+
+    /** Builds JSON payload for CraftersGate's native Rust Discord bot. */
+    public String buildDiscordBotConfigJson() {
+        return buildDiscordBotConfigData().toJson();
     }
 }

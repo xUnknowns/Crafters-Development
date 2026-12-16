@@ -30,6 +30,53 @@ static LIVE_ACTIVE_BANS: AtomicI64 = AtomicI64::new(0);
 static LIVE_TOTAL_SANCTIONS: AtomicI64 = AtomicI64::new(0);
 static CONFIG_GENERATION: AtomicU64 = AtomicU64::new(0);
 
+fn normalize_bot_token(raw: &str) -> String {
+    let trimmed = raw.trim();
+    if trimmed.len() >= 4 && trimmed[..4].eq_ignore_ascii_case("Bot ") {
+        trimmed[4..].trim().to_owned()
+    } else {
+        trimmed.to_owned()
+    }
+}
+
+fn has_valid_guild_id(raw: &str) -> bool {
+    let trimmed = raw.trim();
+    !trimmed.is_empty() && !trimmed.contains("YOUR_SERVER_ID")
+}
+
+fn last_reported_status() -> &'static Mutex<String> {
+    static LAST: OnceLock<Mutex<String>> = OnceLock::new();
+    LAST.get_or_init(|| Mutex::new(String::new()))
+}
+
+fn push_status_action(state: &str, bot_tag: &str, detail: &str) {
+    let signature = format!("{state}|{bot_tag}|{detail}");
+    {
+        let mut guard = last_reported_status()
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        if state != "ONLINE" && *guard == signature {
+            return;
+        }
+        *guard = signature;
+    }
+    push_action(&QueuedDiscordAction {
+        action: "bot_status".to_owned(),
+        id: 0,
+        type_id: 0,
+        punishment_type: state.to_owned(),
+        uuid: String::new(),
+        name: state.to_owned(),
+        ip: String::new(),
+        reason: detail.to_owned(),
+        staff_name: String::new(),
+        server: bot_tag.to_owned(),
+        duration: 0,
+        start: 0,
+        end: 0,
+    });
+}
+
 fn default_true() -> bool {
     true
 }
@@ -363,15 +410,26 @@ pub(crate) fn configure_from_envelope(envelope: &Envelope) -> Decision {
         let _ = tx.send(true);
     }
 
-    let token_valid = cfg.enabled
-        && !cfg.token.trim().is_empty()
-        && !cfg.token.contains("YOUR_BOT_TOKEN")
-        && !cfg.guild_id.trim().is_empty()
-        && !cfg.guild_id.contains("YOUR_SERVER_ID");
+    let clean_token = normalize_bot_token(&cfg.token);
+    cfg.token = clean_token.clone();
+
+    let has_token = !clean_token.is_empty() && !clean_token.contains("YOUR_BOT_TOKEN");
+    let token_valid = cfg.enabled && has_token;
 
     if !token_valid {
+        let mut guard = last_reported_status()
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        guard.clear();
         let ack = ban::ack("ban.discord-bot-disabled", 0, 0);
         return Decision::allow(seq).with_effect(ack);
+    }
+
+    {
+        let mut guard = last_reported_status()
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        guard.clear();
     }
 
     let (tx, rx) = watch::channel(false);
@@ -598,7 +656,11 @@ async fn run_bot_supervisor(
         .build()
     {
         Ok(c) => c,
-        Err(_) => return,
+        Err(err) => {
+            let msg = format!("HTTP client initialization failed: {err}");
+            push_status_action("ERROR", "", &msg);
+            return;
+        }
     };
 
     let auth_header = format!("Bot {}", cfg.token.trim());
@@ -619,19 +681,26 @@ async fn run_bot_supervisor(
         }
     }
 
-    let app_id = fetch_application_id(&client, &auth_header).await;
+    let (app_id, app_fatal) = fetch_application_id(&client, &auth_header).await;
+    if app_fatal {
+        return;
+    }
+
+    let mut initial_sync_ok = false;
     if let Some(ref aid) = app_id {
         let auth = auth_header.as_str();
         let gid = &cfg.guild_id;
         let cmds = &command_payloads;
-        let _ = register_guild_commands(&client, auth, aid, gid, cmds).await;
+        initial_sync_ok = register_slash_commands(&client, auth, aid, gid, cmds).await;
     }
 
     let mut backoff_secs = 3u64;
     while !*shutdown_rx.borrow() && CONFIG_GENERATION.load(Ordering::SeqCst) == generation {
-        let gateway_url = fetch_gateway_url(&client, &auth_header)
-            .await
-            .unwrap_or_else(|| DEFAULT_GATEWAY_URL.to_owned());
+        let (gateway_opt, gw_fatal) = fetch_gateway_url(&client, &auth_header).await;
+        if gw_fatal {
+            break;
+        }
+        let gateway_url = gateway_opt.unwrap_or_else(|| DEFAULT_GATEWAY_URL.to_owned());
 
         let result = run_gateway_session(
             &client,
@@ -639,6 +708,7 @@ async fn run_bot_supervisor(
             &gateway_url,
             &cfg,
             app_id.as_deref(),
+            initial_sync_ok,
             &name_to_action,
             &command_payloads,
             generation,
@@ -649,7 +719,10 @@ async fn run_bot_supervisor(
         if *shutdown_rx.borrow() || CONFIG_GENERATION.load(Ordering::SeqCst) != generation {
             break;
         }
-        if result {
+        if result.stop_permanently {
+            break;
+        }
+        if result.clean_exit {
             backoff_secs = 3;
         } else {
             backoff_secs = (backoff_secs * 2).min(60);
@@ -662,44 +735,78 @@ async fn run_bot_supervisor(
     }
 }
 
-async fn fetch_application_id(client: &reqwest::Client, auth: &str) -> Option<String> {
-    let resp = client
-        .get(format!("{DISCORD_API_BASE}/oauth2/applications/@me"))
-        .header("Authorization", auth)
-        .send()
-        .await
-        .ok()?;
-    if !resp.status().is_success() {
-        return None;
+async fn fetch_application_id(client: &reqwest::Client, auth: &str) -> (Option<String>, bool) {
+    let url = format!("{DISCORD_API_BASE}/oauth2/applications/@me");
+    let resp = match client.get(url).header("Authorization", auth).send().await {
+        Ok(r) => r,
+        Err(err) => {
+            let msg = format!("Failed to reach Discord API: {err}");
+            push_status_action("ERROR", "", &msg);
+            return (None, false);
+        }
+    };
+    let status = resp.status();
+    if status.as_u16() == 401 {
+        let msg = "Invalid bot token rejected by Discord (HTTP 401 Unauthorized).";
+        push_status_action("ERROR", "", msg);
+        return (None, true);
     }
-    let body: Value = resp.json().await.ok()?;
-    body.get("id").and_then(Value::as_str).map(str::to_owned)
+    if !status.is_success() {
+        let msg = format!("Discord /applications/@me returned HTTP {status}");
+        push_status_action("WARN", "", &msg);
+        return (None, false);
+    }
+    let body: Value = match resp.json().await {
+        Ok(v) => v,
+        Err(_) => return (None, false),
+    };
+    let id = body.get("id").and_then(Value::as_str).map(str::to_owned);
+    (id, false)
 }
 
-async fn fetch_gateway_url(client: &reqwest::Client, auth: &str) -> Option<String> {
-    let resp = client
-        .get(format!("{DISCORD_API_BASE}/gateway/bot"))
-        .header("Authorization", auth)
-        .send()
-        .await
-        .ok()?;
-    if !resp.status().is_success() {
-        return None;
+async fn fetch_gateway_url(client: &reqwest::Client, auth: &str) -> (Option<String>, bool) {
+    let url = format!("{DISCORD_API_BASE}/gateway/bot");
+    let resp = match client.get(url).header("Authorization", auth).send().await {
+        Ok(r) => r,
+        Err(err) => {
+            let msg = format!("Failed to fetch Discord Gateway: {err}");
+            push_status_action("ERROR", "", &msg);
+            return (None, false);
+        }
+    };
+    let status = resp.status();
+    if status.as_u16() == 401 {
+        let msg = "Invalid bot token rejected by Discord Gateway (HTTP 401).";
+        push_status_action("ERROR", "", msg);
+        return (None, true);
     }
-    let body: Value = resp.json().await.ok()?;
-    body.get("url")
+    if !status.is_success() {
+        return (None, false);
+    }
+    let body: Value = match resp.json().await {
+        Ok(v) => v,
+        Err(_) => return (None, false),
+    };
+    let gw = body
+        .get("url")
         .and_then(Value::as_str)
-        .map(|base| format!("{base}/?v=10&encoding=json"))
+        .map(|base| format!("{}/?v=10&encoding=json", base.trim_end_matches('/')));
+    (gw, false)
 }
 
-async fn register_guild_commands(
+async fn register_slash_commands(
     client: &reqwest::Client,
     auth: &str,
     app_id: &str,
     guild_id: &str,
     commands: &[Value],
 ) -> bool {
-    let url = format!("{DISCORD_API_BASE}/applications/{app_id}/guilds/{guild_id}/commands");
+    let trimmed_guild = guild_id.trim();
+    let url = if has_valid_guild_id(trimmed_guild) {
+        format!("{DISCORD_API_BASE}/applications/{app_id}/guilds/{trimmed_guild}/commands")
+    } else {
+        format!("{DISCORD_API_BASE}/applications/{app_id}/commands")
+    };
     match client
         .put(url)
         .header("Authorization", auth)
@@ -707,9 +814,27 @@ async fn register_guild_commands(
         .send()
         .await
     {
-        Ok(resp) => resp.status().is_success(),
-        Err(_) => false,
+        Ok(resp) if resp.status().is_success() => true,
+        Ok(resp) => {
+            let status = resp.status();
+            let text = resp.text().await.unwrap_or_default();
+            let msg = format!(
+                "Slash command sync returned HTTP {status} (check guild-id & applications.commands scope): {text}"
+            );
+            push_status_action("WARN", "", &msg);
+            false
+        }
+        Err(err) => {
+            let msg = format!("Slash command sync error: {err}");
+            push_status_action("WARN", "", &msg);
+            false
+        }
     }
+}
+
+struct GatewayOutcome {
+    clean_exit: bool,
+    stop_permanently: bool,
 }
 
 struct GatewayShared<'a> {
@@ -744,8 +869,32 @@ async fn on_gateway_dispatch(
         if let Some(aid) = active_app_id.as_deref().filter(|_| !*commands_synced) {
             let (c, a, cmds) = (shared.client, shared.auth, shared.commands);
             let gid = &shared.cfg.guild_id;
-            *commands_synced = register_guild_commands(c, a, aid, gid, cmds).await;
+            *commands_synced = register_slash_commands(c, a, aid, gid, cmds).await;
         }
+        let user_obj = payload.get("d").and_then(|d| d.get("user"));
+        let uname = user_obj
+            .and_then(|u| u.get("username"))
+            .and_then(Value::as_str)
+            .unwrap_or("CraftersBanBot");
+        let disc = user_obj
+            .and_then(|u| u.get("discriminator"))
+            .and_then(Value::as_str)
+            .unwrap_or("0");
+        let bot_tag = if disc == "0" || disc.is_empty() {
+            uname.to_owned()
+        } else {
+            format!("{uname}#{disc}")
+        };
+        let scope = if has_valid_guild_id(&shared.cfg.guild_id) {
+            "guild"
+        } else {
+            "global"
+        };
+        let detail = format!(
+            "Connected to Discord Gateway | {} {scope} slash command(s) active",
+            shared.commands.len()
+        );
+        push_status_action("ONLINE", &bot_tag, &detail);
         return;
     }
 
@@ -770,13 +919,32 @@ async fn run_gateway_session(
     gateway_url: &str,
     cfg: &DiscordBotConfig,
     initial_app_id: Option<&str>,
+    initial_synced: bool,
     name_to_action: &HashMap<String, String>,
     command_payloads: &[Value],
     generation: u64,
     shutdown_rx: &mut watch::Receiver<bool>,
-) -> bool {
-    let Ok((ws_stream, _)) = connect_async(gateway_url).await else {
-        return false;
+) -> GatewayOutcome {
+    let fail = GatewayOutcome {
+        clean_exit: false,
+        stop_permanently: false,
+    };
+    let clean = GatewayOutcome {
+        clean_exit: true,
+        stop_permanently: false,
+    };
+    let fatal = GatewayOutcome {
+        clean_exit: false,
+        stop_permanently: true,
+    };
+
+    let (ws_stream, _) = match connect_async(gateway_url).await {
+        Ok(pair) => pair,
+        Err(err) => {
+            let msg = format!("WebSocket connect failed: {err}");
+            push_status_action("ERROR", "", &msg);
+            return fail;
+        }
     };
     let (mut write, mut read) = ws_stream.split();
 
@@ -786,7 +954,17 @@ async fn run_gateway_session(
             .ok()
             .and_then(|v| v.get("d")?.get("heartbeat_interval")?.as_u64())
             .unwrap_or(41_250),
-        _ => return false,
+        Ok(Some(Ok(Message::Close(frame)))) => {
+            let code = frame.as_ref().map(|f| u16::from(f.code)).unwrap_or(0);
+            let reason = frame.as_ref().map(|f| f.reason.as_ref()).unwrap_or("");
+            let msg = format!("Gateway closed during handshake (code {code}: {reason})");
+            push_status_action("ERROR", "", &msg);
+            return if code == 4004 { fatal } else { fail };
+        }
+        _ => {
+            push_status_action("ERROR", "", "Timed out waiting for Discord Gateway HELLO.");
+            return fail;
+        }
     };
 
     let identify = json!({
@@ -803,13 +981,14 @@ async fn run_gateway_session(
         }
     });
     if !send_ws_json(&mut write, &identify).await {
-        return false;
+        push_status_action("ERROR", "", "Failed sending IDENTIFY frame to Discord Gateway.");
+        return fail;
     }
 
     let mut seq: Option<i64> = None;
     let mut acked = true;
     let mut active_app_id = initial_app_id.map(str::to_owned);
-    let mut commands_synced = initial_app_id.is_some();
+    let mut commands_synced = initial_synced;
 
     let hb_ms = hello_interval_ms.max(5_000);
     let mut heartbeat_tick = tokio::time::interval(Duration::from_millis(hb_ms));
@@ -822,29 +1001,29 @@ async fn run_gateway_session(
     loop {
         if *shutdown_rx.borrow() || CONFIG_GENERATION.load(Ordering::SeqCst) != generation {
             let _ = write.send(Message::Close(None)).await;
-            return true;
+            return clean;
         }
 
         tokio::select! {
             _ = shutdown_rx.changed() => {
                 let _ = write.send(Message::Close(None)).await;
-                return true;
+                return clean;
             }
             _ = heartbeat_tick.tick() => {
                 if !acked {
-                    return false;
+                    return fail;
                 }
                 acked = false;
                 let hb = json!({ "op": 1, "d": seq });
                 if !send_ws_json(&mut write, &hb).await {
-                    return false;
+                    return fail;
                 }
             }
             _ = status_tick.tick(), if cfg.status.enabled => {
                 let presence = presence_payload(cfg);
                 let frame = json!({ "op": 3, "d": presence });
                 if !send_ws_json(&mut write, &frame).await {
-                    return false;
+                    return fail;
                 }
             }
             incoming = read.next() => {
@@ -861,10 +1040,10 @@ async fn run_gateway_session(
                             1 => {
                                 let hb = json!({ "op": 1, "d": seq });
                                 if !send_ws_json(&mut write, &hb).await {
-                                    return false;
+                                    return fail;
                                 }
                             }
-                            7 | 9 => return false,
+                            7 | 9 => return fail,
                             11 => {
                                 acked = true;
                             }
@@ -887,7 +1066,19 @@ async fn run_gateway_session(
                             _ => {}
                         }
                     }
-                    Some(Ok(Message::Close(_))) | None | Some(Err(_)) => return false,
+                    Some(Ok(Message::Close(frame))) => {
+                        let code = frame.as_ref().map(|f| u16::from(f.code)).unwrap_or(0);
+                        let reason = frame.as_ref().map(|f| f.reason.as_ref()).unwrap_or("");
+                        if code == 4004 {
+                            let msg = format!("Invalid bot token (Discord close 4004: {reason})");
+                            push_status_action("ERROR", "", &msg);
+                            return fatal;
+                        }
+                        let msg = format!("Discord Gateway closed (code {code}: {reason}); reconnecting...");
+                        push_status_action("WARN", "", &msg);
+                        return fail;
+                    }
+                    None | Some(Err(_)) => return fail,
                     _ => {}
                 }
             }
