@@ -21,6 +21,17 @@
             <artifactId>craftersban-core</artifactId>
         </dependency>
 
+        <dependency>
+            <groupId>dev.xunknown</groupId>
+            <artifactId>craftersban-proxy</artifactId>
+            <exclusions>
+                <exclusion>
+                    <groupId>dev.xunknown</groupId>
+                    <artifactId>craftersban-core</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+
         <!-- CraftersGate wire contract -->
         <dependency>
             <groupId>com.craftersgate</groupId>

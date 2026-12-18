@@ -45,6 +45,39 @@ public final class RustPunishmentRepository implements PunishmentRepository {
     }
 
     @Override
+    public int deleteAllHistory() throws Exception {
+        GateDecision decision = gate.send(BanEnvelopes.punishDeleteAllHistory());
+        if (!decision.allowed()) {
+            throw new IOException(BanEnvelopes.extractFailureDetail(decision, "Failed to delete history"));
+        }
+        return (int) Math.max(0L, BanEnvelopes.extractAckId(decision, 0L));
+    }
+
+    @Override
+    public int deletePlayerHistory(UUID uuid) throws Exception {
+        if (uuid == null) {
+            return 0;
+        }
+        GateDecision decision = gate.send(BanEnvelopes.punishDeletePlayerHistory(uuid));
+        if (!decision.allowed()) {
+            throw new IOException(BanEnvelopes.extractFailureDetail(decision, "Failed to delete player history"));
+        }
+        return (int) Math.max(0L, BanEnvelopes.extractAckId(decision, 0L));
+    }
+
+    @Override
+    public boolean deleteSanctionById(int sanctionId) throws Exception {
+        if (sanctionId <= 0) {
+            return false;
+        }
+        GateDecision decision = gate.send(BanEnvelopes.punishDeleteSanctionById(sanctionId));
+        if (!decision.allowed()) {
+            throw new IOException(BanEnvelopes.extractFailureDetail(decision, "Failed to delete sanction"));
+        }
+        return BanEnvelopes.extractAckId(decision, 0L) > 0L;
+    }
+
+    @Override
     public void resetDatabase() throws Exception {
         GateDecision decision = gate.send(BanEnvelopes.dbReset());
         if (!decision.allowed()) {
@@ -153,7 +186,8 @@ public final class RustPunishmentRepository implements PunishmentRepository {
         if (uuid == null) {
             return List.of();
         }
-        GateDecision decision = gate.send(BanEnvelopes.punishHistory(uuid, null, page, pageSize));
+        int zeroBasedPage = Math.max(0, page - 1);
+        GateDecision decision = gate.send(BanEnvelopes.punishHistory(uuid, null, zeroBasedPage, pageSize));
         return BanEnvelopes.extractPunishments(decision);
     }
 
@@ -218,7 +252,8 @@ public final class RustPunishmentRepository implements PunishmentRepository {
         if (uuid == null || type == null) {
             return List.of();
         }
-        GateDecision decision = gate.send(BanEnvelopes.punishHistory(uuid, type, page, pageSize));
+        int zeroBasedPage = Math.max(0, page - 1);
+        GateDecision decision = gate.send(BanEnvelopes.punishHistory(uuid, type, zeroBasedPage, pageSize));
         return BanEnvelopes.extractPunishments(decision);
     }
 

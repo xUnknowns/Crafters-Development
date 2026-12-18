@@ -220,6 +220,24 @@ public final class BanEnvelopes {
                 .with(GateArg.of(Math.max(1, pageSize)));
     }
 
+    public static GateEnvelope punishDeleteAllHistory() {
+        return GateEnvelope.of(GateWire.BanEvent.PUNISH_DELETE_HISTORY, ZERO_UUID)
+                .with(GateArg.of(0L))
+                .with(GateArg.of(0L));
+    }
+
+    public static GateEnvelope punishDeleteSanctionById(int sanctionId) {
+        return GateEnvelope.of(GateWire.BanEvent.PUNISH_DELETE_HISTORY, ZERO_UUID)
+                .with(GateArg.of(1L))
+                .with(GateArg.of(sanctionId));
+    }
+
+    public static GateEnvelope punishDeletePlayerHistory(UUID uuid) {
+        return GateEnvelope.of(GateWire.BanEvent.PUNISH_DELETE_HISTORY, subjectOrZero(uuid))
+                .with(GateArg.of(2L))
+                .with(GateArg.of(0L));
+    }
+
     public static GateEnvelope punishActiveList(PunishmentType type, int page, int pageSize, long nowMs) {
         return GateEnvelope.of(GateWire.BanEvent.PUNISH_ACTIVE_LIST, ZERO_UUID)
                 .with(GateArg.of(toWireType(type)))

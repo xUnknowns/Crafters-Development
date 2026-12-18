@@ -10,6 +10,7 @@
 - Added native input validation, extended duration parsing (supporting seconds, minutes, hours, days, weeks, months, and years), progressive track escalation, and preflight protection checks.
 - Implemented native evaluation for external sanction forms with anti-replay timestamps, action whitelists, and maximum duration caps.
 - Added atomic staff rollback support alongside native queries for recent sanction history, staff activity logs, active warnings, known IP lookups, and per-type punishment counters.
+- Guaranteed reliable unique sanction ID capture on punishment creation, preserved full sanction history records without deletion when punishments are deactivated, and added native history deletion operations supporting full clears, single sanction removal by ID, and per-player history removal.
 
 ### Consolidated Telemetry, Permissions, Discord Bot & Ecosystem Sync
 - Built an optional, asynchronous native Discord Bot runtime directly inside the core for **CraftersBan**, running off the main server thread with zero server tick impact, live player-count status support, Guild slash command registration, custom role/channel restrictions, ephemeral responses, and bidirectional kick/announcement sync.

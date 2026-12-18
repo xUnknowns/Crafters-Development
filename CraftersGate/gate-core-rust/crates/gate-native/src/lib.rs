@@ -355,6 +355,7 @@ fn handle_ban_store(envelope: &Envelope) -> Decision {
                 ban::event::PUNISH_DEACTIVATE
                 | ban::event::PUNISH_DEACTIVATE_ACTIVE
                 | ban::event::PUNISH_DEACTIVATE_BY_STAFF
+                | ban::event::PUNISH_DELETE_HISTORY
                 | ban::event::PUNISH_EXPIRE_SCAN => {
                     cache.invalidate_all_active();
                 }

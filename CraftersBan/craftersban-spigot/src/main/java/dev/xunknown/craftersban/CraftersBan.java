@@ -271,6 +271,7 @@ public class CraftersBan extends JavaPlugin {
         bindCommand("rollback", injector.getInstance(dev.xunknown.craftersban.commands.RollbackCommand.class));
         bindCommand("sanctionlogs", injector.getInstance(dev.xunknown.craftersban.commands.SanctionLogsCommand.class));
         bindCommand("log", injector.getInstance(dev.xunknown.craftersban.commands.LogCommand.class));
+        bindCommand("clearhistory", injector.getInstance(dev.xunknown.craftersban.commands.ClearHistoryCommand.class));
     }
 
     @SuppressWarnings("deprecation")
@@ -455,7 +456,7 @@ public class CraftersBan extends JavaPlugin {
         String[] commands = {
             "ban", "ipban", "mute", "ipmute", "kick", "warn",
             "unban", "unmute", "unwarn", "removewarn",
-            "history", "checkban", "checkmute", "checkwarn",
+            "history", "clearhistory", "checkban", "checkmute", "checkwarn",
             "alts", "geoip", "lastuuid",
             "craftersban", "craftersbanadmin", "punish",
             "shadowban", "rollback", "sanctionlogs", "log"

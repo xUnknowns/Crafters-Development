@@ -103,23 +103,48 @@ public class HistoryCommand implements CommandExecutor {
 
             // Enviar cada entrada
             for (Punishment p : history) {
-                String duration = p.isPermanent() 
+                String duration = p.isPermanent()
                     ? messageManager.getRawString("duration.permanent")
                     : TimeFormatter.formatDuration(p.getDuration());
-                
-                String status = p.isActive() 
-                    ? messageManager.getRawString("history.active")
-                    : messageManager.getRawString("history.inactive");
-                
+
+                boolean revoked = p.getRemovedAt() != null && p.getRemovedAt() > 0L;
+                String status;
+                String context = "";
+                if (revoked) {
+                    status = messageManager.getRawString("history.revoked");
+                    context = " <dark_gray>|</dark_gray> <gray>Revoked:</gray> <white>"
+                        + TimeFormatter.formatDate(p.getRemovedAt()) + " "
+                        + TimeFormatter.formatTime(p.getRemovedAt()) + "</white>";
+                } else if (p.isActive()) {
+                    status = messageManager.getRawString("history.active");
+                } else if (p.isExpired()) {
+                    status = messageManager.getRawString("history.expired");
+                } else {
+                    status = messageManager.getRawString("history.inactive");
+                }
+
+                String serverName = (p.getServer() != null && !p.getServer().isBlank())
+                    ? p.getServer()
+                    : plugin.getConfigManager().getServerName();
+                String staffName = (p.getStaffName() != null && !p.getStaffName().isBlank())
+                    ? p.getStaffName()
+                    : "CONSOLE";
+                String reason = (p.getReason() != null && !p.getReason().isBlank())
+                    ? p.getReason()
+                    : plugin.getConfigManager().getDefaultReason();
+
                 messageManager.sendComponent(sender, "history.entry",
+                    "%craftersban_sanction_id%", String.valueOf(p.getId()),
                     "%craftersban_id%", String.valueOf(p.getTypeId()),
                     "%craftersban_type%", p.getType().toString(),
-                    "%craftersban_reason%", p.getReason(),
+                    "%craftersban_reason%", reason,
                     "%craftersban_duration%", duration,
                     "%craftersban_date%", TimeFormatter.formatDate(p.getStart()),
                     "%craftersban_time%", TimeFormatter.formatTime(p.getStart()),
-                    "%craftersban_staff%", p.getStaffName(),
-                    "%craftersban_status%", status);
+                    "%craftersban_staff%", staffName,
+                    "%craftersban_server%", serverName,
+                    "%craftersban_status%", status,
+                    "%craftersban_context%", context);
             }
 
             // Enviar footer

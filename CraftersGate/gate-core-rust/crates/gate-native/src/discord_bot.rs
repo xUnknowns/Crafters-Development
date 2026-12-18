@@ -1771,9 +1771,10 @@ async fn execute_history(
     };
 
     let subject = Subject::from_bytes(*uuid.as_bytes());
+    let zero_page = page.saturating_sub(1);
     let env = Envelope::new(0, event::PUNISH_HISTORY, subject)
         .with_arg(Arg::Int(0))
-        .with_arg(Arg::Int(page))
+        .with_arg(Arg::Int(zero_page))
         .with_arg(Arg::Int(5));
     let dec = gate_store::ban::handle(store, &env).await;
 
@@ -1813,23 +1814,31 @@ async fn execute_history(
         });
     }
 
+    let now = now_ms();
     let entry_fb = "`#%id%` **[%type%]** (%status%) — %reason% | %duration% | Staff: **%staff%**";
     let mut lines = Vec::new();
     for snap in entries {
         let kind_str = punishment_type::as_str(snap.type_code).unwrap_or("OTHER");
-        let status = if snap.active != 0 {
+        let is_expired = snap.duration > 0 && snap.end_time > 0 && snap.end_time <= now;
+        let status = if snap.removed_at > 0 {
+            "REVOKED"
+        } else if snap.active != 0 && !is_expired {
             &cfg.active_label
+        } else if is_expired {
+            "EXPIRED"
         } else {
             &cfg.inactive_label
         };
         let duration_txt = format_duration_text(cfg, snap.duration);
         let pairs = [
-            ("%id%", snap.type_id.to_string()),
+            ("%id%", snap.id.to_string()),
+            ("%type_id%", snap.type_id.to_string()),
             ("%type%", kind_str.to_owned()),
             ("%status%", status.to_owned()),
             ("%reason%", snap.reason),
             ("%duration%", duration_txt),
             ("%staff%", snap.staff_name),
+            ("%server%", snap.server),
         ];
         lines.push(render_msg(cfg, "history-entry", entry_fb, &pairs));
     }

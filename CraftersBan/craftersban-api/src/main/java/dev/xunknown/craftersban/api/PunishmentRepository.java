@@ -24,6 +24,33 @@ public interface PunishmentRepository {
     void close() throws IOException;
 
     /**
+     * Deletes all punishment history across the database.
+     *
+     * @return Number of deleted sanction records.
+     */
+    default int deleteAllHistory() throws Exception {
+        return 0;
+    }
+
+    /**
+     * Deletes all punishment history for a specific player UUID.
+     *
+     * @return Number of deleted sanction records.
+     */
+    default int deletePlayerHistory(UUID uuid) throws Exception {
+        return 0;
+    }
+
+    /**
+     * Deletes a single punishment record by its unique sanction ID.
+     *
+     * @return {@code true} if a record matched and was deleted.
+     */
+    default boolean deleteSanctionById(int sanctionId) throws Exception {
+        return false;
+    }
+
+    /**
      * Clears all tables in the database.
      */
     void resetDatabase() throws Exception;

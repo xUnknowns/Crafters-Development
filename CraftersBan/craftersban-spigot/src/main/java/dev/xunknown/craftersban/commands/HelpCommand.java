@@ -60,6 +60,7 @@ public class HelpCommand implements CommandExecutor {
 
         messageManager.sendComponent(sender, "help.sections.admin");
         messageManager.sendComponent(sender, "help.commands.craftersban-help");
+        messageManager.sendComponent(sender, "help.commands.clearhistory");
         messageManager.sendComponent(sender, "help.commands.lockdown");
         messageManager.sendComponent(sender, "help.commands.reload");
         messageManager.sendComponent(sender, "help.commands.import");

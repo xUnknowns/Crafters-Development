@@ -528,6 +528,8 @@ public final class GateWire {
         public static final int PUNISH_COUNTS = 0x0233;
         /** {@code Int(typeCode), Int(permanentFlag)} */
         public static final int PUNISH_NEXT_TYPE_ID = 0x0234;
+        /** {@code Int(mode), Int(sanctionId)} - deletes full history (0), one ID (1), or player history (2). */
+        public static final int PUNISH_DELETE_HISTORY = 0x0235;
 
         private BanEvent() {
             throw new AssertionError("No instances.");

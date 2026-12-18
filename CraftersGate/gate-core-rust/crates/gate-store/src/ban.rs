@@ -316,7 +316,15 @@ pub async fn handle(store: &Store, envelope: &Envelope) -> Decision {
 
             match res {
                 Ok(done) => {
-                    let id = done.last_insert_id().unwrap_or(0);
+                    let mut id = done.last_insert_id().unwrap_or(0);
+                    if id <= 0 {
+                        id = scalar_count(
+                            store,
+                            "SELECT COALESCE(MAX(id), 0) FROM craftersban_punishments",
+                        )
+                        .await
+                        .unwrap_or(0);
+                    }
                     let row = PunishmentRow {
                         id,
                         type_id,
@@ -492,7 +500,7 @@ pub async fn handle(store: &Store, envelope: &Envelope) -> Decision {
         event::PUNISH_HISTORY => {
             let type_filter = arg_int(args, 0);
             let page = arg_int(args, 1).max(0);
-            let page_size = arg_int(args, 2).clamp(1, 50);
+            let page_size = arg_int(args, 2).clamp(1, 500);
             let offset = page * page_size;
             let uuid_str = envelope.subject.to_string();
 
@@ -1090,8 +1098,53 @@ pub async fn handle(store: &Store, envelope: &Envelope) -> Decision {
             };
             let permanent = arg_int(args, 1) != 0;
             match next_type_id(store, kind_str, permanent).await {
-                Ok(next) => Decision::allow(seq).with_effect(ack("ban.next-type-id", next, type_code)),
+                Ok(next) => {
+                    Decision::allow(seq).with_effect(ack("ban.next-type-id", next, type_code))
+                }
                 Err(e) => failed(seq, e),
+            }
+        }
+
+        event::PUNISH_DELETE_HISTORY => {
+            let mode = arg_int(args, 0);
+            let target_id = arg_int(args, 1);
+            let res = match mode {
+                0 => {
+                    sqlx::query("DELETE FROM craftersban_punishments")
+                        .execute(store.pool())
+                        .await
+                }
+                1 => {
+                    if target_id <= 0 {
+                        return Decision::allow(seq).with_effect(ack("ban.history-deleted", 0, 0));
+                    }
+                    sqlx::query("DELETE FROM craftersban_punishments WHERE id = ?")
+                        .bind(target_id)
+                        .execute(store.pool())
+                        .await
+                }
+                2 => {
+                    if envelope.subject == Subject::ZERO {
+                        return Decision::allow(seq).with_effect(ack("ban.history-deleted", 0, 0));
+                    }
+                    sqlx::query("DELETE FROM craftersban_punishments WHERE uuid = ?")
+                        .bind(envelope.subject.to_string())
+                        .execute(store.pool())
+                        .await
+                }
+                _ => return Decision::deny(seq, "ban.invalid-delete-mode"),
+            };
+
+            match res {
+                Ok(done) => {
+                    let affected = done.rows_affected() as i64;
+                    Decision::allow(seq).with_effect(ack(
+                        "ban.history-deleted",
+                        affected,
+                        target_id,
+                    ))
+                }
+                Err(e) => failed(seq, StoreError::Database(e)),
             }
         }
 
@@ -1262,6 +1315,34 @@ mod tests {
         )
         .await;
         assert_eq!(next_id.effects[0].args[1].as_int(), Some(2));
+
+        let hist_after_revoke = handle(
+            &store,
+            &Envelope::new(12, event::PUNISH_HISTORY, subject)
+                .with_arg(Arg::Int(0))
+                .with_arg(Arg::Int(0))
+                .with_arg(Arg::Int(10)),
+        )
+        .await;
+        assert_eq!(hist_after_revoke.effects.len(), 3); // revoked entries remain in history
+
+        let del_one = handle(
+            &store,
+            &Envelope::new(13, event::PUNISH_DELETE_HISTORY, Subject::ZERO)
+                .with_arg(Arg::Int(1))
+                .with_arg(Arg::Int(1)),
+        )
+        .await;
+        assert_eq!(del_one.effects[0].args[1].as_int(), Some(1));
+
+        let del_all = handle(
+            &store,
+            &Envelope::new(14, event::PUNISH_DELETE_HISTORY, Subject::ZERO)
+                .with_arg(Arg::Int(0))
+                .with_arg(Arg::Int(0)),
+        )
+        .await;
+        assert_eq!(del_all.effects[0].args[1].as_int(), Some(1));
 
         store.close().await;
         let _ = std::fs::remove_dir_all(path);

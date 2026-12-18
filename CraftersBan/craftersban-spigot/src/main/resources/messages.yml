@@ -42,6 +42,7 @@ help:
     checkmute: "  <gray>•</gray> <color:#55ffff>/checkmute</color> <dark_gray><player|IP></dark_gray> <gray>—</gray> <white>View mute status</white>"
     checkwarn: "  <gray>•</gray> <color:#55ffff>/checkwarn</color> <dark_gray><player></dark_gray> <gray>—</gray> <white>View active warnings</white>"
     history: "  <gray>•</gray> <color:#55ffff>/history</color> <dark_gray><player> [page]</dark_gray> <gray>—</gray> <white>View punishment history</white>"
+    clearhistory: "  <gray>•</gray> <color:#ff5555>/clearhistory</color> <dark_gray><all|id|player> [value]</dark_gray> <gray>—</gray> <white>Clear history or delete a sanction ID</white>"
     alts: "  <gray>•</gray> <color:#55ffff>/alts</color> <dark_gray><player></dark_gray> <gray>—</gray> <white>Find alternate accounts</white>"
     geoip: "  <gray>•</gray> <color:#55ffff>/geoip</color> <dark_gray><player></dark_gray> <gray>—</gray> <white>IP geolocation info</white>"
     banlist: "  <gray>•</gray> <color:#ff55ff>/banlist</color> <dark_gray>[page]</dark_gray> <gray>—</gray> <white>List active bans</white>"
@@ -210,8 +211,10 @@ unwarn:
 history:
   header: "\n<dark_gray><strikethrough>          </strikethrough></dark_gray> <gradient:#55ffff:#00aaaa><bold>History: %craftersban_player%</bold></gradient> <dark_gray><strikethrough>          </strikethrough></dark_gray>"
   footer: "<dark_gray><strikethrough>          </strikethrough></dark_gray> <gray>Page</gray> <white>%craftersban_page%</white><gray>/</gray><white>%craftersban_total_pages%</white> <dark_gray><strikethrough>          </strikethrough></dark_gray>\n"
-  entry: "%craftersban_status% <dark_gray>#%craftersban_id%</dark_gray> <white><bold>%craftersban_type%</bold></white> <dark_gray>|</dark_gray> <gray>%craftersban_reason%</gray> <dark_gray>|</dark_gray> <color:#ffaa00>%craftersban_staff%</color> <dark_gray>|</dark_gray> <gray>%craftersban_date%</gray>"
+  entry: "%craftersban_status% <dark_gray>[#%craftersban_sanction_id%]</dark_gray> <white><bold>%craftersban_type%</bold></white> <dark_gray>(#%craftersban_id%)</dark_gray> <dark_gray>|</dark_gray> <gray>%craftersban_reason%</gray> <dark_gray>|</dark_gray> <yellow>%craftersban_duration%</yellow> <dark_gray>|</dark_gray> <color:#ffaa00>%craftersban_staff%</color> <dark_gray>@</dark_gray> <white>%craftersban_server%</white> <dark_gray>|</dark_gray> <gray>%craftersban_date% %craftersban_time%</gray>%craftersban_context%"
   active: "<color:#55ff55>[ACTIVE]</color>"
+  revoked: "<color:#ffaa00>[REVOKED]</color>"
+  expired: "<gray>[EXPIRED]</gray>"
   inactive: "<dark_gray>[INACTIVE]</dark_gray>"
   empty: "<gray>No punishment records found for</gray> <color:#55ffff>%craftersban_player%</color><gray>.</gray>"
   entry-active: "<color:#55ff55>[ACTIVE]</color> <dark_gray>#%craftersban_id%</dark_gray> <white><bold>%craftersban_type%</bold></white> <dark_gray>|</dark_gray> <gray>%craftersban_reason%</gray> <dark_gray>|</dark_gray> <color:#ffaa00>%craftersban_staff%</color> <dark_gray>|</dark_gray> <gray>%craftersban_date%</gray>"
@@ -222,6 +225,13 @@ history:
   next-page: "<gray>Use</gray> <white>/history %craftersban_player% %craftersban_next_page%</white> <gray>for the next page.</gray>"
   line: "<dark_gray><strikethrough>                                                  </strikethrough></dark_gray>"
   log-header: "<gradient:#ffaa00:#ff5500><bold>Punishments</bold></gradient> <dark_gray>»</dark_gray> <color:#55ffff>%craftersban_player%</color> <dark_gray>(%craftersban_total% total)</dark_gray>"
+
+clearhistory:
+  all-success: "<green>Deleted all punishment history</green> <dark_gray>(<white>%craftersban_count%</white> <gray>record(s) removed</gray>)</dark_gray><green>.</green>"
+  id-success: "<green>Deleted sanction</green> <yellow>#%craftersban_id%</yellow> <dark_gray>(<white>%craftersban_type%</white> <gray>for</gray> <color:#ffaa00>%craftersban_player%</color>)</dark_gray><green>.</green>"
+  player-success: "<green>Cleared punishment history for</green> <color:#ffaa00>%craftersban_player%</color> <dark_gray>(<white>%craftersban_count%</white> <gray>record(s) removed</gray>)</dark_gray><green>.</green>"
+  id-not-found: "<red>No sanction record found with ID</red> <yellow>#%craftersban_id%</yellow><red>.</red>"
+  empty: "<gray>There are no punishment history records to clear.</gray>"
 
 rollback:
   searching: "<gray>Searching punishments issued by</gray> <color:#ffaa00>%craftersban_staff%</color><gray>...</gray>"
@@ -409,6 +419,8 @@ errors:
   usage-rollback: "<red>Usage:</red> <white>/rollback <staff> <duration></white>"
   usage-shadowban: "<red>Usage:</red> <white>/shadowban <player></white>"
   usage-sanctionlogs: "<red>Usage:</red> <white>/sanctionlogs <player></white>"
+  usage-clearhistory: "<red>Usage:</red> <white>/clearhistory <all|id|player> [value]</white>"
+  invalid-sanction-id: "<red>Invalid sanction ID:</red> <yellow>%craftersban_id%</yellow>"
 
 updates:
   available: "<yellow>A new version of CraftersBan is available!</yellow> <gray>(v%craftersban_current_version% -> v%craftersban_new_version%)</gray>\n<gray>Download:</gray> <click:open_url:'%craftersban_update_url%'><aqua><underlined>%craftersban_update_url%</underlined></aqua></click>"

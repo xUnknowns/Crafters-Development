@@ -98,13 +98,20 @@ public class LogCommand implements CommandExecutor {
                 
                 for (Punishment p : history) {
                     String duration = p.isPermanent() ? "Permanent" : TimeFormatter.formatDuration(p.getDuration());
+                    String statusLabel = (p.getRemovedAt() != null && p.getRemovedAt() > 0L)
+                        ? "REVOKED"
+                        : (p.isActive() ? "ACTIVE" : (p.isExpired() ? "EXPIRED" : "INACTIVE"));
+                    String server = p.getServer() != null ? p.getServer() : "Server";
                     String hoverText = "<yellow>Details:\n" +
+                                       "<gray>Sanction ID: <white>#" + p.getId() + "\n" +
+                                       "<gray>Category ID: <white>#" + p.getTypeId() + "\n" +
+                                       "<gray>Status: <white>" + statusLabel + "\n" +
                                        "<gray>Staff: <white>" + (p.getStaffName() != null ? p.getStaffName() : "CONSOLE") + "\n" +
-                                       "<gray>Date: <white>" + TimeFormatter.formatDate(p.getStart()) + "\n" +
-                                       "<gray>ID: <white>#" + p.getTypeId();
+                                       "<gray>Server: <white>" + server + "\n" +
+                                       "<gray>Date: <white>" + TimeFormatter.formatDate(p.getStart()) + " " + TimeFormatter.formatTime(p.getStart());
                     
                     Component punishmentLine = plugin.getMessageManager().parseComponent(
-                            "<gray>- [" + p.getType().name() + "] <white>" + p.getReason() + " <gray>(" + duration + ")"
+                            "<gray>- <dark_gray>[#" + p.getId() + "]</dark_gray> [" + p.getType().name() + " | " + statusLabel + "] <white>" + p.getReason() + " <gray>(" + duration + ")"
                         ).hoverEvent(HoverEvent.showText(plugin.getMessageManager().parseComponent(hoverText)));
                     
                     sender.sendMessage(punishmentLine);

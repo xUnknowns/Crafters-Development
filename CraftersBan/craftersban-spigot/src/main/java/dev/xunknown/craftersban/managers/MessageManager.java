@@ -65,6 +65,15 @@ public class MessageManager {
         messagesConfig.addDefault("errors.exempt-player", "&cThat player is exempt from punishments.");
         messagesConfig.addDefault("updates.available", "<yellow>A new version of CraftersBan is available!</yellow> <gray>(v%craftersban_current_version% -> v%craftersban_new_version%)</gray>\n<gray>Download:</gray> <click:open_url:'%craftersban_update_url%'><aqua><underlined>%craftersban_update_url%</underlined></aqua></click>");
         messagesConfig.addDefault("updates.console", "<yellow>A new version of CraftersBan is available!</yellow> <gray>(v%craftersban_current_version% -> v%craftersban_new_version%)</gray> <gray>Download:</gray> <aqua>%craftersban_update_url%</aqua>");
+        messagesConfig.addDefault("history.revoked", "<color:#ffaa00>[REVOKED]</color>");
+        messagesConfig.addDefault("history.expired", "<gray>[EXPIRED]</gray>");
+        messagesConfig.addDefault("clearhistory.all-success", "<green>Deleted all punishment history</green> <dark_gray>(<white>%craftersban_count%</white> <gray>record(s) removed</gray>)</dark_gray><green>.</green>");
+        messagesConfig.addDefault("clearhistory.id-success", "<green>Deleted sanction</green> <yellow>#%craftersban_id%</yellow> <dark_gray>(<white>%craftersban_type%</white> <gray>for</gray> <color:#ffaa00>%craftersban_player%</color>)</dark_gray><green>.</green>");
+        messagesConfig.addDefault("clearhistory.player-success", "<green>Cleared punishment history for</green> <color:#ffaa00>%craftersban_player%</color> <dark_gray>(<white>%craftersban_count%</white> <gray>record(s) removed</gray>)</dark_gray><green>.</green>");
+        messagesConfig.addDefault("clearhistory.id-not-found", "<red>No sanction record found with ID</red> <yellow>#%craftersban_id%</yellow><red>.</red>");
+        messagesConfig.addDefault("clearhistory.empty", "<gray>There are no punishment history records to clear.</gray>");
+        messagesConfig.addDefault("errors.usage-clearhistory", "<red>Usage:</red> <white>/clearhistory <all|id|player> [value]</white>");
+        messagesConfig.addDefault("errors.invalid-sanction-id", "<red>Invalid sanction ID:</red> <yellow>%craftersban_id%</yellow>");
     }
 
     /** @deprecated Use getKickScreenComponent for modern kick messages */
@@ -404,6 +413,24 @@ public class MessageManager {
                 return "<yellow>A new version of CraftersBan is available!</yellow> <gray>(v%craftersban_current_version% -> v%craftersban_new_version%)</gray>\n<gray>Download:</gray> <click:open_url:'%craftersban_update_url%'><aqua><underlined>%craftersban_update_url%</underlined></aqua></click>";
             case "updates.console":
                 return "<yellow>A new version of CraftersBan is available!</yellow> <gray>(v%craftersban_current_version% -> v%craftersban_new_version%)</gray> <gray>Download:</gray> <aqua>%craftersban_update_url%</aqua>";
+            case "history.revoked":
+                return "<color:#ffaa00>[REVOKED]</color>";
+            case "history.expired":
+                return "<gray>[EXPIRED]</gray>";
+            case "clearhistory.all-success":
+                return "<green>Deleted all punishment history</green> <dark_gray>(<white>%craftersban_count%</white> <gray>record(s) removed</gray>)</dark_gray><green>.</green>";
+            case "clearhistory.id-success":
+                return "<green>Deleted sanction</green> <yellow>#%craftersban_id%</yellow> <dark_gray>(<white>%craftersban_type%</white> <gray>for</gray> <color:#ffaa00>%craftersban_player%</color>)</dark_gray><green>.</green>";
+            case "clearhistory.player-success":
+                return "<green>Cleared punishment history for</green> <color:#ffaa00>%craftersban_player%</color> <dark_gray>(<white>%craftersban_count%</white> <gray>record(s) removed</gray>)</dark_gray><green>.</green>";
+            case "clearhistory.id-not-found":
+                return "<red>No sanction record found with ID</red> <yellow>#%craftersban_id%</yellow><red>.</red>";
+            case "clearhistory.empty":
+                return "<gray>There are no punishment history records to clear.</gray>";
+            case "errors.usage-clearhistory":
+                return "<red>Usage:</red> <white>/clearhistory <all|id|player> [value]</white>";
+            case "errors.invalid-sanction-id":
+                return "<red>Invalid sanction ID:</red> <yellow>%craftersban_id%</yellow>";
             default:
                 return "<red>An error occurred. Check console for details.</red>";
         }

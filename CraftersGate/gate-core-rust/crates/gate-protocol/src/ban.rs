@@ -115,6 +115,7 @@ pub mod event {
     pub const PLAYER_KNOWN_IPS: u16 = 0x0232;
     pub const PUNISH_COUNTS: u16 = 0x0233;
     pub const PUNISH_NEXT_TYPE_ID: u16 = 0x0234;
+    pub const PUNISH_DELETE_HISTORY: u16 = 0x0235;
 }
 
 /// Effect kinds emitted by CraftersBan.

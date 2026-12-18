@@ -54,6 +54,10 @@ commands:
     description: View punishment history for a player
     permission: craftersban.history
     usage: /history <player> [page]
+  clearhistory:
+    description: Permanently delete punishment history records (all, by sanction ID, or by player)
+    permission: craftersban.clearhistory
+    usage: /clearhistory <all|id|player> [value]
   banlist:
     description: List active bans
     permission: craftersban.banlist
@@ -203,6 +207,9 @@ permissions:
     default: op
     children:
       craftersban.history: true
+  craftersban.clearhistory:
+    description: Allows deleting punishment history records
+    default: op
   craftersban.banlist:
     description: Allows viewing active bans
     default: op
@@ -318,6 +325,7 @@ permissions:
       craftersban.removewarn: true
       craftersban.history: true
       craftersban.history.others: true
+      craftersban.clearhistory: true
       craftersban.banlist: true
       craftersban.mutelist: true
       craftersban.warnlist: true

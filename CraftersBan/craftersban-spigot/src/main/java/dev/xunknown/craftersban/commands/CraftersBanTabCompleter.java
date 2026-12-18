@@ -75,6 +75,21 @@ public class CraftersBanTabCompleter implements TabCompleter {
             return Collections.emptyList();
         }
 
+        if (cmd.equals("clearhistory")) {
+            if (args.length == 1) {
+                return filter(Arrays.asList("all", "id", "player"), current);
+            }
+            if (args.length == 2) {
+                if (args[0].equalsIgnoreCase("player")) {
+                    return filterPlayers(current);
+                }
+                if (args[0].equalsIgnoreCase("id")) {
+                    return filter(Collections.singletonList("<sanction_id>"), current);
+                }
+            }
+            return Collections.emptyList();
+        }
+
         if (cmd.equals("punish")) {
             if (args.length == 1) {
                 return filterPlayers(current);
