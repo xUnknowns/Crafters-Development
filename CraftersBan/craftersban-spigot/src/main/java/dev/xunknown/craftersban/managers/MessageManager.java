@@ -16,11 +16,31 @@ import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 
 import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.minimessage.MiniMessage;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import net.kyori.adventure.text.serializer.gson.GsonComponentSerializer;
 
 public class MessageManager {
+    private static final boolean HAS_MINIMESSAGE = checkMiniMessagePresent();
+    private static final LegacyComponentSerializer LEGACY_HEX_SERIALIZER =
+        LegacyComponentSerializer.builder().character('&').hexColors().build();
+    private static final Pattern STRIP_LEGACY_COLOR_PATTERN =
+        Pattern.compile("(?i)(?:\\u00A7x(?:\\u00A7[0-9a-f]){6}|\\u00A7[0-9a-fk-or])");
+
+    private static boolean checkMiniMessagePresent() {
+        try {
+            Class.forName("net.kyori.adventure.text.minimessage.MiniMessage");
+            return true;
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    /** Lazy bridge so Paper 1.16.5-1.18.1 servers without MiniMessage never fail class verification. */
+    private static final class MiniMessageBridge {
+        private static Component deserialize(String input) {
+            return net.kyori.adventure.text.minimessage.MiniMessage.miniMessage().deserialize(input);
+        }
+    }
 
 
     private final CraftersBan plugin;
@@ -260,7 +280,51 @@ public class MessageManager {
         }
         legacyMatcher.appendTail(sb);
 
-        return MiniMessage.miniMessage().deserialize(sb.toString());
+        if (HAS_MINIMESSAGE) {
+            return MiniMessageBridge.deserialize(sb.toString());
+        }
+        return fallbackMiniMessageToComponent(sb.toString());
+    }
+
+    /** Extracts plain unformatted text safely across Adventure 4.0+ (Paper 1.16.5+). */
+    public static String toPlainText(Component component) {
+        if (component == null) {
+            return "";
+        }
+        String serialized = LegacyComponentSerializer.legacySection().serialize(component);
+        return STRIP_LEGACY_COLOR_PATTERN.matcher(serialized).replaceAll("");
+    }
+
+    private static Component fallbackMiniMessageToComponent(String input) {
+        String s = input
+            .replaceAll("(?i)<gradient:#([0-9a-f]{6})[^>]*>", "&#$1")
+            .replaceAll("(?i)<color:#([0-9a-f]{6})>", "&#$1")
+            .replaceAll("(?i)<#([0-9a-f]{6})>", "&#$1")
+            .replaceAll("(?i)<black>", "&0")
+            .replaceAll("(?i)<dark_blue>", "&1")
+            .replaceAll("(?i)<dark_green>", "&2")
+            .replaceAll("(?i)<dark_aqua>", "&3")
+            .replaceAll("(?i)<dark_red>", "&4")
+            .replaceAll("(?i)<dark_purple>", "&5")
+            .replaceAll("(?i)<gold>", "&6")
+            .replaceAll("(?i)<gray>", "&7")
+            .replaceAll("(?i)<dark_gray>", "&8")
+            .replaceAll("(?i)<blue>", "&9")
+            .replaceAll("(?i)<green>", "&a")
+            .replaceAll("(?i)<aqua>", "&b")
+            .replaceAll("(?i)<red>", "&c")
+            .replaceAll("(?i)<light_purple>", "&d")
+            .replaceAll("(?i)<yellow>", "&e")
+            .replaceAll("(?i)<white>", "&f")
+            .replaceAll("(?i)<(?:bold|b)>", "&l")
+            .replaceAll("(?i)<(?:italic|i)>", "&o")
+            .replaceAll("(?i)<(?:underlined|u)>", "&n")
+            .replaceAll("(?i)<(?:strikethrough|st)>", "&m")
+            .replaceAll("(?i)<(?:obfuscated|obf)>", "&k")
+            .replaceAll("(?i)<(?:reset|r)>", "&r")
+            .replaceAll("(?i)<(?:newline|br)>", "\n")
+            .replaceAll("(?i)</?(?:click|hover|gradient|rainbow|transition|color|reset|r|bold|b|italic|i|underlined|u|strikethrough|st|obfuscated|obf|black|dark_[a-z]+|gold|gray|blue|green|aqua|red|light_purple|yellow|white|#[0-9a-f]{6})(?:[:][^>]*)?>", "");
+        return LEGACY_HEX_SERIALIZER.deserialize(s);
     }
 
     private static String legacyTagFor(char code) {

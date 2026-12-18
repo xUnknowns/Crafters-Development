@@ -27,7 +27,7 @@ public class UpdateChecker {
 
     public UpdateChecker(CraftersBan plugin) {
         this.plugin = plugin;
-        this.currentVersion = plugin.getPluginMeta().getVersion();
+        this.currentVersion = plugin.getPluginVersion();
     }
 
     public static boolean canReceiveUpdateNotice(CommandSender sender) {

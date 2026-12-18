@@ -20,6 +20,7 @@ updates:
       - Upgraded text formatting to support MiniMessage, multiple hex syntaxes, gradients, BungeeCord hex codes, and case-insensitive legacy colors without Unicode corruption.
       - Standardized console output to English, redesigned the startup banner, and fixed previous-UUID lookups, chat mute bypass behavior, and GUI log statistics.
       - Saved every sanction with its unique ID and preserved full punishment history on unbans and unmutes (never deleting records), enhanced `/history` and `/log` context (sanction ID, status including revoked/expired, duration, server, staff, timestamps) with corrected page-1 ordering, and added `/clearhistory` (`all`, `id`, `player`) with strict permission and OP support.
+      - Added compatibility fallbacks for **Paper/Purpur 1.16.5 – 1.19.2** (version metadata, plain-text extraction, and hex-capable text parsing when MiniMessage is unavailable), aligning full support across **Paper/Purpur 1.16.5+**, **Velocity 3.1+**, **BungeeCord 1.16+**, and **Waterfall 1.16 – 1.20** on Java 17+.
   "2.9":
     date: "24/10/2026"
     title: "Sanction Isolation & Global Counters Upgrade"

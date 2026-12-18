@@ -3,7 +3,6 @@ import com.google.inject.Inject;
 
 import dev.xunknown.craftersban.CraftersBan;
 import io.papermc.paper.event.player.AsyncChatEvent;
-import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -43,7 +42,7 @@ public class ShadowBanListener implements Listener {
         event.setCancelled(true);
 
         // Echo back so the player thinks their message went through
-        String plainText = PlainTextComponentSerializer.plainText().serialize(event.message());
+        String plainText = dev.xunknown.craftersban.managers.MessageManager.toPlainText(event.message());
         player.sendMessage(plugin.getMessageManager().parseComponent(plugin.getMessageManager().getRawString("shadowban.chat-format", "%craftersban_player%", player.getName(), "%craftersban_message%", plainText)));
 
         // Log to console for staff review

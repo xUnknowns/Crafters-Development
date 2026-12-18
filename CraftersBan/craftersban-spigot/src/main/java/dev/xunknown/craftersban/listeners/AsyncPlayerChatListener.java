@@ -4,7 +4,6 @@ import com.google.inject.Inject;
 import dev.xunknown.craftersban.CraftersBan;
 
 import io.papermc.paper.event.player.AsyncChatEvent;
-import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 
@@ -32,7 +31,7 @@ public class AsyncPlayerChatListener implements Listener {
 
         if (blockedWordsList.isEmpty()) return;
 
-        String plain = PlainTextComponentSerializer.plainText().serialize(event.message()).toLowerCase();
+        String plain = dev.xunknown.craftersban.managers.MessageManager.toPlainText(event.message()).toLowerCase();
 
         for (String word : blockedWordsList) {
             if (!word.isEmpty() && plain.contains(word.toLowerCase())) {

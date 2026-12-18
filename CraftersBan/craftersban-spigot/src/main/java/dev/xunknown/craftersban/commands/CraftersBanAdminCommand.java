@@ -33,7 +33,7 @@ public class CraftersBanAdminCommand implements CommandExecutor {
 
         if (args.length == 0) {
             messageManager.sendComponent(sender, "craftersban.version",
-                "%craftersban_version%", plugin.getPluginMeta().getVersion());
+                "%craftersban_version%", plugin.getPluginVersion());
             return true;
         }
 
@@ -55,7 +55,7 @@ public class CraftersBanAdminCommand implements CommandExecutor {
                 plugin.getDiscordManager().reload();
                 if (plugin.getBanGate() != null) {
                     plugin.getBanGate().reportTelemetryStatus(
-                        plugin.getPluginMeta().getVersion(),
+                        plugin.getPluginVersion(),
                         true,
                         plugin.getConfigManager().isTelemetryEnabled()
                     );
@@ -67,7 +67,7 @@ public class CraftersBanAdminCommand implements CommandExecutor {
 
             case "version":
                 messageManager.sendComponent(sender, "craftersban.version",
-                    "%craftersban_version%", plugin.getPluginMeta().getVersion());
+                    "%craftersban_version%", plugin.getPluginVersion());
                 return true;
 
             case "info":
@@ -77,7 +77,7 @@ public class CraftersBanAdminCommand implements CommandExecutor {
                 }
                 messageManager.sendComponent(sender, "craftersban.info-header");
                 messageManager.sendComponent(sender, "craftersban.info-version",
-                    "%craftersban_version%", plugin.getPluginMeta().getVersion());
+                    "%craftersban_version%", plugin.getPluginVersion());
                 messageManager.sendComponent(sender, "craftersban.info-database",
                     "%craftersban_db_type%", plugin.getConfigManager().getDatabaseType());
                 messageManager.sendComponent(sender, "craftersban.info-online",

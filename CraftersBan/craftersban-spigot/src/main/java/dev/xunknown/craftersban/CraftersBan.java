@@ -114,7 +114,7 @@ public class CraftersBan extends JavaPlugin {
             return;
         }
         BanGate.setActive(banGate);
-        String version = getPluginMeta().getVersion();
+        String version = getPluginVersion();
         banGate.reportTelemetryConfig(version, configManager.isTelemetryEnabled());
 
         try {
@@ -187,7 +187,7 @@ public class CraftersBan extends JavaPlugin {
         }
         if (banGate != null) {
             banGate.shutdownDiscordBot();
-            banGate.reportTelemetryStatus(getPluginMeta().getVersion(), false, false);
+            banGate.reportTelemetryStatus(getPluginVersion(), false, false);
         }
         if (geoIpManager != null) {
             geoIpManager.close();
@@ -204,7 +204,7 @@ public class CraftersBan extends JavaPlugin {
             }
         }
         BanGate.clearActive();
-        getLogger().info("CraftersBan v" + getPluginMeta().getVersion() + " disabled.");
+        getLogger().info("CraftersBan v" + getPluginVersion() + " disabled.");
     }
 
     private void printStartupBanner(String version, boolean bridgeEnabled, boolean hasPapi, long elapsedMs) {
@@ -285,7 +285,7 @@ public class CraftersBan extends JavaPlugin {
     }
 
     private void startTelemetryTask() {
-        String version = getPluginMeta().getVersion();
+        String version = getPluginVersion();
         telemetryTask = Bukkit.getScheduler().runTaskTimerAsynchronously(this, () -> {
             if (banGate != null && configManager != null) {
                 banGate.reportTelemetryStatus(version, true, configManager.isTelemetryEnabled());
@@ -629,6 +629,11 @@ public class CraftersBan extends JavaPlugin {
     public Environment getEnvironment()                 { return environment; }
     public BackendNetworkBridge getBackendNetworkBridge() { return backendNetworkBridge; }
     public dev.xunknown.craftersban.utils.UpdateChecker getUpdateChecker() { return updateChecker; }
+
+    @SuppressWarnings("deprecation")
+    public String getPluginVersion() {
+        return getDescription().getVersion();
+    }
 
     public CraftersBanAPI getAPI() {
         var reg = getServer().getServicesManager().getRegistration(CraftersBanAPI.class);
