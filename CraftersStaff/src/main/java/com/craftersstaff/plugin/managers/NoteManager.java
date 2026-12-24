@@ -179,9 +179,8 @@ public class NoteManager {
         if (menuConfig.contains("items.filler")) {
             String materialName = menuConfig.getString("items.filler.material", "GRAY_STAINED_GLASS_PANE");
             String displayName = menuConfig.getString("items.filler.name", " ");
-            Material material = VersionUtils.getMaterial(materialName, "STAINED_GLASS_PANE");
+            Material material = VersionUtils.getMaterial(materialName, "GRAY_STAINED_GLASS_PANE");
             ItemStack filler = new ItemStack(material);
-            if (VersionUtils.isLegacy() && materialName.contains("GLASS_PANE")) VersionUtils.setDurability(filler, (short) 7);
             ItemMeta meta = filler.getItemMeta();
             if (meta != null) {
                 meta.setDisplayName(ColorUtils.translate(displayName));
