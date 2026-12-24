@@ -33,7 +33,7 @@ public class BackendNetworkBridge implements PluginMessageListener {
 
     public void register() {
         if (!plugin.getConfigManager().isLocalDatabase()) {
-            plugin.getLogger().info("[Network] DB centralizada detectada. Bridge proxy desactivado.");
+            plugin.getLogger().info("[Network] Centralized database active; legacy bridge listener disabled.");
             return;
         }
         plugin.getServer().getMessenger().registerOutgoingPluginChannel(plugin, NetworkPayload.CHANNEL);
@@ -100,11 +100,12 @@ public class BackendNetworkBridge implements PluginMessageListener {
             return;
         }
 
-        NetworkPayload payload = NetworkCodec.fromBytes(message);
-        if (payload == null || payload.getType() == null) {
-            plugin.getLogger().warning("Ignored malformed network payload on " + CHANNEL + ".");
+        NetworkCodec.DecodeOutcome outcome = NetworkCodec.decode(message, NetworkCodec.MAX_PLUGIN_MESSAGE_BYTES);
+        if (!outcome.isValid()) {
+            plugin.getLogger().warning("[Network] Rejected incoming payload on " + CHANNEL + ": " + outcome.errorReason());
             return;
         }
+        NetworkPayload payload = outcome.payload();
 
         if (payload.getServer() != null && payload.getServer().equalsIgnoreCase(localServerName())) {
             return;
@@ -127,16 +128,28 @@ public class BackendNetworkBridge implements PluginMessageListener {
     }
 
     private void send(NetworkPayload payload) {
-        byte[] bytes = NetworkCodec.toBytes(payload);
+        byte[] bytes;
+        try {
+            bytes = NetworkCodec.toBytesChecked(payload, NetworkCodec.MAX_TCP_MESSAGE_BYTES);
+        } catch (IllegalArgumentException invalid) {
+            plugin.getLogger().warning("[Network] Cancelled invalid/oversized outbound payload: " + invalid.getMessage());
+            return;
+        }
 
-        // â”€â”€ Try TCP first (works even with 0 players online) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        // Try TCP first (works even with 0 players online)
         if (tcpClient != null && tcpClient.isConnected()) {
             if (tcpClient.enqueue(bytes)) {
-                return; // TCP delivery confirmed â€“ skip plugin messaging
+                return;
             }
         }
 
-        // â”€â”€ Fallback: plugin messaging â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        if (bytes.length > NetworkCodec.MAX_PLUGIN_MESSAGE_BYTES) {
+            plugin.getLogger().warning("[Network] Outbound plugin-messaging payload (" + bytes.length
+                    + " bytes) exceeds limit (" + NetworkCodec.MAX_PLUGIN_MESSAGE_BYTES + " bytes); action dropped safely.");
+            return;
+        }
+
+        // Fallback: plugin messaging
         Player carrier = firstOnlinePlayer();
         if (carrier == null) {
             pendingMessages.add(bytes);

@@ -46,6 +46,7 @@ public final class CraftersGatePlugin extends JavaPlugin {
     public static final String VERSION = "2.1";
 
     private GatePlatform platform = GatePlatform.UNSUPPORTED;
+    private BackendPlatform backendPlatform;
     private boolean nativeReady;
     private GateActuator actuator;
     /** Staged binary, kept only so the startup block can name the file it mapped. */
@@ -55,6 +56,12 @@ public final class CraftersGatePlugin extends JavaPlugin {
 
     @Override
     public void onLoad() {
+        backendPlatform = BackendPlatform.detect();
+        if (!backendPlatform.isSupported()) {
+            GateConsole.error(getLogger(), backendPlatform.rejectionReason());
+            return;
+        }
+
         platform = GatePlatform.current();
 
         if (!platform.isSupported()) {
@@ -91,6 +98,23 @@ public final class CraftersGatePlugin extends JavaPlugin {
 
     @Override
     public void onEnable() {
+        if (backendPlatform == null) {
+            backendPlatform = BackendPlatform.detect();
+        }
+        if (!backendPlatform.isSupported()) {
+            StartupLog log = startupLog();
+            log.rule();
+            log.brand("CRAFTERSGATE", VERSION);
+            log.tagline("Native Rust core and proxy bus for the Crafters suite");
+            log.rule();
+            log.field("Platform", "&c" + backendPlatform.summary() + " (UNSUPPORTED)");
+            log.field("Status", "&cDISABLED &7- unsupported server software or version");
+            log.note("&c" + backendPlatform.rejectionReason());
+            log.rule();
+            getServer().getPluginManager().disablePlugin(this);
+            return;
+        }
+
         saveDefaultConfig();
         reloadConfig();
         registerCommands();
@@ -101,6 +125,7 @@ public final class CraftersGatePlugin extends JavaPlugin {
             log.brand("CRAFTERSGATE", VERSION);
             log.tagline("Native Rust core and proxy bus for the Crafters suite");
             log.rule();
+            log.field("Platform", "&b" + backendPlatform.summary() + "&7 | " + platform.id());
             log.field("Status", "&cOFFLINE &7- no usable native core");
             log.note("Satellites must fall back to their Java path.");
             log.rule();
@@ -145,6 +170,7 @@ public final class CraftersGatePlugin extends JavaPlugin {
 
         StartupLog log = startupLog();
         log.rule();
+        log.field("Backend", "&b" + backendPlatform.summary());
         log.field("API", "&aCraftersGateApi&7 + &aGateTransport &7published");
         log.field("Effects", "&f" + handlers + "&7 handler" + (handlers == 1 ? "" : "s")
                 + " registered");
@@ -244,6 +270,7 @@ public final class CraftersGatePlugin extends JavaPlugin {
         log.brand("CRAFTERSGATE", VERSION);
         log.tagline("Native Rust core and proxy bus for the Crafters suite");
         log.rule();
+        log.field("Backend", "&a" + (backendPlatform != null ? backendPlatform.summary() : "Paper/Purpur"));
         log.field("Platform", "&b" + platform.id() + "&7 | Java "
                 + System.getProperty("java.version"));
         log.field("Core", "&a" + greeting);

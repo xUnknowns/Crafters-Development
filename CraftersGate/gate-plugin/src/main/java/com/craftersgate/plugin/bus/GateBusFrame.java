@@ -161,6 +161,9 @@ public final class GateBusFrame {
         if (bytes == null || bytes.length < 4) {
             throw new IllegalArgumentException("frame too short");
         }
+        if (bytes.length > MAX_FRAME) {
+            throw new IllegalArgumentException("frame of " + bytes.length + " bytes exceeds " + MAX_FRAME);
+        }
         if (bytes[0] != MAGIC) {
             throw new IllegalArgumentException("bad magic");
         }

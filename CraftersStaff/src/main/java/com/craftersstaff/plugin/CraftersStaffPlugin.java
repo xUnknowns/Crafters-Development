@@ -93,16 +93,30 @@ public class CraftersStaffPlugin extends JavaPlugin {
         // Measured from the first line of onEnable, so the Ready row is the real boot cost.
         long startedAt = System.nanoTime();
 
+        // Paper 1.16+ platform guard: reject Spigot-only, CraftBukkit-only, or pre-1.16 servers cleanly.
+        com.craftersstaff.plugin.utils.BackendPlatform backendPlatform =
+                com.craftersstaff.plugin.utils.BackendPlatform.detect();
+        if (!backendPlatform.isSupported()) {
+            ConsoleUtil.rule(this);
+            ConsoleUtil.brand(this, "CRAFTERSSTAFF", PluginInfo.version(this));
+            ConsoleUtil.field(this, "Platform", "&c" + backendPlatform.summary() + " (UNSUPPORTED)");
+            ConsoleUtil.field(this, "Status", "&cDISABLED &7- incompatible server software or version");
+            ConsoleUtil.note(this, "&c" + backendPlatform.rejectionReason());
+            ConsoleUtil.rule(this);
+            getServer().getPluginManager().disablePlugin(this);
+            return;
+        }
+
         // Data folder first: every bundled YAML ends up here.
         if (!getDataFolder().exists()) {
             getDataFolder().mkdirs();
         }
 
-        environmentType = EnvironmentDetector.detect();
-
         // Guice graph: every manager below is a singleton resolved from this injector.
         ConsoleUtil.phase(this, "Core", "Building the Guice module graph");
         injector = Guice.createInjector(new PluginModule(this));
+
+        environmentType = EnvironmentDetector.detect(this);
 
         // Initialize localized messages system
         MessageUtils.initialize(this);
@@ -136,14 +150,12 @@ public class CraftersStaffPlugin extends JavaPlugin {
         }
 
         staffNetworkMessageListener = new StaffNetworkMessageListener(this);
-        // Delegate Channel Registration to our new Network Abstraction
+        // Delegate Channel Registration to our CraftersGate-verified Messenger (no legacy BungeeCord channel)
         StaffMessenger messenger = injector.getInstance(StaffMessenger.class);
         messenger.registerChannels();
         
-        // Incoming channel for Bukkit logic
+        // Incoming channel for proxy-backend CraftersStaff bridge (handled alongside CraftersGate)
         getServer().getMessenger().registerIncomingPluginChannel(this, "craftersstaff:main", staffNetworkMessageListener);
-        // Fallback for legacy incoming
-        getServer().getMessenger().registerIncomingPluginChannel(this, "BungeeCord", staffNetworkMessageListener);
 
         // Commands
         registerCommands();
@@ -189,10 +201,12 @@ public class CraftersStaffPlugin extends JavaPlugin {
         if (messenger != null) {
             messenger.unregisterChannels();
         }
+        getServer().getMessenger().unregisterIncomingPluginChannel(this, "craftersstaff:main");
 
         if (staffGate != null) {
             staffGate.reportDisabled();
         }
+        MessageUtils.shutdown();
         getServer().getScheduler().cancelTasks(this);
 
         staffGate = null;
@@ -586,6 +600,9 @@ public class CraftersStaffPlugin extends JavaPlugin {
     }
 
     public void requestStaffCount(String targetServerName) {
+        if (staffGate == null || environmentType == EnvironmentType.STANDALONE || !EnvironmentDetector.isProxyDetected()) {
+            return;
+        }
         if (environmentType == EnvironmentType.PROXY) {
             return;
         }
@@ -878,7 +895,7 @@ public class CraftersStaffPlugin extends JavaPlugin {
 
     public void syncStaffState(Player player) {
         if (player == null || !player.isOnline()) return;
-        if (staffNetworkMessageListener != null) {
+        if (staffGate != null && EnvironmentDetector.isProxyDetected() && staffNetworkMessageListener != null) {
             staffNetworkMessageListener.sendStaffModeUpdate(player, getStaffManager() != null && getStaffManager().isInStaffMode(player));
         }
     }

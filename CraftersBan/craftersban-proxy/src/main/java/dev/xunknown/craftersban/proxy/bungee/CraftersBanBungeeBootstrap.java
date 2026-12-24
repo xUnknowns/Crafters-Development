@@ -26,13 +26,12 @@ import net.md_5.bungee.event.EventHandler;
 /**
  * BungeeCord / Waterfall bootstrap for CraftersBan proxy mode.
  *
- * <p>Compatible with BungeeCord 1.8 through latest and Waterfall (any version).
- * Uses the legacy {@code net.md_5.bungee} API surface which is identical across
- * all BungeeCord-family proxies.
+ * <p>Compatible with BungeeCord 1.16+ and Waterfall 1.16–1.20 on Java 17+.
+ * Uses the {@code net.md_5.bungee} proxy API surface shared by both implementations.
  *
  * <h3>Two notification channels</h3>
  * <ol>
- *   <li><b>Plugin messaging</b> – classic channel {@code craftersban:network}.
+ *   <li><b>Plugin messaging</b> – {@code craftersban:network} (max 30,000 bytes).
  *       Requires at least one player on the backend to carry the message.</li>
  *   <li><b>Internal TCP</b> – {@link dev.xunknown.craftersban.proxy.ProxyTcpServer}
  *       opened by {@link ProxyCoordinator}. Works even with zero players online.</li>
@@ -51,8 +50,9 @@ public class CraftersBanBungeeBootstrap extends Plugin implements Listener {
             getLogger().severe("[CraftersBan] CraftersGate is required on BungeeCord/Waterfall to run CraftersBan.");
             return;
         }
+        String proxyBrand = detectProxyBrand();
         coordinator = new ProxyCoordinator(
-            "BUNGEECORD",
+            proxyBrand,
             getClass().getClassLoader(),
             gatePlugin.getClass().getClassLoader(),
             getDataFolder().toPath(),
@@ -140,7 +140,8 @@ public class CraftersBanBungeeBootstrap extends Plugin implements Listener {
 
         // Full pipeline: DB write + ban cache + kick result
         ProxyKickResult result = coordinator.processInboundFull(
-            event.getData(), originServer, originServerOnline, getProxy().getOnlineCount());
+            event.getData(), originServer, originServerOnline, getProxy().getOnlineCount(),
+            NetworkCodec.MAX_PLUGIN_MESSAGE_BYTES);
         if (result == null) {
             return;
         }
@@ -302,7 +303,25 @@ public class CraftersBanBungeeBootstrap extends Plugin implements Listener {
 
     }
 
+    private String detectProxyBrand() {
+        String name = getProxy().getName();
+        if (name != null && name.toLowerCase(java.util.Locale.ROOT).contains("waterfall")) {
+            return "WATERFALL";
+        }
+        try {
+            Class.forName("io.github.waterfallmc.waterfall.conf.WaterfallConfiguration",
+                    false, getClass().getClassLoader());
+            return "WATERFALL";
+        } catch (Throwable ignored) {
+            return "BUNGEECORD";
+        }
+    }
+
     private void forwardToAllServers(byte[] payload, String skipServer) {
+        if (payload == null || payload.length > NetworkCodec.MAX_PLUGIN_MESSAGE_BYTES) {
+            getLogger().warning("[CraftersBan] Dropped oversized forward payload on " + NetworkPayload.CHANNEL);
+            return;
+        }
         for (ServerInfo serverInfo : getProxy().getServers().values()) {
             if (skipServer != null && serverInfo.getName().equalsIgnoreCase(skipServer)) {
                 continue;

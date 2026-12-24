@@ -14,7 +14,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Persistent TCP client that connects from a Spigot backend to the proxy's
+ * Persistent TCP client that connects from a Paper/Purpur backend to the proxy's
  * {@code ProxyTcpServer}.
  *
  * <h3>Why?</h3>
@@ -205,6 +205,10 @@ public final class TcpProxyClient {
      * @return {@code true} if the proxy confirmed receipt; {@code false} on any error.
      */
     private boolean send(byte[] payload) {
+        if (payload == null || payload.length == 0 || payload.length > NetworkCodec.MAX_TCP_MESSAGE_BYTES) {
+            plugin.getLogger().warning("[CraftersBan-TCP] Rejected outbound payload exceeding size limit.");
+            return false;
+        }
         try {
             DataOutputStream dOut = this.out;
             DataInputStream  dIn  = this.in;
@@ -219,6 +223,10 @@ public final class TcpProxyClient {
             // Read ACK
             int status    = dIn.readByte() & 0xFF;
             int msgLen    = dIn.readInt();
+            if (msgLen < 0 || msgLen > 65_536) {
+                plugin.getLogger().warning("[CraftersBan-TCP] Invalid proxy ACK length: " + msgLen);
+                return false;
+            }
             byte[] msgRaw = new byte[msgLen];
             dIn.readFully(msgRaw);
 

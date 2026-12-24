@@ -43,26 +43,24 @@ public class PlayerChatListener implements Listener {
         // Check for active Mutes
         Punishment mute = punishmentRepository.getActivePunishment(playerUuid, PunishmentType.MUTE);
         if (mute != null) {
-            String blockedMessage = messageManager.getRawString(
+            event.setCancelled(true);
+            messageManager.sendComponent(player,
                 "mute.blocked-message",
                 "%craftersban_reason%", mute.getReason(),
                 "%craftersban_duration%", TimeFormatter.formatRemaining(mute.getEnd())
             );
-            event.setCancelled(true);
-            player.sendMessage(blockedMessage);
             return;
         }
 
         // Check for active IP Mutes
         Punishment ipMute = punishmentRepository.getActivePunishmentByIp(playerIp, PunishmentType.IP_MUTE);
         if (ipMute != null) {
-            String blockedMessage = messageManager.getRawString(
+            event.setCancelled(true);
+            messageManager.sendComponent(player,
                 "ipmute.blocked-message",
                 "%craftersban_reason%", ipMute.getReason(),
                 "%craftersban_duration%", TimeFormatter.formatRemaining(ipMute.getEnd())
             );
-            event.setCancelled(true);
-            player.sendMessage(blockedMessage);
             return;
         }
 

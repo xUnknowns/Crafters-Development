@@ -16,6 +16,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public class StaffNetworkMessageListener implements PluginMessageListener {
     public static final String CHANNEL = "craftersstaff:main";
+    private static final int MAX_PLUGIN_MESSAGE_BYTES = 30_000;
     private static final String STAFF_COUNT_RESPONSE = "STAFF_COUNT_RESPONSE";
     private static final String STAFF_CHAT = "STAFF_CHAT";
     private static final String STAFF_BROADCAST = "STAFF_BROADCAST";
@@ -41,7 +42,7 @@ public class StaffNetworkMessageListener implements PluginMessageListener {
     }
 
     public void sendStaffChat(Player player, String message) {
-        if (player == null || message == null || message.isEmpty()) return;
+        if (player == null || message == null || message.isEmpty() || !canSendProxyMessage()) return;
         try (ByteArrayOutputStream byteOut = new ByteArrayOutputStream();
              DataOutputStream out = new DataOutputStream(byteOut)) {
             out.writeUTF(STAFF_CHAT);
@@ -55,7 +56,7 @@ public class StaffNetworkMessageListener implements PluginMessageListener {
     }
 
     public void sendStaffBroadcast(String permission, String message, boolean includeConsole) {
-        if (message == null || message.isEmpty()) return;
+        if (message == null || message.isEmpty() || !canSendProxyMessage()) return;
         try (ByteArrayOutputStream byteOut = new ByteArrayOutputStream();
              DataOutputStream out = new DataOutputStream(byteOut)) {
             out.writeUTF(STAFF_BROADCAST);
@@ -69,7 +70,7 @@ public class StaffNetworkMessageListener implements PluginMessageListener {
     }
 
     public void sendStaffModeUpdate(Player player, boolean active) {
-        if (player == null) return;
+        if (player == null || !canSendProxyMessage()) return;
         try (ByteArrayOutputStream byteOut = new ByteArrayOutputStream();
              DataOutputStream out = new DataOutputStream(byteOut)) {
             out.writeUTF(STAFF_MODE_UPDATE);
@@ -86,7 +87,7 @@ public class StaffNetworkMessageListener implements PluginMessageListener {
     }
 
     public void requestStaffMode(Player player) {
-        if (player == null) return;
+        if (player == null || !canSendProxyMessage()) return;
         try (ByteArrayOutputStream byteOut = new ByteArrayOutputStream();
              DataOutputStream out = new DataOutputStream(byteOut)) {
             out.writeUTF(STAFF_MODE_REQUEST);
@@ -103,10 +104,23 @@ public class StaffNetworkMessageListener implements PluginMessageListener {
         return name == null || name.isEmpty() ? Bukkit.getServer().getName() : name;
     }
 
+    private boolean canSendProxyMessage() {
+        return plugin.getStaffGate() != null
+                && (EnvironmentDetector.isProxyDetected()
+                || plugin.getEnvironmentType() == EnvironmentType.PROXY_BACKEND);
+    }
+
     private void transmit(byte[] payload) {
+        if (!canSendProxyMessage() || payload == null || payload.length == 0) {
+            return;
+        }
+        if (payload.length > MAX_PLUGIN_MESSAGE_BYTES) {
+            ConsoleUtil.warn(plugin, "Network payload exceeds " + MAX_PLUGIN_MESSAGE_BYTES + " bytes (" + payload.length + "); dropped safely.");
+            return;
+        }
         Player carrier = Bukkit.getOnlinePlayers().stream().findFirst().orElse(null);
         if (carrier == null) {
-            ConsoleUtil.warn(plugin, "Network message dropped: nobody is online to carry it to the proxy.");
+            ConsoleUtil.debug(plugin, "Network message deferred: no online player carrier currently connected.");
             return;
         }
         carrier.sendPluginMessage(plugin, CHANNEL, payload);
@@ -114,7 +128,14 @@ public class StaffNetworkMessageListener implements PluginMessageListener {
 
     @Override
     public void onPluginMessageReceived(String channel, Player player, byte[] message) {
-        if (!CHANNEL.equals(channel)) {
+        if (!CHANNEL.equals(channel) || message == null || message.length == 0) {
+            return;
+        }
+        if (message.length > MAX_PLUGIN_MESSAGE_BYTES) {
+            ConsoleUtil.warn(plugin, "Rejected oversized incoming proxy message (" + message.length + " bytes).");
+            return;
+        }
+        if (plugin.getStaffGate() == null) {
             return;
         }
 

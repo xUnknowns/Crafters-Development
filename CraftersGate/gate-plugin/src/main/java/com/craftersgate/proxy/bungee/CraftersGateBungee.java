@@ -91,11 +91,12 @@ public final class CraftersGateBungee extends Plugin {
             log.brand("CRAFTERSGATE", VERSION);
             log.tagline("Native Rust core and proxy bus for the Crafters suite");
             log.rule();
-            log.field("Platform", platform.id() + " | Java " + System.getProperty("java.version"));
+            log.field("Platform", platform.id() + " (" + transport.platform()
+                    + ") | Java " + System.getProperty("java.version"));
             log.field("Core", NativeGate.ping());
             log.field("Protocol", protocol + " | bus " + GateWire.VERSION);
             log.field("Library", library.toString());
-            log.field("Mode", "Proxy host - CraftersStaff runs here, one Gate per backend");
+            log.field("Mode", "Proxy host - CraftersStaff/CraftersBan run here, one Gate per backend");
             log.rule();
         } catch (IOException failure) {
             GateConsole.error(getLogger(), "Could not prepare the native core: " + failure.getMessage());

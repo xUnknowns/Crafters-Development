@@ -1,20 +1,18 @@
 package com.craftersstaff.plugin.listeners;
 
 import com.craftersstaff.plugin.CraftersStaffPlugin;
+import com.craftersstaff.plugin.utils.ColorUtils;
 import com.craftersstaff.plugin.utils.StaffMenuBuilder;
 import com.craftersstaff.plugin.utils.StaffMenuHolder;
-import com.craftersstaff.plugin.utils.VersionUtils;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
-
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.SkullMeta;
-@SuppressWarnings("deprecation")
 
 public class StaffMenuListener implements Listener {
 
@@ -25,7 +23,7 @@ public class StaffMenuListener implements Listener {
         this.plugin = plugin;
         this.menuBuilder = new StaffMenuBuilder(plugin);
     }
-    
+
     @EventHandler
     public void onInventoryDrag(InventoryDragEvent event) {
         // The menu carries its holder, so the drag is cancelled whoever opened it and whatever the
@@ -56,32 +54,28 @@ public class StaffMenuListener implements Listener {
     private void handleStaffListClick(InventoryClickEvent event, Player player) {
         ItemStack item = event.getCurrentItem();
         if (item == null) return;
-        
+
         // Back Button by slot or name/material (supports basehead)
         int backSlot = plugin.getConfigManager().getConfig("menus/staff_list").getInt("items.back-button.slot", 53);
         if (event.getSlot() == backSlot) {
             player.closeInventory();
             return;
         }
-        
+
         // Head Click -> Open Detail Menu
-        Material headMat = VersionUtils.getMaterial("PLAYER_HEAD", "SKULL_ITEM");
+        Material headMat = Material.PLAYER_HEAD;
         if (item.getType() == headMat) {
             SkullMeta meta = (SkullMeta) item.getItemMeta();
             if (meta == null) return;
-            
+
             String playerName = null;
-            if (!VersionUtils.isLegacy()) {
-                 org.bukkit.OfflinePlayer op = meta.getOwningPlayer();
-                 if (op != null) playerName = op.getName();
-            } else {
-                 playerName = getLegacyOwner(meta);
-            }
-            
+            org.bukkit.OfflinePlayer op = meta.getOwningPlayer();
+            if (op != null) playerName = op.getName();
+
             if (playerName == null) {
-                playerName = org.bukkit.ChatColor.stripColor(meta.getDisplayName());
+                playerName = ColorUtils.stripColor(meta.getDisplayName());
             }
-            
+
             Player target = Bukkit.getPlayer(playerName);
             if (target != null) {
                 player.openInventory(menuBuilder.createStaffDetailMenu(target));
@@ -90,11 +84,12 @@ public class StaffMenuListener implements Listener {
             }
         }
     }
-    
+
+    @SuppressWarnings("deprecation")
     private void handleStaffDetailClick(InventoryClickEvent event, Player player, Player targetFromMenu) {
         ItemStack item = event.getCurrentItem();
         if (item == null) return;
-        
+
         org.bukkit.configuration.file.FileConfiguration cfg = plugin.getConfigManager().getConfig("menus/staff_detail");
         int freezeSlot = cfg.getInt("items.actions.freeze.slot", 11);
         int tpSlot = cfg.getInt("items.actions.teleport.slot", 13);
@@ -122,7 +117,7 @@ public class StaffMenuListener implements Listener {
         if (slot != freezeSlot && slot != tpSlot && slot != invSlot && !quickSlots.contains(slot)) {
             return;
         }
-        
+
         // The target travels inside the menu, so a renamed title can neither point to a different
         // player nor blow up while it is parsed.
         Player target = targetFromMenu;
@@ -131,12 +126,12 @@ public class StaffMenuListener implements Listener {
             player.sendMessage(plugin.getConfigManager().getMessage("general.player-not-found"));
             return;
         }
-        
+
         if (slot == freezeSlot && target.equals(player)) {
             player.sendMessage(plugin.getConfigManager().getMessage("general.self-action-error"));
             return;
         }
-        
+
         if (!player.hasPermission("craftersstaff.admin.actions")) {
             player.sendMessage(plugin.getConfigManager().getMessage("general.no-permission"));
             return;
@@ -183,9 +178,5 @@ public class StaffMenuListener implements Listener {
         if (event.getSlot() == backSlot) {
             player.closeInventory();
         }
-    }
-
-    private String getLegacyOwner(SkullMeta meta) {
-        return meta.getOwner();
     }
 }

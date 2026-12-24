@@ -65,7 +65,17 @@ final class BungeeTransport implements ProxyTransport, Listener {
 
     @Override
     public String platform() {
-        return "bungeecord";
+        String name = proxy.getName();
+        if (name != null && name.toLowerCase(java.util.Locale.ROOT).contains("waterfall")) {
+            return "waterfall";
+        }
+        try {
+            Class.forName("io.github.waterfallmc.waterfall.conf.WaterfallConfiguration",
+                    false, plugin.getClass().getClassLoader());
+            return "waterfall";
+        } catch (Throwable ignored) {
+            return "bungeecord";
+        }
     }
 
     @Override

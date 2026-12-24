@@ -1,8 +1,8 @@
 package dev.xunknown.craftersban.proxy;
 
 /**
- * Lightweight TCP server that runs inside the Proxy (BungeeCord / Velocity /
- * Waterfall) and accepts direct connections from Spigot backends.
+ * Lightweight TCP server that runs inside the Proxy (Velocity / BungeeCord / Waterfall)
+ * and accepts direct connections from Paper/Purpur backends.
  *
  * <h3>Why a dedicated TCP channel?</h3>
  * Minecraft plugin-messaging requires at least one player to be online to carry
@@ -22,8 +22,7 @@ package dev.xunknown.craftersban.proxy;
  *
  * <h3>Compatibility</h3>
  * Uses only {@code java.net} / {@code java.io} – no Netty or BungeeCord/
- * Velocity-specific APIs.  Works on Java 8 through 21 and on all proxy
- * flavours (BungeeCord legacy, Waterfall, Velocity 1.x / 3.x).
+ * Velocity-specific APIs. Works on Java 17+ across Velocity 3.1+, BungeeCord 1.16+, and Waterfall.
  */
 import dev.xunknown.craftersban.network.NetworkCodec;
 import dev.xunknown.craftersban.network.NetworkPayload;
@@ -233,7 +232,12 @@ public final class ProxyTcpServer {
         if (raw == null) {
             return null;
         }
-        return NetworkCodec.fromBytes(raw);
+        NetworkCodec.DecodeOutcome outcome = NetworkCodec.decode(raw, MAX_FRAME_BYTES);
+        if (!outcome.isValid()) {
+            logger.warn("[CraftersBan-TCP] Rejected TCP payload: " + outcome.errorReason());
+            return null;
+        }
+        return outcome.payload();
     }
 
     private byte[] readRawFrame(DataInputStream in) throws IOException {

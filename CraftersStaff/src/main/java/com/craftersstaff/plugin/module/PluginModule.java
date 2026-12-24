@@ -5,7 +5,6 @@ import com.craftersstaff.plugin.managers.*;
 import com.craftersstaff.plugin.listeners.MultiverseListener;
 import com.craftersstaff.plugin.network.StaffMessenger;
 import com.craftersstaff.plugin.network.ModernMessenger;
-import com.craftersstaff.plugin.network.LegacyMessenger;
 import com.craftersstaff.plugin.utils.PlaceholderHook;
 import com.craftersstaff.plugin.utils.UpdateChecker;
 import com.google.inject.AbstractModule;
@@ -50,13 +49,8 @@ public class PluginModule extends AbstractModule {
         // Listeners
         bind(MultiverseListener.class).asEagerSingleton();
 
-        // Network Messenger: detección dinámica Velocity (Modern) vs BungeeCord (Legacy)
-        try {
-            Class.forName("org.bukkit.NamespacedKey");
-            bind(StaffMessenger.class).to(ModernMessenger.class).asEagerSingleton();
-        } catch (ClassNotFoundException e) {
-            bind(StaffMessenger.class).to(LegacyMessenger.class).asEagerSingleton();
-        }
+        // Unified CraftersGate-verified proxy messenger (Paper 1.16+; legacy Spigot/BungeeCord transport removed)
+        bind(StaffMessenger.class).to(ModernMessenger.class).asEagerSingleton();
     }
 
     /**

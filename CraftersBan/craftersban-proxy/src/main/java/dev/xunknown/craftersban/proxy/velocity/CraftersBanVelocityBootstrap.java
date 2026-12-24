@@ -35,9 +35,9 @@ import org.slf4j.Logger;
 /**
  * Velocity bootstrap for CraftersBan proxy mode.
  *
- * <p>Compatible with Velocity 1.x (legacy) through 3.x (modern API).
+ * <p>Compatible with Velocity 3.1.0 – 3.4.x on Java 17+.
  * The only Velocity-specific API used here is the Adventure component system,
- * the scheduler, and the channel registrar – all stable since Velocity 1.0.
+ * the scheduler, and the channel registrar – all stable across Velocity 3.x.</p>
  *
  * <h3>Two notification channels</h3>
  * <ol>
@@ -152,7 +152,8 @@ public class CraftersBanVelocityBootstrap {
 
         // Full pipeline: DB write + ban cache + kick result
         ProxyKickResult result = coordinator.processInboundFull(
-            event.getData(), originServer, originServerOnline, proxyServer.getAllPlayers().size());
+            event.getData(), originServer, originServerOnline, proxyServer.getAllPlayers().size(),
+            NetworkCodec.MAX_PLUGIN_MESSAGE_BYTES);
         if (result == null) {
             return;
         }
@@ -333,6 +334,10 @@ public class CraftersBanVelocityBootstrap {
     }
 
     private void forwardToAllServers(byte[] payload, String skipServer) {
+        if (payload == null || payload.length > NetworkCodec.MAX_PLUGIN_MESSAGE_BYTES) {
+            logger.warn("[CraftersBan] Dropped oversized forward payload on " + NetworkPayload.CHANNEL);
+            return;
+        }
         for (RegisteredServer server : proxyServer.getAllServers()) {
             if (skipServer != null && server.getServerInfo().getName().equalsIgnoreCase(skipServer)) {
                 continue;

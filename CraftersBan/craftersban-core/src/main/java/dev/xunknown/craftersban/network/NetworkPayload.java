@@ -137,12 +137,20 @@ public class NetworkPayload {
             return null;
         }
 
+        PunishmentType resolvedType;
+        try {
+            resolvedType = PunishmentType.valueOf(typePunishment);
+        } catch (IllegalArgumentException invalidType) {
+            return null;
+        }
+
         dev.xunknown.craftersban.core.models.PunishmentImpl punishment = new dev.xunknown.craftersban.core.models.PunishmentImpl();
         punishment.setId(punishmentId != null ? punishmentId : 0);
+        punishment.setTypeId(typeId != null ? typeId : 0);
         punishment.setUuid(parseUuid(playerUuid));
         punishment.setName(playerName);
         punishment.setIp(playerIp);
-        punishment.setType(PunishmentType.valueOf(typePunishment));
+        punishment.setType(resolvedType);
         punishment.setReason(reason);
         punishment.setStaffName(staff);
         punishment.setStaffUuid(parseUuid(staffUuid));

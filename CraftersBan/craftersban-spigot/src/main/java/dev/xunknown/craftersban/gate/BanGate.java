@@ -46,12 +46,12 @@ public final class BanGate {
         this.logger = logger;
     }
 
-    /** Connects to CraftersGate's published byte[] transport; returns null when unavailable. */
+    /** Connects to CraftersGate's published byte[] transport and validates protocol handshake; returns null when unavailable. */
     public static BanGate connect(JavaPlugin plugin) {
         Logger logger = plugin.getLogger();
         Plugin gate = plugin.getServer().getPluginManager().getPlugin(PLUGIN_NAME);
         if (gate == null) {
-            logger.severe(PREFIX + "CraftersGate is not installed. CraftersBan requires CraftersGate to run.");
+            logger.severe(PREFIX + "CraftersGate is not installed. CraftersBan requires CraftersGate to run safely.");
             return null;
         }
         if (!gate.isEnabled()) {
@@ -61,6 +61,24 @@ public final class BanGate {
 
         try {
             ClassLoader gateLoader = loaderOf(gate);
+            Class<?> apiType = Class.forName(API_CLASS, true, gateLoader);
+            Object api = lookup(plugin, apiType);
+            if (api != null) {
+                Object loaded = apiType.getMethod("isNativeLoaded").invoke(api);
+                if (!Boolean.TRUE.equals(loaded)) {
+                    logger.severe(PREFIX + "CraftersGate native core is offline. Disabling CraftersBan safely.");
+                    return null;
+                }
+                int remoteProtocol = (Integer) apiType.getMethod("protocolVersion").invoke(api);
+                if (remoteProtocol != com.craftersgate.api.GateVersions.PROTOCOL_VERSION) {
+                    logger.severe(PREFIX + "Protocol mismatch with CraftersGate: expected v"
+                            + com.craftersgate.api.GateVersions.PROTOCOL_VERSION
+                            + ", found v" + remoteProtocol
+                            + ". Update CraftersGate and CraftersBan together.");
+                    return null;
+                }
+            }
+
             Class<?> transportType = Class.forName(TRANSPORT_CLASS, true, gateLoader);
             Object provider = lookup(plugin, transportType);
             if (provider == null) {
@@ -72,8 +90,12 @@ public final class BanGate {
             BanGate bridge = new BanGate(plugin, provider, exchange, logger);
             String answer = bridge.ping(gate);
             bridge.greeting = answer == null ? PLUGIN_NAME : answer;
+            logger.info(PREFIX + "Handshake successful with CraftersGate (protocol v"
+                    + com.craftersgate.api.GateVersions.PROTOCOL_VERSION
+                    + ", core: " + bridge.greeting + ").");
             return bridge;
-        } catch (ClassNotFoundException | NoSuchMethodException failure) {
+        } catch (ClassNotFoundException | NoSuchMethodException | IllegalAccessException
+                 | InvocationTargetException failure) {
             logger.log(Level.SEVERE, PREFIX + "CraftersGate API mismatch. Update CraftersGate and CraftersBan together.", failure);
             return null;
         }
@@ -153,12 +175,22 @@ public final class BanGate {
 
     /** Sends an envelope synchronously across the JNI bridge and decodes the Rust decision. */
     public GateDecision send(GateEnvelope envelope) {
+        if (envelope == null) {
+            logger.warning(PREFIX + "Rejected null CraftersGate envelope; action cancelled safely.");
+            return GateDecision.cancel(0L, "gate.error.invalid_envelope");
+        }
         GateEnvelope sequenced = envelope.at(sequence.incrementAndGet());
         byte[] request;
         try {
             request = sequenced.encode();
         } catch (RuntimeException failure) {
+            logger.warning(PREFIX + "Rejected invalid payload before CraftersGate dispatch: " + failure.getMessage());
             return GateDecision.cancel(sequenced.seq(), "gate.error.encode_failed: " + failure.getMessage());
+        }
+        if (request.length > GateWire.MAX_MESSAGE_BYTES) {
+            logger.warning(PREFIX + "Payload size " + request.length + " bytes exceeds CraftersGate limit ("
+                    + GateWire.MAX_MESSAGE_BYTES + " bytes); action cancelled safely.");
+            return GateDecision.cancel(sequenced.seq(), "gate.error.payload_too_large");
         }
 
         Object answer;
@@ -168,11 +200,25 @@ public final class BanGate {
             Throwable cause = failure instanceof InvocationTargetException invoked
                     ? invoked.getTargetException()
                     : failure;
-            logger.log(Level.WARNING, PREFIX + "CraftersGate bridge call failed: " + cause, cause);
-            return GateDecision.cancel(sequenced.seq(), "gate.error.transport_failure: " + cause);
+            logger.log(Level.WARNING, PREFIX + "CraftersGate transport unavailable/failed (safe cancel): " + cause.getMessage());
+            return GateDecision.cancel(sequenced.seq(), "gate.error.transport_failure: " + cause.getMessage());
         }
 
-        return GateDecision.decodeOrCancel((byte[]) answer);
+        byte[] rawAnswer = (byte[]) answer;
+        if (rawAnswer == null || rawAnswer.length == 0) {
+            logger.warning(PREFIX + "CraftersGate returned empty response (unavailable/timeout); action cancelled safely.");
+            return GateDecision.cancel(sequenced.seq(), "gate.error.empty_decision");
+        }
+        if (rawAnswer.length > GateWire.MAX_MESSAGE_BYTES) {
+            logger.warning(PREFIX + "CraftersGate response size " + rawAnswer.length + " bytes exceeds limit; action cancelled safely.");
+            return GateDecision.cancel(sequenced.seq(), "gate.error.decision_too_large");
+        }
+
+        GateDecision decision = GateDecision.decodeOrCancel(rawAnswer);
+        if (!decision.allowed() && decision.reason() != null && decision.reason().startsWith("gate.error.")) {
+            logger.warning(PREFIX + "CraftersGate rejected/cancelled action safely: " + decision.reason());
+        }
+        return decision;
     }
 
     /** Zero-UUID helper when an envelope is not bound to a specific player subject. */

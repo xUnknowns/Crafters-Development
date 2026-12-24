@@ -34,12 +34,14 @@ import java.util.Map;
     name = "CraftersStaff-Proxy",
     version = "3.6",
     description = "CraftersStaff Proxy Bridge for Velocity - Crafters Development intellectual property",
-    authors = {"Crafters Development"}
+    authors = {"Crafters Development"},
+    dependencies = {@com.velocitypowered.api.plugin.Dependency(id = "craftersgate", optional = false)}
 )
 public class CraftersStaffVelocity {
 
     /** Same prefix on every proxy line, so the bridge is easy to grep in a shared log. */
     private static final String PREFIX = "[CraftersStaff] ";
+    private static final int MAX_MESSAGE_BYTES = 30_000;
 
     private static final MinecraftChannelIdentifier CHANNEL =
             MinecraftChannelIdentifier.create("craftersstaff", "main");
@@ -50,6 +52,7 @@ public class CraftersStaffVelocity {
     private final StaffStateManager stateManager = new StaffStateManager();
     private Map<String, Object> config;
     private com.velocitypowered.api.scheduler.ScheduledTask telemetryTask;
+    private boolean gateVerified;
 
     @Inject
     public CraftersStaffVelocity(ProxyServer server, Logger logger, @DataDirectory Path dataDirectory) {
@@ -61,6 +64,10 @@ public class CraftersStaffVelocity {
     @Subscribe
     public void onProxyInitialize(ProxyInitializeEvent event) {
         loadConfig();
+        if (!verifyGateBridge()) {
+            logger.error(PREFIX + "[x] CraftersStaff proxy bridge will stay inactive because CraftersGate is missing or incompatible.");
+            return;
+        }
         server.getChannelRegistrar().register(CHANNEL);
 
         // The proxy owns the network, so it is the only place that can offer every player of every
@@ -75,7 +82,8 @@ public class CraftersStaffVelocity {
                 .repeat(Duration.ofMinutes(5))
                 .schedule();
 
-        logger.info(PREFIX + "Proxy bridge online on Velocity.");
+        logger.info(PREFIX + "Proxy bridge online on Velocity (CraftersGate handshake verified, protocol v"
+                + com.craftersgate.api.GateVersions.PROTOCOL_VERSION + ").");
         logger.info(PREFIX + "Storage   " + getConfigString("storage.type", "LOCAL")
                 + " | State sync   " + (stateManager.isSyncEnabled() ? "on" : "off"));
     }
@@ -86,9 +94,42 @@ public class CraftersStaffVelocity {
             telemetryTask.cancel();
             telemetryTask = null;
         }
-        reportGateTelemetry(false);
+        if (gateVerified) {
+            reportGateTelemetry(false);
+        }
         server.getChannelRegistrar().unregister(CHANNEL);
         logger.info(PREFIX + "Proxy bridge offline, the staff channel was released.");
+    }
+
+    private boolean verifyGateBridge() {
+        var gateOpt = server.getPluginManager().getPlugin("craftersgate");
+        if (gateOpt.isEmpty() || gateOpt.get().getInstance().isEmpty()) {
+            logger.error(PREFIX + "[x] CraftersGate is required on Velocity to run CraftersStaff.");
+            return false;
+        }
+        try {
+            Object gateInstance = gateOpt.get().getInstance().get();
+            Class<?> nativeGate = Class.forName(
+                    "com.craftersgate.plugin.natives.NativeGate",
+                    true,
+                    gateInstance.getClass().getClassLoader());
+            boolean loaded = (Boolean) nativeGate.getMethod("isLoaded").invoke(null);
+            if (!loaded) {
+                logger.error(PREFIX + "[x] CraftersGate native core is offline. Check CraftersGate logs.");
+                return false;
+            }
+            int remoteProtocol = (Integer) nativeGate.getMethod("protocolVersion").invoke(null);
+            if (remoteProtocol != com.craftersgate.api.GateVersions.PROTOCOL_VERSION) {
+                logger.error(PREFIX + "[x] Protocol mismatch with CraftersGate: expected v"
+                        + com.craftersgate.api.GateVersions.PROTOCOL_VERSION + ", found v" + remoteProtocol + ".");
+                return false;
+            }
+            gateVerified = true;
+            return true;
+        } catch (Throwable failure) {
+            logger.error(PREFIX + "[x] Could not verify CraftersGate API/protocol: " + failure.getMessage());
+            return false;
+        }
     }
 
     private void reportGateTelemetry(boolean active) {
@@ -120,6 +161,12 @@ public class CraftersStaffVelocity {
     public void onPluginMessage(PluginMessageEvent event) {
         if (!event.getIdentifier().equals(CHANNEL)) return;
         if (!(event.getSource() instanceof ServerConnection)) return;
+        if (event.getData() == null || event.getData().length == 0) return;
+        if (event.getData().length > MAX_MESSAGE_BYTES) {
+            logger.warn(PREFIX + "Rejected oversized frame on craftersstaff:main (" + event.getData().length + " bytes).");
+            event.setResult(PluginMessageEvent.ForwardResult.handled());
+            return;
+        }
 
         ServerConnection origin = (ServerConnection) event.getSource();
         String originServerName = origin.getServerInfo().getName();

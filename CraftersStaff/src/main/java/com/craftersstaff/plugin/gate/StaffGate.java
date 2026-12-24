@@ -74,11 +74,10 @@ public final class StaffGate {
     }
 
     /**
-     * Resolves the core through the services manager.
+     * Resolves the core through the services manager and verifies protocol compatibility.
      *
-     * @return {@code null} when CraftersGate is absent, failed to publish or speaks another build.
-     *         The caller is expected to disable the plugin: running without a core would mean two
-     *         sources of truth for vanish and freeze.
+     * @return {@code null} when CraftersGate is absent, failed to publish or speaks another
+     *         protocol version. The caller is expected to disable the plugin cleanly.
      */
     public static StaffGate connect(JavaPlugin plugin, ConfigManager config, StaffLocalState state) {
         Logger logger = plugin.getLogger();
@@ -96,7 +95,26 @@ public final class StaffGate {
         }
 
         try {
-            Class<?> transportType = Class.forName(TRANSPORT_CLASS, true, loaderOf(gate));
+            ClassLoader gateLoader = loaderOf(gate);
+            Class<?> apiType = Class.forName(API_CLASS, true, gateLoader);
+            Object api = lookup(plugin, apiType);
+            if (api != null) {
+                Object loaded = apiType.getMethod("isNativeLoaded").invoke(api);
+                if (!Boolean.TRUE.equals(loaded)) {
+                    logger.severe(PREFIX + "CraftersGate native core is not loaded. Disabling CraftersStaff safely.");
+                    return null;
+                }
+                int remoteProtocol = (Integer) apiType.getMethod("protocolVersion").invoke(api);
+                if (remoteProtocol != com.craftersgate.api.GateVersions.PROTOCOL_VERSION) {
+                    logger.severe(PREFIX + "Protocol mismatch with CraftersGate: expected v"
+                            + com.craftersgate.api.GateVersions.PROTOCOL_VERSION
+                            + ", found v" + remoteProtocol
+                            + ". Update CraftersGate and CraftersStaff together.");
+                    return null;
+                }
+            }
+
+            Class<?> transportType = Class.forName(TRANSPORT_CLASS, true, gateLoader);
             Object provider = lookup(plugin, transportType);
             if (provider == null) {
                 logger.severe(PREFIX + "CraftersGate did not publish " + TRANSPORT_CLASS
@@ -109,10 +127,14 @@ public final class StaffGate {
 
             String answer = bridge.ping(gate);
             bridge.greeting = answer == null ? PLUGIN_NAME : answer;
+            logger.info(PREFIX + "Handshake successful with CraftersGate (protocol v"
+                    + com.craftersgate.api.GateVersions.PROTOCOL_VERSION
+                    + ", core: " + bridge.greeting + ").");
             return bridge;
-        } catch (ClassNotFoundException | NoSuchMethodException failure) {
+        } catch (ClassNotFoundException | NoSuchMethodException | IllegalAccessException
+                 | InvocationTargetException failure) {
             logger.log(Level.SEVERE, PREFIX + "CraftersGate is present but this build of "
-                    + "CraftersStaff expects a newer API. Update both plugins together.", failure);
+                    + "CraftersStaff expects a compatible API. Update both plugins together.", failure);
             return null;
         }
     }
@@ -189,7 +211,13 @@ public final class StaffGate {
         try {
             request = envelope.encode();
         } catch (RuntimeException failure) {
+            logger.warning(PREFIX + "Rejected invalid CraftersGate envelope: " + failure.getMessage());
             return GateDecision.cancel(envelope.seq(), "gate.error.encode_failed: " + failure.getMessage());
+        }
+        if (request.length > GateWire.MAX_MESSAGE_BYTES) {
+            logger.warning(PREFIX + "Payload size " + request.length + " bytes exceeds limit ("
+                    + GateWire.MAX_MESSAGE_BYTES + " bytes); action cancelled safely.");
+            return GateDecision.cancel(envelope.seq(), "gate.error.payload_too_large");
         }
 
         Object answer;
@@ -203,7 +231,16 @@ public final class StaffGate {
             return GateDecision.cancel(envelope.seq(), "gate.error.transport_failure: " + cause);
         }
 
-        return GateDecision.decodeOrCancel((byte[]) answer);
+        byte[] rawAnswer = (byte[]) answer;
+        if (rawAnswer == null || rawAnswer.length == 0) {
+            logger.warning(PREFIX + "CraftersGate returned an empty decision; action cancelled safely.");
+            return GateDecision.cancel(envelope.seq(), "gate.error.empty_decision");
+        }
+        if (rawAnswer.length > GateWire.MAX_MESSAGE_BYTES) {
+            logger.warning(PREFIX + "CraftersGate returned oversized decision (" + rawAnswer.length + " bytes).");
+            return GateDecision.cancel(envelope.seq(), "gate.error.decision_too_large");
+        }
+        return GateDecision.decodeOrCancel(rawAnswer);
     }
 
     /** Pre-resolved permissions this domain reads. Mirrors {@code staff::perm}. */

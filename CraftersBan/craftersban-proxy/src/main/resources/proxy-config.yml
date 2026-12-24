@@ -26,7 +26,7 @@ kick-from-all-servers: true
 network-lockdown: true
 
 # ── Internal TCP Server (Proxy Side) ─────────────────────────────────────────
-# Lets Spigot backends notify the proxy immediately even with 0 players online.
+# Lets Paper / Purpur 1.16+ backends notify the proxy immediately even with 0 players online.
 tcp-enabled: true
 tcp-port: 25590
 tcp-bind-host: "localhost"

@@ -1,80 +1,39 @@
 package com.craftersstaff.plugin.network;
 
-import com.craftersstaff.plugin.utils.ConsoleUtil;
-import com.google.common.io.ByteArrayDataOutput;
-import com.google.common.io.ByteStreams;
-import com.google.inject.Inject;
-import com.google.inject.Singleton;
 import org.bukkit.entity.Player;
-import org.bukkit.plugin.java.JavaPlugin;
 
 import java.util.concurrent.CompletableFuture;
 
-@Singleton
-public class LegacyMessenger implements StaffMessenger {
+/**
+ * Isolated stub for the removed pre-1.13 Spigot/BungeeCord {@code "BungeeCord"} transport.
+ *
+ * <p>Minecraft 1.16+ on Paper/Purpur communicates exclusively via the CraftersGate-backed pipeline.
+ * This class is retained only as an unmounted guard so it cannot run in production.</p>
+ */
+@Deprecated
+public final class LegacyMessenger implements StaffMessenger {
 
-    private final JavaPlugin plugin;
-    // BungeeCord uses plain string channel instead of strict NamespacedKey
-    private final String LEGACY_CHANNEL = "BungeeCord";
-    private final String SUB_CHANNEL = "CraftersStaff";
-
-    @Inject
-    public LegacyMessenger(JavaPlugin plugin) {
-        this.plugin = plugin;
+    public LegacyMessenger() {
+        throw new UnsupportedOperationException(
+                "Legacy BungeeCord transport is no longer supported; CraftersStaff requires Paper/Purpur 1.16+ and CraftersGate.");
     }
 
     @Override
     public CompletableFuture<Void> sendStaffModeUpdate(Player player, boolean inStaffMode) {
-        return CompletableFuture.runAsync(() -> {
-            ByteArrayDataOutput out = ByteStreams.newDataOutput();
-            out.writeUTF("Forward"); // BungeeCord Forward target
-            out.writeUTF("ALL");
-            out.writeUTF(SUB_CHANNEL);
-            
-            // Subchannel data
-            ByteArrayDataOutput msgbytes = ByteStreams.newDataOutput();
-            msgbytes.writeUTF("StaffModeUpdate");
-            msgbytes.writeUTF(player.getUniqueId().toString());
-            msgbytes.writeBoolean(inStaffMode);
-
-            out.writeShort(msgbytes.toByteArray().length);
-            out.write(msgbytes.toByteArray());
-
-            player.sendPluginMessage(plugin, LEGACY_CHANNEL, out.toByteArray());
-        });
+        return CompletableFuture.completedFuture(null);
     }
 
     @Override
     public CompletableFuture<Void> sendStaffBroadcast(String permission, String message, boolean includeServerName) {
-        return CompletableFuture.runAsync(() -> {
-            ByteArrayDataOutput out = ByteStreams.newDataOutput();
-            out.writeUTF("Forward");
-            out.writeUTF("ALL");
-            out.writeUTF(SUB_CHANNEL);
-            
-            ByteArrayDataOutput msgbytes = ByteStreams.newDataOutput();
-            msgbytes.writeUTF("StaffBroadcast");
-            msgbytes.writeUTF(permission);
-            msgbytes.writeUTF(message);
-            msgbytes.writeBoolean(includeServerName);
-            
-            out.writeShort(msgbytes.toByteArray().length);
-            out.write(msgbytes.toByteArray());
-            
-            org.bukkit.Bukkit.getOnlinePlayers().stream().findFirst().ifPresent(p -> {
-                p.sendPluginMessage(plugin, LEGACY_CHANNEL, out.toByteArray());
-            });
-        });
+        return CompletableFuture.completedFuture(null);
     }
 
     @Override
     public void registerChannels() {
-        plugin.getServer().getMessenger().registerOutgoingPluginChannel(plugin, LEGACY_CHANNEL);
-        ConsoleUtil.info(plugin, "Legacy BungeeCord channel open for staff broadcasts.");
+        throw new UnsupportedOperationException("LegacyMessenger is disabled.");
     }
 
     @Override
     public void unregisterChannels() {
-        plugin.getServer().getMessenger().unregisterOutgoingPluginChannel(plugin, LEGACY_CHANNEL);
     }
 }

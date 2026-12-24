@@ -1,86 +1,108 @@
 package com.craftersstaff.plugin.utils;
 
+import com.craftersstaff.plugin.CraftersStaffPlugin;
 import org.bukkit.Bukkit;
+import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 
 import java.io.File;
 
 /**
- * Detector de entorno de ejecución
- * Detecta si el plugin está ejecutándose en modo standalone, con proxy, o como proxy
+ * Detects whether CraftersStaff is running in STANDALONE mode or PROXY_BACKEND mode on Paper/Purpur 1.16+.
  */
-public class EnvironmentDetector {
+public final class EnvironmentDetector {
 
-    private static boolean proxyDetected = false;
-    private static boolean detectionComplete = false;
-    private static EnvironmentType currentType = EnvironmentType.STANDALONE;
+    private static volatile boolean proxyDetected = false;
+    private static volatile boolean detectionComplete = false;
+    private static volatile EnvironmentType currentType = EnvironmentType.STANDALONE;
 
-    /**
-     * Detecta el entorno inicial basado en la configuración
-     */
+    private EnvironmentDetector() {
+    }
+
     public static EnvironmentType detect() {
-        // Verificar si es un proxy por el nombre del servidor (raro en backend)
-        String name = Bukkit.getServer().getName();
-        String version = Bukkit.getServer().getVersion();
-        String combined = (name + " " + version).toLowerCase();
+        return detect(null);
+    }
 
-        if (combined.contains("bungeecord") || combined.contains("waterfall") || combined.contains("velocity")) {
-            return EnvironmentType.PROXY;
-        }
-
-        // Verificar configuración de proxy
-        File configFile = new File("plugins/CraftersStaff/config.yml");
-        if (configFile.exists()) {
+    public static EnvironmentType detect(CraftersStaffPlugin plugin) {
+        FileConfiguration loadedConfig = null;
+        if (plugin != null && plugin.getConfigManager() != null) {
             try {
-                YamlConfiguration config = YamlConfiguration.loadConfiguration(configFile);
-                boolean forceStandalone = config.getBoolean("network.force-standalone", false);
-                boolean proxyMode = config.getBoolean("network.proxy-mode", false);
-
-                if (forceStandalone) {
-                    return EnvironmentType.STANDALONE;
+                loadedConfig = plugin.getConfigManager().getConfig("config");
+            } catch (Exception ignored) {
+            }
+        }
+        if (loadedConfig == null && plugin != null) {
+            File configFile = new File(plugin.getDataFolder(), "config.yml");
+            if (configFile.isFile()) {
+                try {
+                    loadedConfig = YamlConfiguration.loadConfiguration(configFile);
+                } catch (Exception ignored) {
                 }
-
-                if (proxyMode) {
-                    return EnvironmentType.PROXY_BACKEND;
-                }
-            } catch (Exception ignored) {}
+            }
         }
 
-        // Por defecto, asumir standalone hasta que se detecte proxy
+        if (loadedConfig != null) {
+            if (loadedConfig.getBoolean("network.force-standalone", false)) {
+                setProxyDetected(false);
+                return EnvironmentType.STANDALONE;
+            }
+            if (loadedConfig.getBoolean("network.proxy-mode", false)) {
+                setProxyDetected(true);
+                return EnvironmentType.PROXY_BACKEND;
+            }
+        }
+
+        if (isPaperForwardingEnabled()) {
+            setProxyDetected(true);
+            return EnvironmentType.PROXY_BACKEND;
+        }
+
         return detectionComplete && proxyDetected ? EnvironmentType.PROXY_BACKEND : EnvironmentType.STANDALONE;
     }
 
-    /**
-     * Marca que se ha detectado un proxy
-     */
+    private static boolean isPaperForwardingEnabled() {
+        try {
+            Class<?> globalConfigClass = Class.forName("io.papermc.paper.configuration.GlobalConfiguration");
+            Object globalConfig = globalConfigClass.getMethod("get").invoke(null);
+            Object proxies = globalConfig.getClass().getField("proxies").get(globalConfig);
+            Object velocity = proxies.getClass().getField("velocity").get(proxies);
+            if (velocity.getClass().getField("enabled").getBoolean(velocity)) {
+                return true;
+            }
+            Object bungee = proxies.getClass().getField("bungeeCord").get(proxies);
+            if (bungee.getClass().getField("onlineMode").getBoolean(bungee)) {
+                return true;
+            }
+        } catch (Throwable ignored) {
+        }
+        try {
+            File paperYml = new File(Bukkit.getWorldContainer().getParentFile(), "paper.yml");
+            if (paperYml.isFile()) {
+                YamlConfiguration yml = YamlConfiguration.loadConfiguration(paperYml);
+                if (yml.getBoolean("settings.velocity-support.enabled", false)) {
+                    return true;
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return false;
+    }
+
     public static void setProxyDetected(boolean detected) {
         proxyDetected = detected;
         detectionComplete = true;
         currentType = detected ? EnvironmentType.PROXY_BACKEND : EnvironmentType.STANDALONE;
     }
 
-    /**
-     * Obtiene el tipo de entorno actual
-     */
     public static EnvironmentType getCurrentType() {
         return currentType;
     }
 
-    /**
-     * Verifica si se ha detectado un proxy
-     */
     public static boolean isProxyDetected() {
         return proxyDetected;
     }
 
-    /**
-     * Determina el modo de operación web basado en el entorno
-     * @return true si el backend debe enviar datos web directamente
-     */
     public static boolean shouldSendWebDirectly() {
-        // En standalone, el backend envía directamente
-        // En proxy_backend, el proxy es quien coordina la información web
         return !proxyDetected;
     }
 }
-

@@ -255,12 +255,19 @@ public class ProxyCoordinator {
      */
     public ProxyKickResult processInboundFull(
             byte[] message, String originServer, int originServerOnline, int networkOnline) {
+        return processInboundFull(message, originServer, originServerOnline, networkOnline,
+                NetworkCodec.MAX_TCP_MESSAGE_BYTES);
+    }
 
-        NetworkPayload payload = NetworkCodec.fromBytes(message);
-        if (payload == null || payload.getType() == null) {
-            logger.warn("[CraftersBan] Ignored malformed network payload.");
+    public ProxyKickResult processInboundFull(
+            byte[] message, String originServer, int originServerOnline, int networkOnline, int maxBytes) {
+
+        NetworkCodec.DecodeOutcome outcome = NetworkCodec.decode(message, maxBytes);
+        if (!outcome.isValid()) {
+            logger.warn("[CraftersBan] Rejected inbound payload: " + outcome.errorReason());
             return null;
         }
+        NetworkPayload payload = outcome.payload();
 
         switch (payload.getType()) {
             case PUNISHMENT_APPLIED:
@@ -389,10 +396,11 @@ public class ProxyCoordinator {
         boolean isApplied = payload.getType() == NetworkMessage.PUNISHMENT_APPLIED;
 
         if (rustBridge != null) {
-            if (isApplied) {
-                rustBridge.recordPunishment(payload);
-            } else {
-                rustBridge.deactivatePunishment(payload);
+            boolean ok = isApplied
+                    ? rustBridge.recordPunishment(payload)
+                    : rustBridge.deactivatePunishment(payload);
+            if (!ok) {
+                return null;
             }
         }
         if (!isApplied && payload.getPlayerUuid() != null) {
@@ -411,7 +419,13 @@ public class ProxyCoordinator {
             payload.setKickNetworkWide(Boolean.FALSE);
         }
 
-        byte[] forwardBytes = NetworkCodec.toBytes(payload);
+        byte[] forwardBytes;
+        try {
+            forwardBytes = NetworkCodec.toBytesChecked(payload, NetworkCodec.MAX_PLUGIN_MESSAGE_BYTES);
+        } catch (IllegalArgumentException invalid) {
+            logger.warn("[CraftersBan] Forward payload exceeds size limit (" + invalid.getMessage() + "); dropping broadcast/forward.");
+            return null;
+        }
 
         // ── Cache + kick ───────────────────────────────────────────────────
         if (isApplied && shouldKickAtProxy) {
@@ -467,7 +481,11 @@ public class ProxyCoordinator {
         if (payload.getTypePunishment() == null) {
             return false;
         }
-        PunishmentType type = PunishmentType.valueOf(payload.getTypePunishment());
-        return type == PunishmentType.BAN || type == PunishmentType.IP_BAN;
+        try {
+            PunishmentType type = PunishmentType.valueOf(payload.getTypePunishment());
+            return type == PunishmentType.BAN || type == PunishmentType.IP_BAN;
+        } catch (IllegalArgumentException ignored) {
+            return false;
+        }
     }
 }

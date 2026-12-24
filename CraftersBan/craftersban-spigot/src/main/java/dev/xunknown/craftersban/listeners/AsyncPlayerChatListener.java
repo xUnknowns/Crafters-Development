@@ -36,8 +36,7 @@ public class AsyncPlayerChatListener implements Listener {
         for (String word : blockedWordsList) {
             if (!word.isEmpty() && plain.contains(word.toLowerCase())) {
                 event.setCancelled(true);
-                event.getPlayer().sendMessage(
-                    plugin.getMessageManager().getRawString("mutechat.blocked"));
+                plugin.getMessageManager().sendComponent(event.getPlayer(), "mutechat.blocked");
                 return;
             }
         }

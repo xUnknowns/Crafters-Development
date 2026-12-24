@@ -91,9 +91,23 @@ public class CraftersBan extends JavaPlugin {
     private volatile long discordLaunchStartedAtMs;
     private volatile boolean discordAwaitingOnline;
 
+    private dev.xunknown.craftersban.utils.BackendPlatform backendPlatform;
+
     @Override
     public void onEnable() {
         long startedAt = System.nanoTime();
+
+        backendPlatform = dev.xunknown.craftersban.utils.BackendPlatform.detect();
+        if (!backendPlatform.isSupported()) {
+            String rule = "+" + "-".repeat(68) + "+";
+            getLogger().severe(rule);
+            getLogger().severe("| CraftersBan v" + getPluginVersion() + " - UNSUPPORTED PLATFORM");
+            getLogger().severe("| Detected : " + backendPlatform.summary());
+            getLogger().severe("| Reason   : " + backendPlatform.rejectionReason());
+            getLogger().severe(rule);
+            Bukkit.getPluginManager().disablePlugin(this);
+            return;
+        }
 
         // ── 1. Ensure data folder exists ───────────────────────────────────
         if (!getDataFolder().exists()) {
@@ -224,7 +238,8 @@ public class CraftersBan extends JavaPlugin {
         sendConsoleLine("&8| &c&lCraftersBan &6&lv" + version + " &8· &fRECODING");
         sendConsoleLine("&8| &7Punishment & Network Moderation Suite");
         sendConsoleLine(rule);
-        sendConsoleLine("&8| &7Core        &8> &b" + banGate.coreGreeting());
+        sendConsoleLine("&8| &7Backend     &8> &b" + (backendPlatform != null ? backendPlatform.summary() : "Paper/Purpur"));
+        sendConsoleLine("&8| &7Core        &8> &b" + banGate.coreGreeting() + " &8(protocol v" + com.craftersgate.api.GateVersions.PROTOCOL_VERSION + ")");
         sendConsoleLine("&8| &7Storage     &8> &f" + storageEngine);
         sendConsoleLine("&8| &7Environment &8> " + bridgeState);
         sendConsoleLine("&8| &7Telemetry   &8> " + telemetryState);
@@ -492,20 +507,33 @@ public class CraftersBan extends JavaPlugin {
         boolean isVelocity = false;
 
         try {
-            isBungee = Bukkit.getServer().spigot().getConfig().getBoolean("settings.bungeecord");
-        } catch (Error | Exception ignored) {}
-
-        try {
             Class<?> globalConfigClass = Class.forName("io.papermc.paper.configuration.GlobalConfiguration");
             Object globalConfig = globalConfigClass.getMethod("get").invoke(null);
             Object proxies = globalConfig.getClass().getField("proxies").get(globalConfig);
             Object velocity = proxies.getClass().getField("velocity").get(proxies);
             isVelocity = velocity.getClass().getField("enabled").getBoolean(velocity);
+            if (!isVelocity) {
+                Object bungee = proxies.getClass().getField("bungeeCord").get(proxies);
+                isBungee = bungee.getClass().getField("onlineMode").getBoolean(bungee);
+            }
         } catch (Error | Exception ignored) {
             try {
-                isVelocity = Bukkit.getServer().spigot().getConfig()
-                        .getBoolean("settings.velocity-support.enabled", false);
+                File paperYml = new File(Bukkit.getWorldContainer().getParentFile(), "paper.yml");
+                if (paperYml.isFile()) {
+                    var yml = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(paperYml);
+                    isVelocity = yml.getBoolean("settings.velocity-support.enabled", false);
+                }
             } catch (Error | Exception ignored2) {}
+        }
+
+        if (!isVelocity && !isBungee) {
+            try {
+                File spigotYml = new File(Bukkit.getWorldContainer().getParentFile(), "spigot.yml");
+                if (spigotYml.isFile()) {
+                    var yml = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(spigotYml);
+                    isBungee = yml.getBoolean("settings.bungeecord", false);
+                }
+            } catch (Error | Exception ignored) {}
         }
 
         if (isVelocity) return Environment.VELOCITY;

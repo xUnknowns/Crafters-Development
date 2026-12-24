@@ -123,11 +123,11 @@ public final class CraftersGateVelocity {
             log.brand("CRAFTERSGATE", VERSION);
             log.tagline("Native Rust core and proxy bus for the Crafters suite");
             log.rule();
-            log.field("Platform", platform.id() + " | Java " + System.getProperty("java.version"));
+            log.field("Platform", platform.id() + " (velocity) | Java " + System.getProperty("java.version"));
             log.field("Core", NativeGate.ping());
             log.field("Protocol", protocol + " | bus " + GateWire.VERSION);
             log.field("Library", library.toString());
-            log.field("Mode", "Proxy host - CraftersStaff runs here, one Gate per backend");
+            log.field("Mode", "Proxy host - CraftersStaff/CraftersBan run here, one Gate per backend");
             log.rule();
         } catch (IOException failure) {
             logger.error(PREFIX + "[x] Could not prepare the native core: " + failure.getMessage());

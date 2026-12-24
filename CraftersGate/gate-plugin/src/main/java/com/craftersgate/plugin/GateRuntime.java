@@ -84,6 +84,11 @@ public final class GateRuntime implements CraftersGateApi, GateTransport {
         if (request == null || request.length == 0) {
             return GateDecision.cancel(0L, "gate.error.empty_request").encode();
         }
+        if (request.length > com.craftersgate.api.wire.GateWire.MAX_MESSAGE_BYTES) {
+            return GateDecision.cancel(0L,
+                    "gate.error.payload_too_large: " + request.length + " bytes (max "
+                            + com.craftersgate.api.wire.GateWire.MAX_MESSAGE_BYTES + ")").encode();
+        }
 
         GateEnvelope envelope;
         try {

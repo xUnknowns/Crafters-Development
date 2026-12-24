@@ -133,10 +133,10 @@ public class StaffMenuBuilder {
 
         String materialName = menuConfig.getString("items.filler.material", defaultMaterial);
         String displayName = menuConfig.getString("items.filler.name", " ");
-        Material material = VersionUtils.getMaterial(materialName, "STAINED_GLASS_PANE");
+        Material material = VersionUtils.getMaterial(materialName, "GRAY_STAINED_GLASS_PANE");
         ItemStack filler = new ItemStack(material);
-        if (VersionUtils.isLegacy() && materialName.contains("GLASS_PANE")) {
-            VersionUtils.setDurability(filler, (short) 7);
+        {
+        // Paper 1.16+ uses GRAY_STAINED_GLASS_PANE without legacy durability hacks
         }
 
         ItemMeta meta = filler.getItemMeta();

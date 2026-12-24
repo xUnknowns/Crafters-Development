@@ -8,7 +8,8 @@
     "dependencies": [
         {
             "id": "craftersgate",
-            "optional": true
+            "optional": false
         }
-    ]
+    ],
+    "main": "com.craftersstaff.proxy.velocity.CraftersStaffVelocity"
 }

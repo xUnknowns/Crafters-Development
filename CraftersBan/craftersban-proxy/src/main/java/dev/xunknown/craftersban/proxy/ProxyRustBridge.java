@@ -34,7 +34,7 @@ public final class ProxyRustBridge {
         this.logger = logger;
     }
 
-    /** Connects to CraftersGate's loaded {@code NativeGate} on BungeeCord or Velocity. */
+    /** Connects to CraftersGate's loaded {@code NativeGate} on Velocity, BungeeCord, or Waterfall and validates protocol handshake. */
     public static ProxyRustBridge connect(ClassLoader gateLoader, ProxyLogger logger) {
         if (gateLoader == null) {
             return null;
@@ -43,10 +43,20 @@ public final class ProxyRustBridge {
             Class<?> nativeGate = Class.forName(NATIVE_GATE_CLASS, true, gateLoader);
             Method isLoaded = nativeGate.getMethod("isLoaded");
             if (!Boolean.TRUE.equals(isLoaded.invoke(null))) {
-                logger.warn("[CraftersBan] CraftersGate native core is not loaded yet on the proxy.");
+                logger.warn("[CraftersBan] CraftersGate native core is offline on the proxy.");
                 return null;
             }
+            int remoteProtocol = (Integer) nativeGate.getMethod("protocolVersion").invoke(null);
+            if (remoteProtocol != com.craftersgate.api.GateVersions.PROTOCOL_VERSION) {
+                logger.error("[CraftersBan] Protocol mismatch with CraftersGate: expected v"
+                        + com.craftersgate.api.GateVersions.PROTOCOL_VERSION
+                        + ", found v" + remoteProtocol + ". Update CraftersGate and CraftersBan together.", null);
+                return null;
+            }
+            String greeting = (String) nativeGate.getMethod("ping").invoke(null);
             Method process = nativeGate.getMethod("process", byte[].class);
+            logger.info("[CraftersBan] Handshake successful with CraftersGate on proxy (protocol v"
+                    + remoteProtocol + ", core: " + greeting + ").");
             return new ProxyRustBridge(process, isLoaded, logger);
         } catch (ClassNotFoundException | NoSuchMethodException | IllegalAccessException
                  | InvocationTargetException failure) {
@@ -64,23 +74,42 @@ public final class ProxyRustBridge {
     }
 
     public GateDecision send(GateEnvelope envelope) {
+        if (envelope == null) {
+            logger.warn("[CraftersBan] Rejected null proxy envelope; action cancelled safely.");
+            return GateDecision.cancel(0L, "gate.error.invalid_envelope");
+        }
         GateEnvelope sequenced = envelope.at(sequence.incrementAndGet());
         byte[] request;
         try {
             request = sequenced.encode();
         } catch (RuntimeException failure) {
+            logger.warn("[CraftersBan] Rejected invalid proxy payload: " + failure.getMessage());
             return GateDecision.cancel(sequenced.seq(), "gate.error.encode_failed: " + failure.getMessage());
+        }
+        if (request.length > GateWire.MAX_MESSAGE_BYTES) {
+            logger.warn("[CraftersBan] Proxy payload size " + request.length + " bytes exceeds CraftersGate limit ("
+                    + GateWire.MAX_MESSAGE_BYTES + " bytes); action cancelled safely.");
+            return GateDecision.cancel(sequenced.seq(), "gate.error.payload_too_large");
         }
 
         try {
             Object answer = processMethod.invoke(null, (Object) request);
-            return GateDecision.decodeOrCancel((byte[]) answer);
+            byte[] rawAnswer = (byte[]) answer;
+            if (rawAnswer == null || rawAnswer.length == 0) {
+                logger.warn("[CraftersBan] CraftersGate proxy bridge returned empty response; action cancelled safely.");
+                return GateDecision.cancel(sequenced.seq(), "gate.error.empty_decision");
+            }
+            if (rawAnswer.length > GateWire.MAX_MESSAGE_BYTES) {
+                logger.warn("[CraftersBan] CraftersGate proxy decision exceeded size limit; action cancelled safely.");
+                return GateDecision.cancel(sequenced.seq(), "gate.error.decision_too_large");
+            }
+            return GateDecision.decodeOrCancel(rawAnswer);
         } catch (IllegalAccessException | InvocationTargetException | RuntimeException failure) {
             Throwable cause = failure instanceof InvocationTargetException invoked
                     ? invoked.getTargetException()
                     : failure;
-            logger.error("[CraftersBan] Proxy Rust bridge failure", cause);
-            return GateDecision.cancel(sequenced.seq(), "gate.error.transport_failure: " + cause);
+            logger.error("[CraftersBan] Proxy Rust bridge failure (safe cancel)", cause);
+            return GateDecision.cancel(sequenced.seq(), "gate.error.transport_failure: " + cause.getMessage());
         }
     }
 
@@ -133,35 +162,49 @@ public final class ProxyRustBridge {
         send(BanEnvelopes.telemetryStatus(version, installed, enabled));
     }
 
-    public void recordPunishment(NetworkPayload payload) {
+    public boolean recordPunishment(NetworkPayload payload) {
         Punishment punishment = payload.toPunishment();
         if (punishment == null || punishment.getType() == null) {
-            return;
+            logger.warn("[CraftersBan] Ignored invalid punishment payload with unknown/missing type.");
+            return false;
         }
-        send(BanEnvelopes.punishApply(punishment));
+        GateDecision decision = send(BanEnvelopes.punishApply(punishment));
+        if (!decision.allowed()) {
+            logger.warn("[CraftersBan] Safely cancelled punishment sync due to CraftersGate rejection ("
+                    + decision.reason() + ").");
+            return false;
+        }
+        return true;
     }
 
-    public void deactivatePunishment(NetworkPayload payload) {
+    public boolean deactivatePunishment(NetworkPayload payload) {
         PunishmentType type;
         try {
             type = payload.getTypePunishment() != null
                     ? PunishmentType.valueOf(payload.getTypePunishment())
                     : null;
         } catch (IllegalArgumentException ignored) {
-            return;
+            logger.warn("[CraftersBan] Ignored invalid punishment removal payload.");
+            return false;
         }
         if (type == null) {
-            return;
+            return false;
         }
         UUID targetUuid = safeUuid(payload.getPlayerUuid());
         UUID removedBy = safeUuid(payload.getStaffUuid());
-        send(BanEnvelopes.punishDeactivateActive(
+        GateDecision decision = send(BanEnvelopes.punishDeactivateActive(
                 targetUuid,
                 type,
                 payload.getPlayerIp(),
                 removedBy,
                 payload.getStaff(),
                 System.currentTimeMillis()));
+        if (!decision.allowed()) {
+            logger.warn("[CraftersBan] Safely cancelled punishment removal sync due to CraftersGate rejection ("
+                    + decision.reason() + ").");
+            return false;
+        }
+        return true;
     }
 
     public Punishment getActiveBan(UUID uuid, String ip) {

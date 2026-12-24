@@ -12,6 +12,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
 
+import net.kyori.adventure.platform.bukkit.BukkitAudiences;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
@@ -22,14 +23,18 @@ import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 public final class MessageUtils {
 
     private static CraftersStaffPlugin plugin;
+    private static BukkitAudiences audiences;
     private static final Map<String, String> messages = new HashMap<>();
 
     // Adventure Parsing Engine
     private static final MiniMessage MINI_MESSAGE = MiniMessage.miniMessage();
     private static final LegacyComponentSerializer SECTION_SERIALIZER = LegacyComponentSerializer.builder()
             .hexColors()
-            .useUnusualXRepeatedCharacterHexFormat() // Spigot native 1.16+ hex format
             .character('§')
+            .build();
+    private static final LegacyComponentSerializer AMPERSAND_HEX_SERIALIZER = LegacyComponentSerializer.builder()
+            .hexColors()
+            .character('&')
             .build();
 
     private MessageUtils() {
@@ -40,7 +45,33 @@ public final class MessageUtils {
      */
     public static synchronized void initialize(CraftersStaffPlugin pluginInstance) {
         plugin = pluginInstance;
+        if (audiences != null) {
+            audiences.close();
+        }
+        audiences = BukkitAudiences.create(pluginInstance);
         reload();
+    }
+
+    public static synchronized void shutdown() {
+        if (audiences != null) {
+            audiences.close();
+            audiences = null;
+        }
+    }
+
+    public static void sendActionBar(org.bukkit.entity.Player player, String message) {
+        if (player == null || !player.isOnline() || message == null) {
+            return;
+        }
+        String normalized = message.replace('\u00A7', '&');
+        Component component = normalized.contains("<") && normalized.contains(">")
+                ? MINI_MESSAGE.deserialize(normalized.replaceAll("(?i)&([0-9a-fk-or])", ""))
+                : AMPERSAND_HEX_SERIALIZER.deserialize(normalized);
+        if (audiences != null) {
+            audiences.player(player).sendActionBar(component);
+        } else {
+            player.sendMessage(SECTION_SERIALIZER.serialize(component));
+        }
     }
 
     /**

@@ -29,15 +29,21 @@ public class CraftersStaffBungee extends Plugin implements Listener {
 
     /** Same prefix on every proxy line, so the bridge is easy to grep in a shared log. */
     private static final String PREFIX = "[CraftersStaff] ";
-
     private static final String CHANNEL = "craftersstaff:main";
+    private static final int MAX_MESSAGE_BYTES = 30_000;
     private final StaffStateManager stateManager = new StaffStateManager();
     private Configuration config;
     private ScheduledTask telemetryTask;
+    private boolean gateVerified;
 
     @Override
     public void onEnable() {
         loadConfig();
+        if (!verifyGateBridge()) {
+            getLogger().severe(PREFIX + "[x] Disabling CraftersStaff proxy bridge due to missing or incompatible CraftersGate.");
+            return;
+        }
+
         getProxy().registerChannel(CHANNEL);
         getProxy().getPluginManager().registerListener(this, this);
 
@@ -48,7 +54,9 @@ public class CraftersStaffBungee extends Plugin implements Listener {
         telemetryTask = getProxy().getScheduler().schedule(
                 this, () -> reportGateTelemetry(true), 5, 5, TimeUnit.MINUTES);
 
-        getLogger().info(PREFIX + "Proxy bridge online on BungeeCord/Waterfall.");
+        String proxyBrand = detectProxyBrand();
+        getLogger().info(PREFIX + "Proxy bridge online on " + proxyBrand + " (CraftersGate handshake verified, protocol v"
+                + com.craftersgate.api.GateVersions.PROTOCOL_VERSION + ").");
         getLogger().info(PREFIX + "Storage   " + config.getString("storage.type", "LOCAL")
                 + " | State sync   " + (stateManager.isSyncEnabled() ? "on" : "off"));
     }
@@ -59,9 +67,54 @@ public class CraftersStaffBungee extends Plugin implements Listener {
             telemetryTask.cancel();
             telemetryTask = null;
         }
-        reportGateTelemetry(false);
+        if (gateVerified) {
+            reportGateTelemetry(false);
+        }
         getProxy().unregisterChannel(CHANNEL);
+        getProxy().getPluginManager().unregisterListeners(this);
         getLogger().info(PREFIX + "Proxy bridge offline, the staff channel was released.");
+    }
+
+    private String detectProxyBrand() {
+        String name = getProxy().getName();
+        if (name != null && name.toLowerCase(java.util.Locale.ROOT).contains("waterfall")) {
+            return "Waterfall";
+        }
+        try {
+            Class.forName("io.github.waterfallmc.waterfall.conf.WaterfallConfiguration",
+                    false, getClass().getClassLoader());
+            return "Waterfall";
+        } catch (Throwable ignored) {
+            return "BungeeCord";
+        }
+    }
+
+    private boolean verifyGateBridge() {
+        Plugin gate = getProxy().getPluginManager().getPlugin("CraftersGate");
+        if (gate == null) {
+            getLogger().severe(PREFIX + "[x] CraftersGate is required on BungeeCord/Waterfall to run CraftersStaff.");
+            return false;
+        }
+        try {
+            Class<?> nativeGate = Class.forName(
+                    "com.craftersgate.plugin.natives.NativeGate", true, gate.getClass().getClassLoader());
+            boolean loaded = (Boolean) nativeGate.getMethod("isLoaded").invoke(null);
+            if (!loaded) {
+                getLogger().severe(PREFIX + "[x] CraftersGate native core is offline. Check CraftersGate startup logs.");
+                return false;
+            }
+            int remoteProtocol = (Integer) nativeGate.getMethod("protocolVersion").invoke(null);
+            if (remoteProtocol != com.craftersgate.api.GateVersions.PROTOCOL_VERSION) {
+                getLogger().severe(PREFIX + "[x] Protocol mismatch with CraftersGate: expected v"
+                        + com.craftersgate.api.GateVersions.PROTOCOL_VERSION + ", found v" + remoteProtocol + ".");
+                return false;
+            }
+            gateVerified = true;
+            return true;
+        } catch (Throwable failure) {
+            getLogger().severe(PREFIX + "[x] Could not verify CraftersGate API/protocol: " + failure.getMessage());
+            return false;
+        }
     }
 
     private void reportGateTelemetry(boolean active) {
@@ -90,6 +143,12 @@ public class CraftersStaffBungee extends Plugin implements Listener {
     public void onPluginMessage(PluginMessageEvent event) {
         if (!event.getTag().equals(CHANNEL)) return;
         if (!(event.getSender() instanceof Server)) return;
+        if (event.getData() == null || event.getData().length == 0) return;
+        if (event.getData().length > MAX_MESSAGE_BYTES) {
+            getLogger().warning(PREFIX + "Rejected oversized frame on " + CHANNEL + " (" + event.getData().length + " bytes).");
+            event.setCancelled(true);
+            return;
+        }
 
         Server origin = (Server) event.getSender();
         String originName = origin.getInfo().getName();

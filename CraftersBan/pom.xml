@@ -22,17 +22,12 @@
     <properties>
         <maven.compiler.release>17</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <spigot.version>1.21.5-R0.1-SNAPSHOT</spigot.version>
         <bungeecord.version>1.21-R0.4</bungeecord.version>
-        <velocity.version>3.4.0-SNAPSHOT</velocity.version>
+        <velocity.version>3.1.0</velocity.version>
         <craftersgate.api.version>2.1</craftersgate.api.version>
     </properties>
 
     <repositories>
-        <repository>
-            <id>spigot-repo</id>
-            <url>https://hub.spigotmc.org/nexus/content/repositories/snapshots/</url>
-        </repository>
         <repository>
             <id>papermc-repo</id>
             <url>https://repo.papermc.io/repository/maven-public/</url>
