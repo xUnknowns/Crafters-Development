@@ -138,7 +138,7 @@ public class BackendNetworkBridge implements PluginMessageListener {
     }
 
     private void send(NetworkPayload payload) {
-        if (!registered || plugin.getEnvironment() == dev.xunknown.craftersban.CraftersBan.Environment.BACKEND) {
+        if (!registered || plugin.getEnvironment() == dev.xunknown.craftersban.Environment.BACKEND) {
             return;
         }
         byte[] bytes;
