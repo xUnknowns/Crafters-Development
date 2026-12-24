@@ -1,6 +1,6 @@
 # ==============================================================================
 #   CraftersBan — Storage Configuration
-#   Version: 3.0 (RECODING · Rust Core Storage via CraftersGate)
+#   Version: 3.4 (RECODING · Rust Core Storage via CraftersGate)
 #
 #   Supported storage engines:
 #     sqlite  -> Local SQLite database managed natively in Rust (recommended
@@ -12,7 +12,7 @@
 #   NOTE: Changes to connection settings require a full server restart.
 # ==============================================================================
 
-config-version: 2
+config-version: 3
 
 # ── Engine & Connection ──────────────────────────────────────────────────────
 type: "sqlite"

@@ -7,7 +7,7 @@
     <parent>
         <groupId>dev.xunknown</groupId>
         <artifactId>craftersban-parent</artifactId>
-        <version>3.0</version>
+        <version>3.4</version>
     </parent>
 
     <artifactId>craftersban-core</artifactId>

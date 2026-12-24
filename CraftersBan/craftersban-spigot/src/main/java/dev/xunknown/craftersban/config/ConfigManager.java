@@ -40,10 +40,10 @@ public final class ConfigManager {
 
     // ── Config-version constants ──────────────────────────────────────────────
     private static final int VERSION_MAIN          = 3;
-    private static final int VERSION_DATABASE      = 2;
+    private static final int VERSION_DATABASE      = 3;
     private static final int VERSION_PUNISHMENTS   = 3;
-    private static final int VERSION_MODULES       = 2;
-    private static final int VERSION_DISCORD_BOT   = 2;
+    private static final int VERSION_MODULES       = 3;
+    private static final int VERSION_DISCORD_BOT   = 3;
 
     private static final DateTimeFormatter BACKUP_TIMESTAMP =
         DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss");

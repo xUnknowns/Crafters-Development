@@ -3,6 +3,14 @@
 # =====================================================
 
 updates:
+  "3.4":
+    date: "24/12/2026"
+    title: "Ecosystem Compatibility & Proxy Auto-Fallback"
+    description: |
+      - Aligned CraftersBan v3.4 with CraftersGate v2.5 and standardized configuration major version 3 across all YAML files.
+      - Fixed false-positive BungeeCord detection on standalone Paper 1.20+ servers and added a two-attempt proxy fallback that activates Standalone mode cleanly instead of retrying forever.
+      - Enforced Paper / Purpur 1.16.5+, Velocity 3.1+, BungeeCord 1.16+, and Waterfall 1.16–1.20 on Java 17+, adding 1.16.5–1.19.2 runtime text/metadata fallbacks while removing official Spigot-only and pre-1.16 support.
+      - Added strict CraftersGate startup protocol handshakes, payload size-limit and malformed-JSON validation, fail-safe cancellation on communication errors, and explicit Waterfall proxy detection without logging private IP data.
   "3.0":
     date: "07/12/2026"
     title: "RECODING"

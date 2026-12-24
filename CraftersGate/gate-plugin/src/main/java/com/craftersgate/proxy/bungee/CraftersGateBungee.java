@@ -31,7 +31,7 @@ import java.util.concurrent.TimeUnit;
 public final class CraftersGateBungee extends Plugin {
 
     /** Must match {@code project.version}; a plugin.yml cannot carry Maven properties here. */
-    public static final String VERSION = "2.1";
+    public static final String VERSION = "2.5";
 
     private ProxyGate gate;
     private BungeeTransport transport;

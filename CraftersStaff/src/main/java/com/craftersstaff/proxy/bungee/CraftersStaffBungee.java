@@ -126,7 +126,7 @@ public class CraftersStaffBungee extends Plugin implements Listener {
             boolean enabled = active && (config == null || config.getBoolean("telemetry.enabled", true));
             String version = getDescription() != null && getDescription().getVersion() != null
                     ? getDescription().getVersion()
-                    : "3.6";
+                    : "3.9";
             Class<?> nativeGate = Class.forName(
                     "com.craftersgate.plugin.natives.NativeGate", true, gate.getClass().getClassLoader());
             boolean loaded = (Boolean) nativeGate.getMethod("isLoaded").invoke(null);

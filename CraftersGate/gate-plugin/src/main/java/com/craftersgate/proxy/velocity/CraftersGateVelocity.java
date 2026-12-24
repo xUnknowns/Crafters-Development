@@ -44,7 +44,7 @@ import java.time.Duration;
 public final class CraftersGateVelocity {
 
     /** Must match {@code project.version}; the annotation cannot read Maven properties. */
-    public static final String VERSION = "2.1";
+    public static final String VERSION = "2.5";
 
     private static final String PREFIX = "[CraftersGate] ";
 

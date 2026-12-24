@@ -31,6 +31,8 @@ public class BackendNetworkBridge implements PluginMessageListener {
         this.plugin = plugin;
     }
 
+    private volatile boolean registered = false;
+
     public void register() {
         if (!plugin.getConfigManager().isLocalDatabase()) {
             plugin.getLogger().info("[Network] Centralized database active; legacy bridge listener disabled.");
@@ -38,26 +40,34 @@ public class BackendNetworkBridge implements PluginMessageListener {
         }
         plugin.getServer().getMessenger().registerOutgoingPluginChannel(plugin, NetworkPayload.CHANNEL);
         plugin.getServer().getMessenger().registerIncomingPluginChannel(plugin, NetworkPayload.CHANNEL, this);
+        registered = true;
 
-        // â”€â”€ TCP client (optional) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        // TCP client (2 startup attempts -> switch to STANDALONE if proxy does not answer)
         String proxyHost = plugin.getConfigManager().getProxyTcpHost();
         int    proxyPort = plugin.getConfigManager().getProxyTcpPort();
         String secret    = plugin.getConfigManager().getProxyTcpSecret();
         if (proxyHost != null && !proxyHost.isBlank()) {
-            tcpClient = new TcpProxyClient(plugin, proxyHost, proxyPort, secret);
+            tcpClient = new TcpProxyClient(plugin, proxyHost, proxyPort, secret,
+                () -> Bukkit.getScheduler().runTask(plugin, plugin::activateStandaloneMode));
             tcpClient.start();
         } else {
-            plugin.getLogger().info("[Network] proxy-tcp-host not set â€“ using plugin messaging only.");
+            plugin.getLogger().info("[Network] proxy-tcp-host not set – using plugin messaging fallback check.");
         }
     }
 
     public void unregister() {
+        registered = false;
+        pendingMessages.clear();
         if (tcpClient != null) {
             tcpClient.stop();
             tcpClient = null;
         }
         plugin.getServer().getMessenger().unregisterOutgoingPluginChannel(plugin, CHANNEL);
         plugin.getServer().getMessenger().unregisterIncomingPluginChannel(plugin, CHANNEL, this);
+    }
+
+    public boolean isTcpConnected() {
+        return tcpClient != null && tcpClient.isConnected();
     }
 
     public void sendPunishmentApplied(Punishment punishment, String broadcastMessage) {
@@ -128,6 +138,9 @@ public class BackendNetworkBridge implements PluginMessageListener {
     }
 
     private void send(NetworkPayload payload) {
+        if (!registered || plugin.getEnvironment() == dev.xunknown.craftersban.CraftersBan.Environment.BACKEND) {
+            return;
+        }
         byte[] bytes;
         try {
             bytes = NetworkCodec.toBytesChecked(payload, NetworkCodec.MAX_TCP_MESSAGE_BYTES);

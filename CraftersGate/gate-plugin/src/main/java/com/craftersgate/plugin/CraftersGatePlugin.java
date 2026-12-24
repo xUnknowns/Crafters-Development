@@ -43,7 +43,7 @@ import java.nio.file.Path;
 public final class CraftersGatePlugin extends JavaPlugin {
 
     /** Must match {@code project.version}; the banner prints this, not the descriptor. */
-    public static final String VERSION = "2.1";
+    public static final String VERSION = "2.5";
 
     private GatePlatform platform = GatePlatform.UNSUPPORTED;
     private BackendPlatform backendPlatform;
@@ -193,7 +193,20 @@ public final class CraftersGatePlugin extends JavaPlugin {
         BackendObservers.install(this, bus);
         // The satellite lives on the proxy, so the commands it completes are replayed here.
         StaffCommandBridge.install(this);
+        scheduleProxyFallbackCheck(bus);
         return "&bNetwork backend &7- effects and menus arrive on the proxy bus";
+    }
+
+    private void scheduleProxyFallbackCheck(BackendBus bus) {
+        Bukkit.getScheduler().runTaskLater(this, () -> {
+            if (bus.hasHeardProxy()) return;
+            Bukkit.getScheduler().runTaskLater(this, () -> {
+                if (!bus.hasHeardProxy()) {
+                    GateConsole.info(getLogger(),
+                            "No proxy bus handshake after 2 attempts; operating in STANDALONE mode.");
+                }
+            }, 20L);
+        }, 20L);
     }
 
     @Override

@@ -1,6 +1,6 @@
 # ==============================================================================
 #   CraftersBan — Messages Configuration
-#   Version: 3.0 (RECODING)
+#   Version: 3.4 (RECODING)
 #
 #   Supported Color Formats:
 #     • MiniMessage: <gradient:#hex1:#hex2>, <color:#hex>, <#hex>, <red>, <bold>
@@ -8,7 +8,7 @@
 #     • Legacy:      &0-&f, &l-&r (case-insensitive)
 # ==============================================================================
 
-config-version: 2
+config-version: 3
 prefix: "<dark_gray>[<gradient:#ff4b4b:#aa0000><bold>CraftersBan</bold></gradient><dark_gray>]</dark_gray>"
 
 duration:
@@ -17,7 +17,7 @@ duration:
 
 # ── Help Menu ────────────────────────────────────────────────────────────────
 help:
-  header: "<dark_gray><strikethrough>          </strikethrough></dark_gray> <gradient:#55ffff:#00aaaa><bold>CraftersBan v3.0</bold></gradient> <dark_gray><strikethrough>          </strikethrough></dark_gray>"
+  header: "<dark_gray><strikethrough>          </strikethrough></dark_gray> <gradient:#55ffff:#00aaaa><bold>CraftersBan v3.4</bold></gradient> <dark_gray><strikethrough>          </strikethrough></dark_gray>"
   description: "<gray>Native Rust-powered punishment & network moderation suite.</gray>\n"
   sections:
     punishment: "\n<color:#ffaa00><bold>»</bold></color> <yellow>Punishment Commands:</yellow>"

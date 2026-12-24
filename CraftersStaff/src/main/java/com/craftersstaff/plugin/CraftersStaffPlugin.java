@@ -173,6 +173,7 @@ public class CraftersStaffPlugin extends JavaPlugin {
 
         // Start automatic tasks
         startTasks();
+        scheduleProxyHandshakeFallback();
 
         // Initialize and register Crafters Synergy API
         synergyAPI = new com.craftersstaff.api.synergy.CraftersStaffSynergyManager(this);
@@ -535,6 +536,36 @@ public class CraftersStaffPlugin extends JavaPlugin {
     /** Read-only mirror of the core state, fed by {@code STATE} effects only. */
     public StaffLocalState getLocalState() {
         return localState;
+    }
+
+    public void onProxyHandshakeConfirmed() {
+        environmentType = EnvironmentType.PROXY_BACKEND;
+        EnvironmentDetector.setProxyDetected(true);
+    }
+
+    private void scheduleProxyHandshakeFallback() {
+        if (environmentType == EnvironmentType.STANDALONE) {
+            return;
+        }
+        boolean explicitProxy = getConfigManager() != null
+                && getConfigManager().getConfig("config").getBoolean("network.proxy-mode", false);
+        if (explicitProxy) {
+            return;
+        }
+        // Check on attempt 1 (1s) and attempt 2 (2s): if no proxy response is heard, activate STANDALONE.
+        getServer().getScheduler().runTaskLater(this, () -> {
+            if (staffNetworkMessageListener != null && staffNetworkMessageListener.hasHeardProxy()) {
+                return;
+            }
+            getServer().getScheduler().runTaskLater(this, () -> {
+                if (staffNetworkMessageListener != null && staffNetworkMessageListener.hasHeardProxy()) {
+                    return;
+                }
+                environmentType = EnvironmentType.STANDALONE;
+                EnvironmentDetector.setProxyDetected(false);
+                ConsoleUtil.info(this, "No proxy response detected after 2 attempts. Activated STANDALONE mode.");
+            }, 20L);
+        }, 20L);
     }
 
     public StaffManager getStaffManager() {

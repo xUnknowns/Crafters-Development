@@ -1,5 +1,5 @@
 name: CraftersBan
-version: "3.0"
+version: "3.4"
 author: xUnknown
 main: dev.xunknown.craftersban.proxy.bungee.CraftersBanBungeeBootstrap
 depends: [CraftersGate]

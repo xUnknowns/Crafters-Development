@@ -6,7 +6,7 @@
 
     <groupId>com.craftersgate</groupId>
     <artifactId>craftersgate-parent</artifactId>
-    <version>2.1</version>
+    <version>2.5</version>
     <packaging>pom</packaging>
 
     <name>CraftersGate</name>

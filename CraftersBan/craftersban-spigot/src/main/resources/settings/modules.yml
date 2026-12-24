@@ -1,9 +1,9 @@
 # ==============================================================================
 #   CraftersBan — Modules & Feature Configuration
-#   Version: 3.0 (RECODING)
+#   Version: 3.4 (RECODING)
 # ==============================================================================
 
-config-version: 2
+config-version: 3
 
 # ── Discord Webhooks ─────────────────────────────────────────────────────────
 # Configure webhook URLs and embed fields inside discord.yml.

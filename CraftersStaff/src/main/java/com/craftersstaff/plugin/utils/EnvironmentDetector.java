@@ -69,17 +69,24 @@ public final class EnvironmentDetector {
             if (velocity.getClass().getField("enabled").getBoolean(velocity)) {
                 return true;
             }
-            Object bungee = proxies.getClass().getField("bungeeCord").get(proxies);
-            if (bungee.getClass().getField("onlineMode").getBoolean(bungee)) {
-                return true;
-            }
         } catch (Throwable ignored) {
         }
         try {
-            File paperYml = new File(Bukkit.getWorldContainer().getParentFile(), "paper.yml");
+            File serverRoot = Bukkit.getWorldContainer().getAbsoluteFile().getParentFile();
+            if (serverRoot == null) {
+                serverRoot = new File(".");
+            }
+            File paperYml = new File(serverRoot, "paper.yml");
             if (paperYml.isFile()) {
                 YamlConfiguration yml = YamlConfiguration.loadConfiguration(paperYml);
                 if (yml.getBoolean("settings.velocity-support.enabled", false)) {
+                    return true;
+                }
+            }
+            File spigotYml = new File(serverRoot, "spigot.yml");
+            if (spigotYml.isFile()) {
+                YamlConfiguration yml = YamlConfiguration.loadConfiguration(spigotYml);
+                if (yml.getBoolean("settings.bungeecord", false)) {
                     return true;
                 }
             }

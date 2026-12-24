@@ -66,7 +66,7 @@ public class CraftersBan extends JavaPlugin {
 
     // ── Infra ──────────────────────────────────────────────────────────────
     private ConfigManager configManager;
-    private Environment environment;
+    private volatile Environment environment;
 
     // ── Repository & Rust Gate Bridge ─────────────────────────────────────
     private BanGate banGate;
@@ -161,6 +161,7 @@ public class CraftersBan extends JavaPlugin {
         if (bridgeEnabled) {
             backendNetworkBridge = injector.getInstance(BackendNetworkBridge.class);
             backendNetworkBridge.register();
+            scheduleProxyFallbackCheck();
         }
 
         // ── 7. API, listeners, commands & periodic tasks ───────────────────
@@ -495,6 +496,27 @@ public class CraftersBan extends JavaPlugin {
         getServer().getPluginManager().registerEvents(injector.getInstance(dev.xunknown.craftersban.listeners.MenuListener.class), this);
     }
 
+    private void scheduleProxyFallbackCheck() {
+        String host = configManager.getProxyTcpHost();
+        if (host != null && !host.isBlank() && configManager.isLocalDatabase()) {
+            // TcpProxyClient handles its own 2-attempt check (1s + 1s).
+            return;
+        }
+        Bukkit.getScheduler().runTaskLater(this, () -> {
+            if (environment == Environment.BACKEND) return;
+            if (backendNetworkBridge != null && backendNetworkBridge.isTcpConnected()) return;
+            if (Bukkit.getOnlinePlayers().isEmpty()) {
+                Bukkit.getScheduler().runTaskLater(this, () -> {
+                    if (environment != Environment.BACKEND
+                            && (backendNetworkBridge == null || !backendNetworkBridge.isTcpConnected())
+                            && Bukkit.getOnlinePlayers().isEmpty()) {
+                        activateStandaloneMode();
+                    }
+                }, 20L);
+            }
+        }, 20L);
+    }
+
     private void startExpiryTask() {
         long intervalTicks = configManager.getExpiryCheckInterval() * 20L;
         Bukkit.getScheduler().runTaskTimerAsynchronously(this, () ->
@@ -512,13 +534,13 @@ public class CraftersBan extends JavaPlugin {
             Object proxies = globalConfig.getClass().getField("proxies").get(globalConfig);
             Object velocity = proxies.getClass().getField("velocity").get(proxies);
             isVelocity = velocity.getClass().getField("enabled").getBoolean(velocity);
-            if (!isVelocity) {
-                Object bungee = proxies.getClass().getField("bungeeCord").get(proxies);
-                isBungee = bungee.getClass().getField("onlineMode").getBoolean(bungee);
-            }
         } catch (Error | Exception ignored) {
             try {
-                File paperYml = new File(Bukkit.getWorldContainer().getParentFile(), "paper.yml");
+                File serverRoot = Bukkit.getWorldContainer().getAbsoluteFile().getParentFile();
+                if (serverRoot == null) {
+                    serverRoot = new File(".");
+                }
+                File paperYml = new File(serverRoot, "paper.yml");
                 if (paperYml.isFile()) {
                     var yml = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(paperYml);
                     isVelocity = yml.getBoolean("settings.velocity-support.enabled", false);
@@ -526,9 +548,13 @@ public class CraftersBan extends JavaPlugin {
             } catch (Error | Exception ignored2) {}
         }
 
-        if (!isVelocity && !isBungee) {
+        if (!isVelocity) {
             try {
-                File spigotYml = new File(Bukkit.getWorldContainer().getParentFile(), "spigot.yml");
+                File serverRoot = Bukkit.getWorldContainer().getAbsoluteFile().getParentFile();
+                if (serverRoot == null) {
+                    serverRoot = new File(".");
+                }
+                File spigotYml = new File(serverRoot, "spigot.yml");
                 if (spigotYml.isFile()) {
                     var yml = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(spigotYml);
                     isBungee = yml.getBoolean("settings.bungeecord", false);
@@ -549,6 +575,18 @@ public class CraftersBan extends JavaPlugin {
     @Deprecated
     public void addMissingKeys(File configFile) {
         getLogger().fine("[CraftersBan] addMissingKeys() delegated to ConfigManager.");
+    }
+
+    public void activateStandaloneMode() {
+        if (environment == Environment.BACKEND) {
+            return;
+        }
+        environment = Environment.BACKEND;
+        if (backendNetworkBridge != null) {
+            backendNetworkBridge.unregister();
+            backendNetworkBridge = null;
+        }
+        getLogger().info("[Network] Standalone mode activated (no proxy heard after 2 attempts).");
     }
 
     public void syncDiscordPlayerState(Player player, boolean online) {

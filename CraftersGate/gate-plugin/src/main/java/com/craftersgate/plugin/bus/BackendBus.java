@@ -41,6 +41,7 @@ public final class BackendBus implements Listener, PluginMessageListener {
     /** One line per distinct server name, so a proxy sees the topology without log spam. */
     private final Set<String> seenServers = ConcurrentHashMap.newKeySet();
     private final AtomicInteger badFrames = new AtomicInteger();
+    private volatile boolean proxyHeard;
 
     private final Plugin plugin;
     private final Logger logger;
@@ -78,6 +79,11 @@ public final class BackendBus implements Listener, PluginMessageListener {
         Bukkit.getPluginManager().registerEvents(bus.effects, plugin);
 
         return bus;
+    }
+
+    /** True once a proxy bus frame or HELLO handshake has been received. */
+    public boolean hasHeardProxy() {
+        return proxyHeard || !seenServers.isEmpty();
     }
 
     /** The frozen/vanish/snapshot state of this backend, exposed for diagnostics. */
@@ -119,6 +125,7 @@ public final class BackendBus implements Listener, PluginMessageListener {
         }
 
         try {
+            proxyHeard = true;
             switch (frame.type()) {
                 case GateBusFrame.EFFECTS -> {
                     GateBusFrame.RequestAndDecision body = GateBusFrame.effectsBody(frame);

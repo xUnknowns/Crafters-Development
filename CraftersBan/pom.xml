@@ -6,7 +6,7 @@
 
     <groupId>dev.xunknown</groupId>
     <artifactId>craftersban-parent</artifactId>
-    <version>3.0</version>
+    <version>3.4</version>
     <packaging>pom</packaging>
 
     <name>CraftersBan-Parent</name>
@@ -24,7 +24,7 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <bungeecord.version>1.21-R0.4</bungeecord.version>
         <velocity.version>3.1.0</velocity.version>
-        <craftersgate.api.version>2.1</craftersgate.api.version>
+        <craftersgate.api.version>2.5</craftersgate.api.version>
     </properties>
 
     <repositories>

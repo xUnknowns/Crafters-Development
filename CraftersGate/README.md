@@ -22,12 +22,12 @@ Native Rust core, binary wire contract, and cross-platform proxy bus for the Cra
 
 ### Standalone Mode (Single Backend Server)
 1. Stop your Paper or Purpur 1.16+ server.
-2. Place `CraftersGate-v2.1.jar` inside `plugins/`.
+2. Place `CraftersGate-v2.5.jar` inside `plugins/`.
 3. Place your satellite plugins (`CraftersStaff`, `CraftersBan`) inside `plugins/`.
 4. Start the server. CraftersGate extracts and loads the native core automatically before satellites initialize (`load: STARTUP`).
 
 ### Proxy Network Mode (Velocity / BungeeCord / Waterfall + Backends)
-1. Install `CraftersGate-v2.1.jar` in the `plugins/` folder of your **proxy** AND every **backend Paper/Purpur 1.16+ server**.
+1. Install `CraftersGate-v2.5.jar` in the `plugins/` folder of your **proxy** AND every **backend Paper/Purpur 1.16+ server**.
 2. Install `CraftersStaff` / `CraftersBan` as configured for your network layout.
 3. Backends communicate with the proxy core over the `craftersgate:bus` messaging channel (protocol v1, `30,000`-byte frame ceiling).
 

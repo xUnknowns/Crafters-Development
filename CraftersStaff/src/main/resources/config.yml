@@ -1,6 +1,9 @@
 # ==========================================================================
 #  CraftersStaff - Main configuration
+#  Version: 3.9
 # ==========================================================================
+
+config-version: 3
 #  Every option below is read by the plugin at runtime. Keys are grouped the
 #  same way the code uses them: settings, storage, network, then one block per
 #  feature.

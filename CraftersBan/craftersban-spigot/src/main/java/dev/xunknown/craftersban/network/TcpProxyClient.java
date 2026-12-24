@@ -41,16 +41,17 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public final class TcpProxyClient {
 
     // ── Constants ──────────────────────────────────────────────────────────
-    private static final int CONNECT_TIMEOUT_MS = 5_000;
-    private static final int SO_TIMEOUT_MS      = 10_000;
-    private static final int MAX_BACKOFF_SEC    = 60;
-    private static final int MAX_PENDING        = 512;
+    private static final int CONNECT_TIMEOUT_MS   = 2_000;
+    private static final int SO_TIMEOUT_MS        = 10_000;
+    private static final int MAX_STARTUP_ATTEMPTS = 2;
+    private static final int MAX_PENDING          = 512;
 
     // ── State ──────────────────────────────────────────────────────────────
     private final CraftersBan plugin;
     private final String proxyHost;
     private final int    proxyPort;
     private final String secret;
+    private final Runnable onStandaloneFallback;
 
     private final BlockingQueue<byte[]> pending = new LinkedBlockingQueue<>(MAX_PENDING);
     private final AtomicBoolean running = new AtomicBoolean(false);
@@ -58,13 +59,24 @@ public final class TcpProxyClient {
     private volatile Socket socket;
     private volatile DataOutputStream out;
     private volatile DataInputStream  in;
+    private volatile boolean everConnected = false;
     private Thread senderThread;
 
     public TcpProxyClient(CraftersBan plugin, String proxyHost, int proxyPort, String secret) {
-        this.plugin    = plugin;
-        this.proxyHost = proxyHost;
-        this.proxyPort = proxyPort;
-        this.secret    = secret;
+        this(plugin, proxyHost, proxyPort, secret, null);
+    }
+
+    public TcpProxyClient(
+            CraftersBan plugin,
+            String proxyHost,
+            int proxyPort,
+            String secret,
+            Runnable onStandaloneFallback) {
+        this.plugin               = plugin;
+        this.proxyHost            = proxyHost;
+        this.proxyPort            = proxyPort;
+        this.secret               = secret;
+        this.onStandaloneFallback = onStandaloneFallback;
     }
 
     // ── Lifecycle ──────────────────────────────────────────────────────────
@@ -120,19 +132,30 @@ public final class TcpProxyClient {
     // ── Sender / reconnect loop ────────────────────────────────────────────
 
     private void senderLoop() {
-        int backoffSec = 1;
+        int failedAttempts = 0;
 
         while (running.get()) {
-            // ── Attempt connection ─────────────────────────────────────────
             if (!connect()) {
+                failedAttempts++;
+                if (failedAttempts >= MAX_STARTUP_ATTEMPTS) {
+                    plugin.getLogger().info("[CraftersBan-TCP] No response from proxy ("
+                        + proxyHost + ":" + proxyPort + ") after " + failedAttempts
+                        + " attempts. Switching to STANDALONE mode.");
+                    running.set(false);
+                    if (onStandaloneFallback != null) {
+                        onStandaloneFallback.run();
+                    }
+                    break;
+                }
                 plugin.getLogger().warning("[CraftersBan-TCP] Could not connect to proxy ("
-                    + proxyHost + ":" + proxyPort + "). Retrying in " + backoffSec + "s…");
-                sleep(backoffSec * 1000L);
-                backoffSec = Math.min(backoffSec * 2, MAX_BACKOFF_SEC);
+                    + proxyHost + ":" + proxyPort + ") (attempt " + failedAttempts + "/"
+                    + MAX_STARTUP_ATTEMPTS + "). Retrying in 1s...");
+                sleep(1_000L);
                 continue;
             }
 
-            backoffSec = 1; // reset back-off on successful connect
+            failedAttempts = 0;
+            everConnected = true;
             plugin.getLogger().info("[CraftersBan-TCP] Connected to proxy " + proxyHost + ":" + proxyPort);
 
             // ── Drain queue while connected ────────────────────────────────
@@ -143,7 +166,6 @@ public final class TcpProxyClient {
                         continue; // keepalive / idle wait
                     }
                     if (!send(payload)) {
-                        // Put it back so it is retried after reconnect
                         pending.offer(payload);
                         break;
                     }
@@ -154,6 +176,9 @@ public final class TcpProxyClient {
             }
 
             closeSocket();
+            if (!running.get() || !everConnected) {
+                break;
+            }
         }
     }
 

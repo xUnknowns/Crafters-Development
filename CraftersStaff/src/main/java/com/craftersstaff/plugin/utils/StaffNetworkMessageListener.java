@@ -36,9 +36,14 @@ public class StaffNetworkMessageListener implements PluginMessageListener {
 
     private final CraftersStaffPlugin plugin;
     private final Set<UUID> pendingModeRequests = ConcurrentHashMap.newKeySet();
+    private volatile boolean heardProxy = false;
 
     public StaffNetworkMessageListener(CraftersStaffPlugin plugin) {
         this.plugin = plugin;
+    }
+
+    public boolean hasHeardProxy() {
+        return heardProxy;
     }
 
     public void sendStaffChat(Player player, String message) {
@@ -138,6 +143,8 @@ public class StaffNetworkMessageListener implements PluginMessageListener {
         if (plugin.getStaffGate() == null) {
             return;
         }
+        heardProxy = true;
+        plugin.onProxyHandshakeConfirmed();
 
         try (DataInputStream in = new DataInputStream(new ByteArrayInputStream(message))) {
             String subChannel = in.readUTF();

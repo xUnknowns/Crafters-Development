@@ -50,7 +50,7 @@ import org.slf4j.Logger;
 @Plugin(
     id = "craftersban",
     name = "CraftersBan",
-    version = "3.0",
+    version = "3.4",
     authors = {"xUnknown"},
     dependencies = {@Dependency(id = "craftersgate")}
 )

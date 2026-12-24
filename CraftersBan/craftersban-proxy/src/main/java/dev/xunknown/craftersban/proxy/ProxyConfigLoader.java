@@ -61,7 +61,7 @@ public final class ProxyConfigLoader {
         }
         try (java.io.InputStream botDefaults = classLoader.getResourceAsStream("discord-bot.yml")) {
             dev.xunknown.craftersban.config.YamlFileUpdater.mergeMissingKeys(
-                discordBotPath, botDefaults, java.util.Set.of(), 2);
+                discordBotPath, botDefaults, java.util.Set.of(), 3);
         }
     }
 
