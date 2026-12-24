@@ -22,7 +22,9 @@ import net.kyori.adventure.text.serializer.gson.GsonComponentSerializer;
 public class MessageManager {
     private static final boolean HAS_MINIMESSAGE = checkMiniMessagePresent();
     private static final LegacyComponentSerializer LEGACY_HEX_SERIALIZER =
-        LegacyComponentSerializer.builder().character('&').hexColors().build();
+        LegacyComponentSerializer.builder().character('&').hexColors().useUnusualXRepeatedCharacterHexFormat().build();
+    private static final LegacyComponentSerializer SECTION_HEX_SERIALIZER =
+        LegacyComponentSerializer.builder().character('§').hexColors().useUnusualXRepeatedCharacterHexFormat().build();
     private static final Pattern STRIP_LEGACY_COLOR_PATTERN =
         Pattern.compile("(?i)(?:\\u00A7x(?:\\u00A7[0-9a-f]){6}|\\u00A7[0-9a-fk-or])");
 
@@ -99,7 +101,7 @@ public class MessageManager {
     /** @deprecated Use getKickScreenComponent for modern kick messages */
     @Deprecated
     public String getKickScreen(String type, Punishment punishment) {
-        return LegacyComponentSerializer.legacySection().serialize(getKickScreenComponent(type, punishment));
+        return SECTION_HEX_SERIALIZER.serialize(getKickScreenComponent(type, punishment));
     }
 
     public Component getKickScreenComponent(String type, Punishment punishment) {
@@ -221,7 +223,7 @@ public class MessageManager {
      *             {@link #getComponent(String, String...)} for proper color support.
      */
     public String get(String key, String... replacements) {
-        return LegacyComponentSerializer.legacySection().serialize(getComponent(key, replacements));
+        return SECTION_HEX_SERIALIZER.serialize(getComponent(key, replacements));
     }
 
     public String getMessage(String key, String... replacements) {

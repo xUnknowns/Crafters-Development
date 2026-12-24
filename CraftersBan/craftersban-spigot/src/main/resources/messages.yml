@@ -350,7 +350,7 @@ mutechat:
 craftersban:
   reload: "<green>CraftersBan configuration reloaded successfully.</green>"
   reload-note: "<gray>Note: Database changes require a server restart.</gray>"
-  version: "<gray>CraftersBan</gray> <white>v%craftersban_version%</white> <gray>by</gray> <yellow>xUnknown</yellow><gray>.</gray>"
+  version: "<gray>CraftersBan</gray> <white>v%craftersban_version%</white> <gray>by</gray> <yellow>Crafters Development</yellow><gray>.</gray>"
   info-header: "\n<dark_gray><strikethrough>          </strikethrough></dark_gray> <gradient:#55ffff:#00aaaa><bold>CraftersBan Info</bold></gradient> <dark_gray><strikethrough>          </strikethrough></dark_gray>"
   info-version: "  <gray>Version</gray>  <white>»</white> <yellow>%craftersban_version%</yellow>"
   info-database: "  <gray>Database</gray>  <white>»</white> <yellow>%craftersban_db_type%</yellow>"

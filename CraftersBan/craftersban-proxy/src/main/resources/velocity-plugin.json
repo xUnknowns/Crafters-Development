@@ -2,7 +2,7 @@
   "id": "craftersban",
   "name": "CraftersBan",
   "version": "3.4",
-  "authors": ["xUnknown"],
+  "authors": ["Crafters Development"],
   "dependencies": [
     {
       "id": "craftersgate",

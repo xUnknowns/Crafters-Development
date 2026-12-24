@@ -11,6 +11,8 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import net.kyori.adventure.platform.bukkit.BukkitAudiences;
 import net.kyori.adventure.text.Component;
@@ -30,12 +32,19 @@ public final class MessageUtils {
     private static final MiniMessage MINI_MESSAGE = MiniMessage.miniMessage();
     private static final LegacyComponentSerializer SECTION_SERIALIZER = LegacyComponentSerializer.builder()
             .hexColors()
+            .useUnusualXRepeatedCharacterHexFormat()
             .character('§')
             .build();
     private static final LegacyComponentSerializer AMPERSAND_HEX_SERIALIZER = LegacyComponentSerializer.builder()
             .hexColors()
+            .useUnusualXRepeatedCharacterHexFormat()
             .character('&')
             .build();
+    private static final Pattern BUNGEE_HEX_PATTERN = Pattern.compile(
+            "(?i)&x&([0-9a-f])&([0-9a-f])&([0-9a-f])&([0-9a-f])&([0-9a-f])&([0-9a-f])");
+    private static final Pattern AMP_HEX_PATTERN = Pattern.compile("(?i)&#([0-9a-f]{6})");
+    private static final Pattern BRACE_HEX_PATTERN = Pattern.compile("(?i)\\{#([0-9a-f]{6})\\}");
+    private static final Pattern LEGACY_CODE_PATTERN = Pattern.compile("(?i)&([0-9a-fklmnor])");
 
     private MessageUtils() {
     }
@@ -63,10 +72,7 @@ public final class MessageUtils {
         if (player == null || !player.isOnline() || message == null) {
             return;
         }
-        String normalized = message.replace('\u00A7', '&');
-        Component component = normalized.contains("<") && normalized.contains(">")
-                ? MINI_MESSAGE.deserialize(normalized.replaceAll("(?i)&([0-9a-fk-or])", ""))
-                : AMPERSAND_HEX_SERIALIZER.deserialize(normalized);
+        Component component = parseComponent(message);
         if (audiences != null) {
             audiences.player(player).sendActionBar(component);
         } else {
@@ -173,18 +179,67 @@ public final class MessageUtils {
         return message;
     }
 
+    public static Component parseComponent(String message) {
+        if (message == null || message.isEmpty()) {
+            return Component.empty();
+        }
+        String normalized = message.replace('\u00A7', '&');
+        normalized = BUNGEE_HEX_PATTERN.matcher(normalized).replaceAll("<#$1$2$3$4$5$6>");
+        normalized = AMP_HEX_PATTERN.matcher(normalized).replaceAll("<#$1>");
+        normalized = BRACE_HEX_PATTERN.matcher(normalized).replaceAll("<#$1>");
+
+        Matcher legacyMatcher = LEGACY_CODE_PATTERN.matcher(normalized);
+        StringBuilder mini = new StringBuilder(normalized.length());
+        while (legacyMatcher.find()) {
+            String tag = legacyTagFor(Character.toLowerCase(legacyMatcher.group(1).charAt(0)));
+            legacyMatcher.appendReplacement(mini, Matcher.quoteReplacement(tag));
+        }
+        legacyMatcher.appendTail(mini);
+
+        try {
+            return MINI_MESSAGE.deserialize(mini.toString());
+        } catch (Exception ignored) {
+            return AMPERSAND_HEX_SERIALIZER.deserialize(message.replace('\u00A7', '&'));
+        }
+    }
+
     public static String formatColors(String message) {
         if (message == null || message.isEmpty()) {
             return "";
         }
-        
         try {
-            Component component = MINI_MESSAGE.deserialize(message);
-            String result = SECTION_SERIALIZER.serialize(component);
-            return result.replace("&", "§");
+            return SECTION_SERIALIZER.serialize(parseComponent(message));
         } catch (Exception e) {
-            return message.replace("&", "§");
+            return message.replace('\u00A7', '&').replace('&', '\u00A7');
         }
+    }
+
+    private static String legacyTagFor(char code) {
+        return switch (code) {
+            case '0' -> "<black>";
+            case '1' -> "<dark_blue>";
+            case '2' -> "<dark_green>";
+            case '3' -> "<dark_aqua>";
+            case '4' -> "<dark_red>";
+            case '5' -> "<dark_purple>";
+            case '6' -> "<gold>";
+            case '7' -> "<gray>";
+            case '8' -> "<dark_gray>";
+            case '9' -> "<blue>";
+            case 'a' -> "<green>";
+            case 'b' -> "<aqua>";
+            case 'c' -> "<red>";
+            case 'd' -> "<light_purple>";
+            case 'e' -> "<yellow>";
+            case 'f' -> "<white>";
+            case 'k' -> "<obfuscated>";
+            case 'l' -> "<bold>";
+            case 'm' -> "<strikethrough>";
+            case 'n' -> "<underlined>";
+            case 'o' -> "<italic>";
+            case 'r' -> "<reset>";
+            default -> "";
+        };
     }
     
     public static String formatColors(org.bukkit.entity.Player player, String message) {

@@ -51,7 +51,7 @@ import org.slf4j.Logger;
     id = "craftersban",
     name = "CraftersBan",
     version = "3.4",
-    authors = {"xUnknown"},
+    authors = {"Crafters Development"},
     dependencies = {@Dependency(id = "craftersgate")}
 )
 public class CraftersBanVelocityBootstrap {

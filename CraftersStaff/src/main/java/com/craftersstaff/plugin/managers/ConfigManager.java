@@ -232,7 +232,7 @@ public class ConfigManager {
         if (messages != null && messages.contains(path)) {
             return getMessage(path);
         }
-        return def == null ? "" : def.replace('&', '\u00a7');
+        return def == null ? "" : com.craftersstaff.utils.MessageUtils.formatColors(def);
     }
 
     public String getMessage(String path) {

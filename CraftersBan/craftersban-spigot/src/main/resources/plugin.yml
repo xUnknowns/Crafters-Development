@@ -2,7 +2,7 @@ name: CraftersBan
 main: dev.xunknown.craftersban.CraftersBan
 version: "3.4"
 api-version: "1.16"
-author: xUnknown
+author: Crafters Development
 description: A comprehensive punishment plugin for Minecraft servers
 website: https://craftersdevelopment.ripdeath56.workers.dev/
 

@@ -1,7 +1,7 @@
 # ==============================================================================
 #   CraftersBan — Main Configuration
 #   Version: 3.4 (RECODING)
-#   Author:  xUnknown
+#   Author:  Crafters Development
 #
 #   Dedicated subsystem files:
 #     settings/database.yml    — Storage engine (SQLite / MySQL via Rust)

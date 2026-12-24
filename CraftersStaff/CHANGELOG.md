@@ -10,3 +10,4 @@
 - Fixed standalone vs. proxy detection on Paper 1.20+ servers and added an automatic two-attempt proxy handshake fallback so standalone backends stop waiting on a proxy and switch cleanly to standalone mode.
 - Removed active legacy BungeeCord Forward channel routing, Spigot action-bar and durability fallbacks, NMS packet/head reflection, and deprecated color-code stripping in favor of Paper 1.16+, Adventure, and CraftersGate-validated pipelines.
 - Added payload size-ceiling checks across CraftersGate envelopes and proxy-backend frames.
+- Fixed hex color and MiniMessage rendering across staff hotbar items, menus, chat messages, and action bars so custom RGB colors display properly instead of literal hex codes.
