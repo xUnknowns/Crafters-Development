@@ -29,7 +29,7 @@ public final class StaffInventorySnapshot {
     public static final String DIRECTORY = "userdata";
 
     private static final String VERSION_KEY = "version";
-    private static final int VERSION = 2;
+    private static final int VERSION = 3;
 
     private StaffInventorySnapshot() {
         throw new AssertionError("No instances.");
@@ -45,11 +45,23 @@ public final class StaffInventorySnapshot {
             String gamemode,
             int level,
             float exp,
-            int totalExperience) {
+            int totalExperience,
+            boolean allowFlight,
+            boolean flying) {
 
         public Payload {
             contents = contents == null ? new ItemStack[0] : contents;
             armor = armor == null ? new ItemStack[0] : armor;
+        }
+
+        public Payload(
+                ItemStack[] contents,
+                ItemStack[] armor,
+                String gamemode,
+                int level,
+                float exp,
+                int totalExperience) {
+            this(contents, armor, gamemode, level, exp, totalExperience, false, false);
         }
 
         /** Reads the live player. Call on the main thread, before the inventory is cleared. */
@@ -61,7 +73,9 @@ public final class StaffInventorySnapshot {
                     player.getGameMode().name(),
                     player.getLevel(),
                     player.getExp(),
-                    player.getTotalExperience());
+                    player.getTotalExperience(),
+                    player.getAllowFlight(),
+                    player.isFlying());
         }
     }
 
@@ -89,6 +103,8 @@ public final class StaffInventorySnapshot {
         yaml.set("level", payload.level());
         yaml.set("exp", (double) payload.exp());
         yaml.set("total-experience", payload.totalExperience());
+        yaml.set("allow-flight", payload.allowFlight());
+        yaml.set("flying", payload.flying());
         yaml.save(file);
     }
 
@@ -104,17 +120,27 @@ public final class StaffInventorySnapshot {
             return null;
         }
         FileConfiguration yaml = YamlConfiguration.loadConfiguration(file);
+        String gamemode = yaml.getString("gamemode");
+        GameMode parsed = gamemodeOf(gamemode);
+        boolean creativeLike = parsed == GameMode.CREATIVE || parsed == GameMode.SPECTATOR;
         return new Payload(
                 items(yaml.getList("inventory")),
                 items(yaml.getList("armor")),
-                yaml.getString("gamemode"),
+                gamemode,
                 yaml.getInt("level", 0),
                 (float) yaml.getDouble("exp", 0.0D),
-                yaml.getInt("total-experience", 0));
+                yaml.getInt("total-experience", 0),
+                yaml.getBoolean("allow-flight", creativeLike),
+                yaml.getBoolean("flying", false));
     }
 
-    /** Writes the payload onto the player, experience included. */
+    /** Writes the payload onto the player, experience and previous game mode included. */
     public static void restore(Player player, Payload payload) {
+        restore(player, payload, true);
+    }
+
+    /** Writes the payload onto the player, optionally restoring the saved game mode. */
+    public static void restore(Player player, Payload payload, boolean restoreGameMode) {
         PlayerInventory inventory = player.getInventory();
         inventory.setContents(payload.contents());
         inventory.setArmorContents(payload.armor());
@@ -125,9 +151,22 @@ public final class StaffInventorySnapshot {
 
         // An unreadable game mode keeps the current one: forcing SURVIVAL would drop a creative
         // builder into survival for a typo in a file nobody reads by hand.
-        GameMode mode = gamemodeOf(payload.gamemode());
-        if (mode != null) {
-            player.setGameMode(mode);
+        if (restoreGameMode) {
+            GameMode mode = gamemodeOf(payload.gamemode());
+            if (mode != null && player.getGameMode() != mode) {
+                player.setGameMode(mode);
+            }
+        }
+
+        GameMode current = player.getGameMode();
+        if (current == GameMode.CREATIVE || current == GameMode.SPECTATOR) {
+            player.setAllowFlight(true);
+            if (payload.flying()) {
+                player.setFlying(true);
+            }
+        } else {
+            player.setAllowFlight(payload.allowFlight());
+            player.setFlying(payload.allowFlight() && payload.flying());
         }
     }
 

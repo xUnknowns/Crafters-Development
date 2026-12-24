@@ -24,6 +24,7 @@ public final class StaffLocalState {
     private final Set<UUID> frozen = ConcurrentHashMap.newKeySet();
     private final Set<UUID> staffChat = ConcurrentHashMap.newKeySet();
     private final Set<UUID> staffMode = ConcurrentHashMap.newKeySet();
+    private final Set<UUID> exitingStaffMode = ConcurrentHashMap.newKeySet();
     /** Staff member -> the entry timestamp the core published with the bit. */
     private final Map<UUID, Long> staffModeSince = new ConcurrentHashMap<>();
     /** Frozen player -> the staff member who froze them. */
@@ -45,6 +46,22 @@ public final class StaffLocalState {
 
     public boolean isInStaffMode(UUID subject) {
         return staffMode.contains(subject);
+    }
+
+    public boolean isExitingStaffMode(UUID subject) {
+        return exitingStaffMode.contains(subject);
+    }
+
+    public void markExitingStaffMode(UUID subject) {
+        if (subject != null) {
+            exitingStaffMode.add(subject);
+        }
+    }
+
+    public void clearExitingStaffMode(UUID subject) {
+        if (subject != null) {
+            exitingStaffMode.remove(subject);
+        }
     }
 
     /**
@@ -129,6 +146,7 @@ public final class StaffLocalState {
                 }
             } else {
                 staffMode.remove(subject);
+        exitingStaffMode.remove(subject);
                 staffModeSince.remove(subject);
             }
         }
@@ -140,6 +158,7 @@ public final class StaffLocalState {
         frozen.remove(subject);
         staffChat.remove(subject);
         staffMode.remove(subject);
+        exitingStaffMode.remove(subject);
         staffModeSince.remove(subject);
         freezers.remove(subject);
         chatTargets.remove(subject);

@@ -11,3 +11,4 @@
 - Removed active legacy BungeeCord Forward channel routing, Spigot action-bar and durability fallbacks, NMS packet/head reflection, and deprecated color-code stripping in favor of Paper 1.16+, Adventure, and CraftersGate-validated pipelines.
 - Added payload size-ceiling checks across CraftersGate envelopes and proxy-backend frames.
 - Fixed hex color and MiniMessage rendering across staff hotbar items, menus, chat messages, and action bars so custom RGB colors display properly instead of literal hex codes.
+- Improved `/staff` entry and exit handling to verify the player's current game mode first, avoiding redundant mode switches for players already in Creative while preserving inventory, experience, flight state, and prior game mode according to configuration.

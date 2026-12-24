@@ -450,11 +450,11 @@ public final class StaffEffectHandlers {
             }
             GateEffect effect = context.effect();
 
-            // The game mode is set before anything else touches the inventory. Doing it the other
-            // way round meant a cancelled switch left the player on survival with no items, which
-            // is exactly the symptom this order removes.
+            // Verify the player's current game mode first so players already in the target mode
+            // (e.g. CREATIVE) only receive the staff loadout without a double game mode change.
             GameMode mode = gamemode(number(effect, 0));
-            if (mode != null) {
+            boolean switchedMode = mode != null && player.getGameMode() != mode;
+            if (switchedMode) {
                 applyGameMode(player, mode);
             }
 
@@ -462,8 +462,10 @@ public final class StaffEffectHandlers {
             player.getInventory().setArmorContents(null);
 
             boolean flight = number(effect, 1) != 0;
-            if (flight) {
-                player.setAllowFlight(true);
+            if (flight || player.getGameMode() == GameMode.CREATIVE || player.getGameMode() == GameMode.SPECTATOR) {
+                if (!player.getAllowFlight()) {
+                    player.setAllowFlight(true);
+                }
             }
             if (number(effect, 2) != 0) {
                 if (!player.hasPotionEffect(PotionEffectType.NIGHT_VISION)) {
@@ -482,7 +484,7 @@ public final class StaffEffectHandlers {
 
             // A protection plugin may veto PlayerGameModeChangeEvent on this same tick, which leaves
             // the player on their previous mode. One retry on the next tick settles it.
-            if (mode != null) {
+            if (switchedMode) {
                 Bukkit.getScheduler().runTask(plugin, () -> verifyGameMode(player, mode, flight));
             }
         }
@@ -516,32 +518,42 @@ public final class StaffEffectHandlers {
             }
 
             UUID subject = player.getUniqueId();
-            StaffInventorySnapshot.Payload payload = StaffInventorySnapshot.load(plugin.getDataFolder(), subject);
-            if (payload == null) {
-                stripStaffItems(plugin, player);
-                ConsoleUtil.warn(plugin, "No inventory snapshot for " + player.getName()
-                        + ", so only the staff loadout was removed.");
-            } else {
-                StaffInventorySnapshot.restore(player, payload);
-                StaffInventorySnapshot.delete(plugin.getDataFolder(), subject);
-            }
+            boolean pinCreative = staysInCreative();
+            plugin.getLocalState().markExitingStaffMode(subject);
+            try {
+                StaffInventorySnapshot.Payload payload = StaffInventorySnapshot.load(plugin.getDataFolder(), subject);
+                if (payload == null) {
+                    stripStaffItems(plugin, player);
+                    ConsoleUtil.warn(plugin, "No inventory snapshot for " + player.getName()
+                            + ", so only the staff loadout was removed.");
+                } else {
+                    StaffInventorySnapshot.restore(player, payload, !pinCreative);
+                    StaffInventorySnapshot.delete(plugin.getDataFolder(), subject);
+                }
 
-            player.removePotionEffect(PotionEffectType.NIGHT_VISION);
+                player.removePotionEffect(PotionEffectType.NIGHT_VISION);
 
-            // Restoring the snapshot hands back the mode the member had before duty. Some teams
-            // keep building after a session, so the exit mode can be pinned to creative instead.
-            if (staysInCreative()) {
-                applyGameMode(player, GameMode.CREATIVE);
-                // A protection plugin may veto the switch on this same tick, exactly as on entry.
-                Bukkit.getScheduler().runTask(plugin, () -> verifyGameMode(player, GameMode.CREATIVE, true));
-            }
+                // Restoring the snapshot hands back the mode the member had before duty. Some teams
+                // keep building after a session, so the exit mode can be pinned to creative instead.
+                if (pinCreative) {
+                    if (player.getGameMode() != GameMode.CREATIVE) {
+                        applyGameMode(player, GameMode.CREATIVE);
+                        // A protection plugin may veto the switch on this same tick, exactly as on entry.
+                        Bukkit.getScheduler().runTask(plugin, () -> verifyGameMode(player, GameMode.CREATIVE, true));
+                    } else if (!player.getAllowFlight()) {
+                        player.setAllowFlight(true);
+                    }
+                }
 
-            GameMode mode = player.getGameMode();
-            if (mode != GameMode.CREATIVE && mode != GameMode.SPECTATOR) {
-                player.setAllowFlight(false);
-                player.setFlying(false);
+                GameMode mode = player.getGameMode();
+                if (mode != GameMode.CREATIVE && mode != GameMode.SPECTATOR && payload == null) {
+                    player.setAllowFlight(false);
+                    player.setFlying(false);
+                }
+                player.updateInventory();
+            } finally {
+                plugin.getLocalState().clearExitingStaffMode(subject);
             }
-            player.updateInventory();
         }
 
         /** {@code features.staff-mode.stay-in-creative-on-exit}: pin creative after duty. */

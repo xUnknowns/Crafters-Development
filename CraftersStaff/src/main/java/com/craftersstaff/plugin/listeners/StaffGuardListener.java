@@ -40,7 +40,8 @@ public class StaffGuardListener implements Listener {
     @EventHandler(priority = EventPriority.MONITOR)
     public void onGameModeChange(PlayerGameModeChangeEvent event) {
         Player player = event.getPlayer();
-        if (!plugin.getStaffManager().isInStaffMode(player)) {
+        if (plugin.getLocalState().isExitingStaffMode(player.getUniqueId())
+                || !plugin.getStaffManager().isInStaffMode(player)) {
             return;
         }
         GameMode expected = plugin.getStaffManager().staffGameMode();
