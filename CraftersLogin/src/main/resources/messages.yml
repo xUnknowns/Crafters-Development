@@ -1,9 +1,10 @@
+messages-version: 6
 prefix: "&8[&bCraftersLogin&8] &r"
 
 login:
   prompt: "&ePlease login using: &b/login <password>"
   success: "&aLogin successful! Welcome back, %player_name%."
-  wrong-password: "&cWrong password. You have %crafterslogin_attempts% attempts remaining."
+  wrong-password: "&cWrong password. Please check your credentials and try again."
   not-registered: "&cYou are not registered."
   already-logged-in: "&cYou are already logged in."
   kick-too-many-attempts: "&cKicked for too many failed login attempts."
@@ -16,7 +17,10 @@ register:
   usage: "&cUsage: /register <password> <confirmPassword>"
   ip-limit-reached: "&cYou cannot register more accounts from this IP."
   password-mismatch: "&cPasswords do not match."
+  password-too-short: "&cPassword is too short. Minimum length: &f%crafterslogin_min_length% &ccharacters."
+  password-too-long: "&cPassword is too long. Maximum length: &f%crafterslogin_max% &ccharacters."
   password-too-simple: "&cYour password is too simple."
+  password-compromised: "&c%crafterslogin_password%"
 
 gui:
   use-gui-warning: "&cPlease use the Sign interface to authenticate. Type /login or /register."
@@ -36,16 +40,6 @@ changepassword:
   success: "&aPassword changed successfully."
   kick-message: "&cPassword changed successfully. Please log in again."
 
-recovery:
-  must-be-logged-in: "&cYou must be logged in to set a recovery email."
-  invalid-email: "&cInvalid email format."
-  email-set: "&aRecovery email set successfully!"
-  no-email-linked: "&cThis account has no recovery email linked. Please contact an administrator."
-  email-sent: "&aA recovery PIN has been sent to your email. Check your inbox!"
-  invalid-code: "&cInvalid or expired PIN."
-  password-changed: "&aPassword successfully recovered and changed!"
-
-
 help:
   title: "&8&m========&r &aCraftersLogin Help &8&m========"
   separator: "&8&m-----------------------------------------"
@@ -54,7 +48,6 @@ help:
     register: "&e/register &b<password> <confirm> &7- Create a new account"
     changepassword: "&e/changepassword &b<old> <new> <confirm> &7- Change your password"
     unregister: "&e/unregister &b<password> &7- Delete your account"
-    recovery: "&e/recovery &b<set|request|confirm> &7- Recover your account"
     premium: "&e/premium &7- Enable auto-login for premium players"
     offline: "&e/offline &7- Switch back to cracked (password) mode"
     2fa: "&e/2fa &b<start|confirm|verify|requestremove> &7- Manage Two-Factor Authentication"
@@ -79,9 +72,18 @@ premium:
   success: "&aPremium mode successfully enabled!"
   success-detail: "&7You will now automatically log in without a password."
   verifying: "&eVerifying premium status with Mojang..."
+  premium-disabled: "&a[✓] Premium mode disabled for %player_name%."
+  premium-disable-fail: "&c[✗] %player_name% does not have premium mode enabled."
+  standalone:
+    auth-error: "&cAuthentication error. Please reconnect."
+    auth-failed: "&cAuthentication failed. Please reconnect."
+    verification-error: "&cVerification error. Please try again."
+    not-verified: "&c[Premium] Authentication failed.\n&7Please use your official Minecraft client."
+    reconnect-required: "&a[Premium] ✓ Verified!\n&ePlease reconnect to enter automatically."
 
 offline:
-  admin-required: "&cYou do not have permission to disable premium mode for others."
+  admin-required: "&cOnly an administrator can disable premium mode."
+  admin-command: "&7Ask an operator to run: &f/premium disable %player_name%"
   error: "&cFailed to disable premium mode."
   not-premium: "&cYour account is not currently in premium mode."
 
@@ -130,6 +132,8 @@ proxy:
   proxy-required: "&cThis server requires you to connect through the proxy."
   plugin-missing: "&cThe proxy plugin is missing or incorrectly configured."
   invalid-token: "&cInvalid connection token from the proxy."
+  validation-failed: "&cProxy validation failed.\n&eYour connection could not be verified.\n&7Please reconnect through the proxy."
+  ip-spoof-detected: "&cSuspicious connection detected.\n&eIP forwarding validation failed.\n&7Please reconnect through the proxy."
 
 velocity:
   invalid-token: "&cInvalid authentication token from Velocity proxy."
@@ -145,125 +149,105 @@ errors:
   unknown-subcommand: "&cUnknown subcommand. Type &b/cl help &cfor a list of commands."
   no-permission: "&cYou do not have permission to do this."
   database-kick: "&cAn error occurred connecting to the database. Please try again later."
+  invalid-number: "&cInvalid number."
 
 security:
   afk-kick: "&cYour session has expired due to inactivity. Please log in again."
-  ip-country-blocked: "&cConnections from your country are not allowed for Staff accounts."
-  ip-strict-blocked: "&cYou must log in from your trusted registered IP."
-  password-too-short: "&cYour password must be at least %crafterslogin_min_length% characters long."
-  password-needs-number: "&cYour password must contain at least one number."
-  password-needs-special: "&cYour password must contain at least one special character."
-  password-matches-username: "&cYour password cannot be identical to your username."
-  hibp-pwned: "&cThat password has been compromised in a public data breach (Have I Been Pwned). Please use a safer password."
-  brute-force-temp-ban: "&cYou have failed too many times. Try again in %crafterslogin_minutes% minutes."
-  brute-force-perm-ban: "&cYour IP has been permanently blocked due to multiple failed attempts."
-  captcha-title: "&8Anti-Bot Verification"
-  captcha-item-name: "&a&lCLICK HERE!"
-  captcha-passed: "&aVerification complete. You may now login or register."
-  captcha-failed: "&cVerification failed. Please try again."
-
-admin:
-  no-console: "&cThis command can only be run by a player."
-  no-permission: "&cYou do not have permission to use this command."
-  player-only: "&cThis command can only be run by a player."
-  player-not-found: "&cNo account found for player &e%player_name%&c."
-  player-not-online: "&cPlayer &e%player_name% &cis not online."
-  error: "&cA database error occurred. Please contact an administrator."
-
-  # /cl reload
-  reload: "&aConfiguration reloaded successfully."
-
-  # /cl version
-  version-info: "&aCraftersLogin &ev%version% &a— by xUnknowns."
-
-  # /cl info
-  usage:
-    info: "&cUsage: /crafterslogin info <player>"
-    forcelogin: "&cUsage: /crafterslogin forcelogin <player>"
-    forcelogout: "&cUsage: /crafterslogin forcelogout <player>"
-    changepass: "&cUsage: /crafterslogin changepass <player> <newpassword>"
-    unregister: "&cUsage: /crafterslogin unregister <player>"
-    delete: "&cUsage: /crafterslogin delete <player>"
-    dupeip: "&cUsage: /crafterslogin dupeip <player>"
-    purge: "&cUsage: /crafterslogin purge <days>"
-    migratedb: "&cUsage: /crafterslogin migratedb [status]"
-
-  info:
-    header: "&8&m--- &r&bAccount Info: &e%player_name% &8&m---"
-    registered: "&7Registered: &a%crafterslogin_registered%"
-    last-login: "&7Last Login: &a%crafterslogin_last_seen%"
-    ip: "&7Last IP: &a%crafterslogin_last_ip%"
-    premium: "&7Premium: &a%crafterslogin_premium%"
-    2fa: "&72FA Enabled: &a%crafterslogin_2fa_enabled%"
-    footer: "&8&m----------------------"
-
-  # /cl accounts
-  accounts-count: "&7Total registered accounts: &a%crafterslogin_count%"
-  accounts-premium-count: "&7Total premium registered accounts: &a%crafterslogin_count%"
-  dupeip-none: "&aNo duplicate accounts found for this IP."
-  dupeip-found: "&eAccounts sharing the same IP:"
-  dupeip-header: "&8&m--- &r&eDuplicate IP check for &b%crafterslogin_ip% &8&m---"
-  dupeip-entry: "&7 - &a%player_name% &7| Registered: &a%crafterslogin_date%"
-  no-session: "&cNo active session for this player."
-  accounts-none: "&cNo accounts found."
-  accounts-found: "&eFound accounts:"
-
-  # /cl forcelogin & forcelogout
-  force-login-success: "&aSuccessfully force-logged in &e%player_name%&a."
-  force-logout-success: "&aSuccessfully force-logged out &e%player_name%&a."
-
-  # /cl changepass
-  changepass-success: "&aPassword changed successfully for &e%player_name%&a."
-  kick:
-    password-changed: "&cAn administrator has changed your password. Please reconnect and use your new password."
-    unregistered: "&cAn administrator has unregistered your account. You may re-register on reconnect."
-
-  # /cl unregister
-  unregister-success: "&aAccount &e%player_name% &ahas been successfully unregistered."
-
-  # /cl delete
-  delete-warning: "&cDeleting permanent data. This action cannot be undone."
-  delete-success: "&aAccount &e%player_name% &apermanently deleted from the database."
-
-  # /cl purge
-  purge-success: "&aPurged &a%crafterslogin_count% &ainactive accounts older than &e%crafterslogin_days% &adays."
-
-  # /cl migratedb
-  migratedb:
-    op-only: "&cOnly server operators can use this command."
-    started: "&eDatabase migration started. Please wait..."
-    success: "&aMigration complete! &e%crafterslogin_accounts% &aaccounts and &e%crafterslogin_sessions% &asessions migrated from &b%crafterslogin_source% &ato &b%crafterslogin_target%&a."
-    failed: "&cMigration failed: &e%crafterslogin_error%"
-    status:
-      header: "&8&m--- &r&eMigration Status &8&m---"
-      accounts: "&7Accounts in target (%crafterslogin_target%): &a%crafterslogin_count%"
-      sessions: "&7Sessions in target: &a%crafterslogin_count%"
-      empty: "&aTarget database is empty. Safe to migrate."
-      not-empty: "&eTarget database already has data. Migration will merge."
-
-  # Admin help menu lines
-  title: "&8&m======== &r&aCraftersLogin Admin &8&m========"
-  help:
-    reload: "&e/cl reload &7- Reload the plugin configuration"
-    version: "&e/cl version &7- Display the current plugin version"
-    info: "&e/cl info <player> &7- View account details"
-    accounts: "&e/cl accounts &7- Count registered accounts"
-    forcelogin: "&e/cl forcelogin <player> &7- Force a player to log in"
-    forcelogout: "&e/cl forcelogout <player> &7- Force a player to log out"
-    changepass: "&e/cl changepass <player> <newpass> &7- Change a player's password"
-    unregister: "&e/cl unregister <player> &7- Remove a player's account"
-    delete: "&e/cl delete <player> &7- Permanently delete an account"
-    dupeip: "&e/cl dupeip <player> &7- Check for duplicate IP accounts"
-    purge: "&e/cl purge <days> &7- Remove inactive accounts"
-    spawn: "&e/cl spawn <set|unset|teleport|list> [type] &7- Manage spawn points"
-    migratedb: "&e/cl migratedb [status] &7- Migrate the database"
-    import: "&e/cl import <plugin> <jdbc> &7- Import from AuthMe/nLogin"
+  password-too-short: "&cPassword must be at least &f%crafterslogin_min_length% &ccharacters long."
+  password-needs-number: "&cPassword must contain at least one number."
+  password-needs-special: "&cPassword must contain at least one special character."
+  password-matches-username: "&cPassword cannot be the same as your username."
+  hibp-pwned: "&cThis password has appeared in a public data breach. Please choose a stronger password."
+  brute-force-perm-ban: "&cYour IP has been permanently blocked due to repeated failed login attempts."
+  brute-force-temp-ban: "&cToo many failed attempts. Try again in &f%crafterslogin_minutes% &cminute(s)."
+  captcha-title: "&8Verification — Click the Emerald"
+  captcha-item-name: "&aClick me to verify"
+  captcha-passed: "&aVerification passed! You may now authenticate."
+  captcha-failed: "&cWrong tile! Please try again."
+  ip-country-blocked: "&cConnections from your country are blocked for staff accounts."
+  ip-strict-blocked: "&cYour IP does not match your registered staff security IP."
 
 spawn:
-  set-success: "&aSpawn point '&e%crafterslogin_spawn_type%&a' has been set at your current location."
-  unset-success: "&aSpawn point '&e%crafterslogin_spawn_type%&a' has been removed."
-  teleport-success: "&aTeleported to the '&e%crafterslogin_spawn_type%&a' spawn point."
-  not-found: "&cSpawn point '&e%crafterslogin_spawn_type%&c' is not configured."
-  invalid-type: "&cInvalid spawn type. Valid types: &eauth, firstjoin, join, register, respawn"
-  list-header: "&8&m--- &r&eConfigured Spawn Points &8&m---"
-  list-format: "&7 - &b%crafterslogin_spawn_type% &8| %crafterslogin_description% &8| Status: %crafterslogin_status%"
+  list-header: "&8&m=====&r &bCraftersLogin Spawns &8&m====="
+  list-format: "&7- &e%crafterslogin_spawn_type% &8(&7%crafterslogin_description%&8): %crafterslogin_status%"
+  invalid-type: "&cInvalid spawn type. Valid: AUTH, FIRST_JOIN, JOIN, RESPAWN."
+  set-success: "&aSpawn &f%crafterslogin_spawn_type% &aset to your current location."
+  unset-success: "&eSpawn &f%crafterslogin_spawn_type% &ehas been removed."
+  not-found: "&cSpawn &f%crafterslogin_spawn_type% &cis not configured."
+  teleport-success: "&aTeleported to &f%crafterslogin_spawn_type% &aspawn."
+
+admin:
+  no-permission: "&cYou do not have permission to use this command."
+  no-console: "&cOnly players can run this command."
+  player-only: "&cOnly players can run this command."
+  error: "&cAn error occurred while executing that command."
+  reload: "&aConfiguration, messages, and CraftersSentinel settings reloaded."
+  version-info: "&bCraftersLogin &fv%crafterslogin_version% &7(Rust Core via CraftersGate)"
+  player-not-found: "&cPlayer &f%player_name% &cwas not found in the database."
+  player-not-online: "&cPlayer &f%player_name% &cis not currently online."
+  force-login-success: "&aForced login for &f%player_name%&a."
+  force-logout-success: "&eForced logout for &f%player_name%&e."
+  changepass-success: "&aUpdated password for &f%player_name%&a."
+  unregister-success: "&aUnregistered account &f%player_name%&a."
+  delete-warning: "&eDeleting account permanently..."
+  accounts-count: "&aTotal registered accounts: &f%crafterslogin_count%"
+  accounts-premium-count: "&aTotal premium registered accounts: &f%crafterslogin_count%"
+  dupeip-header: "&eAccounts sharing IP &f%crafterslogin_ip%&e:"
+  dupeip-entry: "&7- &b%player_name% &8(registered %crafterslogin_date%)"
+  purge-success: "&aPurged &f%crafterslogin_count% &ainactive accounts older than &f%crafterslogin_days% &adays."
+  serverid:
+    console: "&aServer ID (CraftersSentinel): &f&l%crafterslogin_server_id%"
+    player-header: "&8&m----------------------------------------"
+    player-value: "&aServer ID: &f&l%crafterslogin_server_id% &7(Click to copy)"
+    player-hover: "&aClick to copy &f%crafterslogin_server_id% &ato your clipboard"
+    player-footer: "&8&m----------------------------------------"
+    unavailable: "&cServer ID is unavailable because the Rust store is offline."
+  title: "&8&m======&r &bCraftersLogin Admin &8&m======"
+  help:
+    reload: "&7/cl reload &f- Reload configs and CraftersSentinel Bridge"
+    version: "&7/cl version &f- Show plugin version"
+    info: "&7/cl info <player> &f- View account details"
+    accounts: "&7/cl accounts &f- View total account counts"
+    forcelogin: "&7/cl forcelogin <player> &f- Force authenticate a player"
+    forcelogout: "&7/cl forcelogout <player> &f- Force log out a player"
+    changepass: "&7/cl changepass <player> <newPass> &f- Change player password"
+    unregister: "&7/cl unregister <player> &f- Delete player account"
+    delete: "&7/cl delete <player> &f- Delete player account"
+    dupeip: "&7/cl dupeip <player|ip> &f- Check alt accounts on an IP"
+    purge: "&7/cl purge <days> &f- Purge inactive accounts"
+    spawn: "&7/cl spawn <set|unset|teleport|list> [type] &f- Manage spawns"
+    migratedb: "&7/cl migratedb [status] &f- Migrate database"
+    import: "&7/cl import <authme|nlogin> <jdbc> [user] [pass] &f- Import accounts"
+    serverid: "&7/serverid &f- Display & copy the 8-character CraftersSentinel Server ID"
+  usage:
+    info: "&cUsage: /cl info <player>"
+    forcelogin: "&cUsage: /cl forcelogin <player>"
+    forcelogout: "&cUsage: /cl forcelogout <player>"
+    changepass: "&cUsage: /cl changepass <player> <newPassword>"
+    unregister: "&cUsage: /cl unregister <player>"
+    delete: "&cUsage: /cl delete <player>"
+    dupeip: "&cUsage: /cl dupeip <player|ip>"
+    purge: "&cUsage: /cl purge <days>"
+    migratedb: "&cUsage: /cl migratedb [status]"
+  info:
+    header: "&8&m=====&r &bAccount: &f%player_name% &8&m====="
+    registered: "&7Registered: &f%crafterslogin_registered%"
+    last-login: "&7Last Seen: &f%crafterslogin_last_seen%"
+    ip: "&7Last IP: &f%crafterslogin_last_ip%"
+    premium: "&7Premium: &f%crafterslogin_premium%"
+    2fa: "&72FA Enabled: &f%crafterslogin_2fa_enabled%"
+    footer: "&8&m============================"
+  kick:
+    password-changed: "&cYour password was changed by an administrator. Please rejoin."
+    unregistered: "&cYour account was unregistered by an administrator."
+  migratedb:
+    op-only: "&cOnly server operators can use this command."
+    started: "&eStarting database migration... Do not stop the server until it finishes."
+    success: "&aDatabase migration completed. &7{source} -> {target} &8| &fAccounts: {accounts} &8| &fSessions: {sessions}"
+    failed: "&cDatabase migration failed: &f{error}"
+    status:
+      header: "&eMigration target status: &7{source} -> {target}"
+      accounts: "&eTarget accounts: &f{count}"
+      sessions: "&eTarget sessions: &f{count}"
+      empty: "&aTarget database is empty and ready for migration."
+      not-empty: "&cTarget database already contains data. Migration blocked for safety."

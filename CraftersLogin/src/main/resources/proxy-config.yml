@@ -1,9 +1,21 @@
 # =============================================================================
-# CRAFTERS LOGIN — Proxy Configuration (v3.0)
-# Install this plugin on: Velocity / BungeeCord / Waterfall
+# CRAFTERS LOGIN — Proxy Configuration (v3.1)
+# Install this plugin on: Velocity / BungeeCord / Waterfall (with CraftersGate)
 # =============================================================================
 
-config-version: 1
+config-version: 2
+
+telemetry:
+  enabled: true
+
+database:
+  type: "SQLITE" # SQLITE (local database.db) or MYSQL (shared cluster)
+  host: "127.0.0.1"
+  port: 3306
+  database: "crafterslogin"
+  username: "root"
+  password: ""
+  useSSL: false
 
 # General proxy settings
 proxy:

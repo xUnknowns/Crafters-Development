@@ -1,5 +1,14 @@
 # CraftersGate Changelog
 
+## [2.6] - 2026-12-25
+
+### CraftersLogin Native Persistence, Security & Server Identity Core
+- Updated **CraftersGate** to **v2.6** while preserving full protocol v1 backward compatibility with **CraftersStaff** and **CraftersBan**.
+- Added dedicated native SQLite and MySQL persistence support for **CraftersLogin** (`crafterslogin_accounts`, `crafterslogin_sessions`, `crafterslogin_meta`, and `premium_users`), replacing legacy JVM connection pools and drivers cleanly.
+- Added atomic, database-persisted unique **8-character Server Identity** generation for **CraftersSentinel** synchronization across standalone servers and shared proxy databases without storing secrets in YAML files.
+- Added native in-memory brute-force attempt tracking, temporary/permanent IP lockouts, and password complexity validation rules inside the Rust core.
+- Activated consolidated telemetry heartbeat reporting for **CraftersLogin** alongside **CraftersStaff** and **CraftersBan**.
+
 ## [2.5] - 2026-12-24
 
 ### Compatibility, Proxy Auto-Fallback & Platform Hardening

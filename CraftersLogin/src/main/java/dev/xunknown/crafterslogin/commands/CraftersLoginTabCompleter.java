@@ -14,7 +14,7 @@ import java.util.stream.Collectors;
 public class CraftersLoginTabCompleter implements TabCompleter {
     private final List<String> subCommands = Arrays.asList(
         "help", "reload", "version", "info", "accounts", "forcelogin", "forcelogout",
-        "changepass", "unregister", "delete", "dupeip", "purge", "spawn", "migratedb", "import", "pair"
+        "changepass", "unregister", "delete", "dupeip", "purge", "spawn", "migratedb", "import", "serverid"
     );
     private final List<String> spawnSubCommands = Arrays.asList(
         "set", "unset", "teleport", "list"
@@ -29,7 +29,7 @@ public class CraftersLoginTabCompleter implements TabCompleter {
 
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
-        if (!sender.hasPermission("crafterslogin.admin")) {
+        if (!sender.isOp() && !sender.hasPermission("crafterslogin.admin")) {
             return new ArrayList<>();
         }
 

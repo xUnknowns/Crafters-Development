@@ -107,4 +107,31 @@ public final class GateRuntime implements CraftersGateApi, GateTransport {
                     .encode();
         }
     }
+
+    /**
+     * Class-loader neutral dispatch entry point that evaluates the envelope and applies any
+     * returned CraftersGate-owned effects (such as {@code AuthSessionGuard} state updates).
+     */
+    public byte[] dispatchBytes(byte[] request) {
+        if (!isNativeLoaded()) {
+            return GateDecision.cancel(0L, "gate.error.native_not_loaded").encode();
+        }
+        if (request == null || request.length == 0
+                || request.length > com.craftersgate.api.wire.GateWire.MAX_MESSAGE_BYTES) {
+            return GateDecision.cancel(0L, "gate.error.invalid_request").encode();
+        }
+        GateEnvelope envelope;
+        try {
+            envelope = GateEnvelope.decode(request);
+        } catch (GateCodecException failure) {
+            return GateDecision.cancel(0L, "gate.error.malformed_envelope: " + failure.getMessage())
+                    .encode();
+        }
+        try {
+            return dispatch(envelope).encode();
+        } catch (RuntimeException failure) {
+            return GateDecision.cancel(envelope.seq(), "gate.error.core_failure: " + failure.getMessage())
+                    .encode();
+        }
+    }
 }

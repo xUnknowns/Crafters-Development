@@ -1,51 +1,29 @@
 package dev.xunknown.crafterslogin.database;
 
 import dev.xunknown.crafterslogin.CraftersLogin;
+import dev.xunknown.crafterslogin.gate.LoginGate;
+import dev.xunknown.crafterslogin.gate.RustAuthRepository;
 
 /**
- * Factory for creating database instances based on configuration.
- * Supports H2 (local) and MySQL (external/shared) databases.
+ * Factory creating the CraftersGate Rust-backed {@link DatabaseManager}.
  */
-public class DatabaseFactory {
+public final class DatabaseFactory {
 
-    /**
-     * Creates and returns the appropriate DatabaseManager based on config.
-     * 
-     * @param plugin The plugin instance
-     * @return DatabaseManager instance (H2 or MySQL)
-     * @throws Exception if database type is invalid or connection fails
-     */
-    public static DatabaseManager createDatabase(CraftersLogin plugin) throws Exception {
-        String type = plugin.getConfig().getString("database.type", "h2").toLowerCase().trim();
+    private DatabaseFactory() {}
 
-        switch (type) {
-            case "mysql":
-                plugin.getLogger().info("[Database] Using MySQL (external/shared mode)");
-                return new MySQLDatabase(plugin);
-            case "h2":
-            default:
-                plugin.getLogger().info("[Database] Using H2 (local mode)");
-                return new H2Database(plugin);
-        }
+    public static RustAuthRepository createDatabase(CraftersLogin plugin, LoginGate gate) {
+        String rawType = plugin.getConfig().getString("database.type", "SQLITE").trim().toUpperCase();
+        String label = ("MYSQL".equals(rawType) || "MARIADB".equals(rawType)) ? "MySQL (Rust)" : "SQLite (Rust)";
+        plugin.getLogger().info("[Database] Initializing " + label + " via CraftersGate native core...");
+        return new RustAuthRepository(gate, plugin.getConfig(), plugin.getDataFolder().toPath());
     }
-    
-    /**
-     * Checks if the configured database type is MySQL (shared mode)
-     * 
-     * @param plugin The plugin instance
-     * @return true if using MySQL, false if using H2
-     */
+
     public static boolean isMySQL(CraftersLogin plugin) {
-        return "mysql".equalsIgnoreCase(plugin.getConfig().getString("database.type", "h2"));
+        String type = plugin.getConfig().getString("database.type", "SQLITE").trim();
+        return "mysql".equalsIgnoreCase(type) || "mariadb".equalsIgnoreCase(type);
     }
-    
-    /**
-     * Checks if the configured database type is H2 (local mode)
-     * 
-     * @param plugin The plugin instance
-     * @return true if using H2, false if using MySQL
-     */
-    public static boolean isH2(CraftersLogin plugin) {
+
+    public static boolean isSqlite(CraftersLogin plugin) {
         return !isMySQL(plugin);
     }
 }

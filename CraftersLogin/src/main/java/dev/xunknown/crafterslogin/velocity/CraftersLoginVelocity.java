@@ -6,6 +6,8 @@ import com.velocitypowered.api.event.connection.DisconnectEvent;
 import com.velocitypowered.api.event.connection.LoginEvent;
 import com.velocitypowered.api.event.player.ServerConnectedEvent;
 import com.velocitypowered.api.event.proxy.ProxyInitializeEvent;
+import com.velocitypowered.api.event.proxy.ProxyShutdownEvent;
+import com.velocitypowered.api.plugin.Dependency;
 import com.velocitypowered.api.plugin.Plugin;
 import com.velocitypowered.api.plugin.annotation.DataDirectory;
 import com.velocitypowered.api.proxy.Player;
@@ -14,6 +16,7 @@ import com.velocitypowered.api.proxy.ServerConnection;
 import com.velocitypowered.api.proxy.messages.ChannelIdentifier;
 import com.velocitypowered.api.proxy.messages.MinecraftChannelIdentifier;
 import com.velocitypowered.api.proxy.server.RegisteredServer;
+import com.velocitypowered.api.scheduler.ScheduledTask;
 import org.slf4j.Logger;
 import org.yaml.snakeyaml.Yaml;
 
@@ -28,9 +31,18 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 
-@Plugin(id = "crafterslogin", name = "CraftersLogin", version = "2.1", authors = {"xUnknown"})
+@Plugin(
+    id = "crafterslogin",
+    name = "CraftersLogin",
+    version = "3.1",
+    authors = {"Crafters Development"},
+    dependencies = {@Dependency(id = "craftersgate")}
+)
 public class CraftersLoginVelocity {
+    private static final String VERSION = "3.1";
+
     private final ProxyServer server;
     private final Logger logger;
     private final Path dataDirectory;
@@ -39,11 +51,13 @@ public class CraftersLoginVelocity {
 
     private Map<String, Object> config;
     private Map<String, Object> messages;
+    private ProxyRustLoginBridge rustBridge;
     private VelocityDatabase database;
     private MojangAPI mojangAPI;
     private PremiumManager premiumManager;
     private PremiumCacheManager cacheManager;
-    private Map<UUID, Boolean> authenticatedPlayers = new HashMap<>();
+    private ScheduledTask telemetryTask;
+    private final Map<UUID, Boolean> authenticatedPlayers = new HashMap<>();
 
     @Inject
     public CraftersLoginVelocity(ProxyServer server, Logger logger, @DataDirectory Path dataDirectory) {
@@ -56,73 +70,84 @@ public class CraftersLoginVelocity {
 
     @Subscribe
     public void onInitialize(ProxyInitializeEvent event) {
-        logger.info("CraftersLogin v2.1 [VELOCITY MODE] - Initializing...");
+        logger.info("CraftersLogin v{} [VELOCITY MODE] - Initializing...", VERSION);
 
-        // Create data directory if not exists
+        ClassLoader gateLoader = server.getPluginManager()
+                .getPlugin("craftersgate")
+                .flatMap(container -> container.getInstance())
+                .map(instance -> instance.getClass().getClassLoader())
+                .orElse(null);
+        if (gateLoader == null) {
+            logger.error("[CraftersLogin] CraftersGate is required on Velocity to run CraftersLogin.");
+            return;
+        }
+
+        rustBridge = ProxyRustLoginBridge.connect(gateLoader, logger::info, logger::error);
+        if (rustBridge == null) {
+            logger.error("[CraftersLogin] Failed to connect CraftersGate native core on Velocity.");
+            return;
+        }
+
         File dir = dataDirectory.toFile();
         if (!dir.exists()) {
             dir.mkdirs();
         }
 
-        // Load/create proxy-config.yml
         loadConfig();
-
-        // Load/create messages-proxy.yml
         loadMessages();
 
-        // Initialize MySQL database (shared with Spigot)
+        mojangAPI = new MojangAPI();
+        cacheManager = new PremiumCacheManager();
         initDatabase();
 
-        // Initialize in-memory cache for premium players
-        cacheManager = new PremiumCacheManager();
-
-        // Initialize Mojang API with caching
-        mojangAPI = new MojangAPI();
-
-        // Initialize Premium Manager (for MySQL shared DB) - only if database connected
         if (database != null && database.isConnected()) {
             premiumManager = new PremiumManager(database, mojangAPI, logger);
-            premiumManager.createTable();
-            logger.info("[Premium] Database connected - premium system active");
+            logger.info("[Premium] Rust store connected - premium system active");
         } else {
-            logger.warn("[Premium] No database connection - premium features disabled");
-            logger.warn("[Premium] Configure MySQL in config.yml to enable premium auto-login");
+            logger.warn("[Premium] Rust store offline - premium features disabled");
             premiumManager = null;
         }
 
-        // Register listeners
-        // 1. PremiumLoginListener - handles login logic and forces online-mode
-        server.getEventManager().register(this, new PremiumLoginListener(premiumManager, cacheManager, mojangAPI, logger, premiumChannel, messages));
+        rustBridge.reportTelemetryConfig(VERSION, isTelemetryEnabled());
+        telemetryTask = server.getScheduler()
+                .buildTask(this, () -> rustBridge.reportTelemetryStatus(VERSION, true, isTelemetryEnabled()))
+                .repeat(5, TimeUnit.MINUTES)
+                .schedule();
 
-        // 2. SpigotMessageListener - receives enable/disable messages from Spigot and backend verification pings
+        server.getEventManager().register(this, new PremiumLoginListener(premiumManager, cacheManager, mojangAPI, logger, premiumChannel, messages));
         server.getEventManager().register(this, new SpigotMessageListener(server, cacheManager, premiumManager, logger, premiumChannel, verifyChannel));
 
-        // Register plugin messaging channels
         server.getChannelRegistrar().register(premiumChannel);
         server.getChannelRegistrar().register(verifyChannel);
 
-        logger.info("CraftersLogin [VELOCITY] enabled successfully!");
-        logger.info("[Channel] Registered outgoing channels:");
-        logger.info("[Channel]  - premiumChannel: (ID: {})", premiumChannel.getId());
-        logger.info("[Channel]  - verifyChannel: (ID: {})", verifyChannel.getId());
-        logger.info("[Premium] Auto-login system active. Use /premium in Spigot to enable.");
+        logger.info("CraftersLogin v{} [VELOCITY] enabled successfully!", VERSION);
+    }
+
+    @Subscribe
+    public void onShutdown(ProxyShutdownEvent event) {
+        if (telemetryTask != null) {
+            telemetryTask.cancel();
+            telemetryTask = null;
+        }
+        if (rustBridge != null) {
+            rustBridge.reportTelemetryStatus(VERSION, true, false);
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private boolean isTelemetryEnabled() {
+        if (config != null && config.get("telemetry") instanceof Map<?, ?> map) {
+            Object val = ((Map<String, Object>) map).get("enabled");
+            if (val != null) return Boolean.parseBoolean(val.toString());
+        }
+        return true;
     }
 
     private void initDatabase() {
-        try {
-            // Create database using factory (H2 or MySQL based on config)
-            this.database = VelocityDatabaseFactory.createDatabase(config, dataDirectory, logger);
-
-            this.premiumManager = new PremiumManager(database, mojangAPI, logger);
-            this.cacheManager = new PremiumCacheManager();
-
-            String dbType = VelocityDatabaseFactory.isMySQL(config) ? "MySQL" : "H2";
-            logger.info("[Premium] Database initialized (" + dbType + " mode)");
-        } catch (Exception e) {
-            logger.error("[Premium] Failed to initialize database: " + e.getMessage());
-            logger.warn("[Premium] No database connection - premium features disabled");
-            logger.warn("[Premium] Check database configuration in proxy-config.yml");
-        }
+        database = VelocityDatabaseFactory.createDatabase(rustBridge, config, dataDirectory);
+        cacheManager = new PremiumCacheManager();
+        String dbType = VelocityDatabaseFactory.isMySQL(config) ? "MySQL (Rust)" : "SQLite (Rust)";
+        logger.info("[Premium] Database initialized ({})", dbType);
     }
 
 

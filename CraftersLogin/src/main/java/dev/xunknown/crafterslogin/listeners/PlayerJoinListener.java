@@ -51,10 +51,21 @@ public class PlayerJoinListener implements Listener {
     public void onPlayerJoin(PlayerJoinEvent event) {
         Player player = event.getPlayer();
 
+        if (plugin.getSentinelBridge() != null) {
+            plugin.getSentinelBridge().recordPlayerJoin(player);
+        }
+
         // Check bypass permission first
         if (player.hasPermission("crafterslogin.bypass")) {
             plugin.setAuthenticated(player.getUniqueId(), true);
+            if (plugin.getSentinelBridge() != null) {
+                plugin.getSentinelBridge().emitPlayerJoin(player);
+            }
             return;
+        }
+
+        if (plugin.getSentinelBridge() != null) {
+            plugin.getSentinelBridge().emitPlayerJoin(player);
         }
 
         String ip = player.getAddress().getAddress().getHostAddress();
@@ -144,6 +155,9 @@ public class PlayerJoinListener implements Listener {
                         spawnManager.teleportToSpawn(player, dev.xunknown.crafterslogin.models.SpawnType.JOIN);
                     }
                     player.sendMessage(messages.getMessageNoPrefix("premium.auto-login"));
+                    if (plugin.getSentinelBridge() != null) {
+                        plugin.getSentinelBridge().emitAuthUpdate(player, true);
+                    }
                     Bukkit.getPluginManager().callEvent(
                         new dev.xunknown.crafterslogin.api.events.PlayerLoginSuccessEvent(player, true));
                 });
@@ -163,6 +177,9 @@ public class PlayerJoinListener implements Listener {
                 plugin.setAuthenticated(player.getUniqueId(), true);
                 plugin.clearPremiumAuthenticationByName(player.getName());
                 player.sendMessage(messages.getMessageNoPrefix("premium.auto-login"));
+                if (plugin.getSentinelBridge() != null) {
+                    plugin.getSentinelBridge().emitAuthUpdate(player, true);
+                }
                 // Fire success event so SynergyRestoreListener can restore StaffMode/Vanish
                 Bukkit.getPluginManager().callEvent(
                     new dev.xunknown.crafterslogin.api.events.PlayerLoginSuccessEvent(player, true));
@@ -193,6 +210,9 @@ public class PlayerJoinListener implements Listener {
                                 sessionManager.createSession(player.getUniqueId(), ip);
                                 plugin.setAuthenticated(player.getUniqueId(), true);
                                 plugin.getStaffSecurityManager().checkStaffSecurity(player, account, ip);
+                                if (plugin.getSentinelBridge() != null) {
+                                    plugin.getSentinelBridge().emitAuthUpdate(player, true);
+                                }
                                 Bukkit.getPluginManager().callEvent(new dev.xunknown.crafterslogin.api.events.PlayerLoginSuccessEvent(player, true));
                                 player.sendMessage(messages.getMessageNoPrefix("premium.auto-login"));
                             });

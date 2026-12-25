@@ -23,6 +23,7 @@ use jni::sys::{jboolean, jbyteArray, jint, jstring};
 use jni::JNIEnv;
 
 use gate_protocol::ban::{self, punishment_type, BanQueryCache, BanState, PunishmentSnapshot};
+use gate_protocol::login::{self, LoginState};
 use gate_protocol::records;
 use gate_protocol::staff::{self, StaffState};
 use gate_protocol::wire::{Arg, Decision, Effect, Envelope};
@@ -102,6 +103,12 @@ fn ban_state() -> &'static Mutex<BanState> {
     STATE.get_or_init(|| Mutex::new(BanState::default()))
 }
 
+/// State owned by the CraftersLogin domain (brute-force tracking).
+fn login_state() -> &'static Mutex<LoginState> {
+    static STATE: OnceLock<Mutex<LoginState>> = OnceLock::new();
+    STATE.get_or_init(|| Mutex::new(LoginState::default()))
+}
+
 /// Runtime and pool of the records domain (CraftersStaff).
 ///
 /// The runtime is built once, on first use, and never dropped: a JVM thread can be inside
@@ -140,6 +147,24 @@ fn ban_store_slot() -> &'static Mutex<StoreSlot> {
             .enable_all()
             .build()
             .expect("the ban store runtime must start");
+        Mutex::new(StoreSlot {
+            runtime,
+            store: None,
+        })
+    })
+}
+
+/// Dedicated runtime and SQL pool for the CraftersLogin domain so it stays isolated from
+/// CraftersStaff and CraftersBan credentials.
+fn login_store_slot() -> &'static Mutex<StoreSlot> {
+    static LOGIN_SLOT: OnceLock<Mutex<StoreSlot>> = OnceLock::new();
+    LOGIN_SLOT.get_or_init(|| {
+        let runtime = tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(2)
+            .thread_name("craftersgate-login-store")
+            .enable_all()
+            .build()
+            .expect("the login store runtime must start");
         Mutex::new(StoreSlot {
             runtime,
             store: None,
@@ -243,6 +268,71 @@ fn configure_ban_store(envelope: &Envelope) -> Decision {
             Decision::deny(seq, error.code())
                 .with_effect(ban::failure(error.code(), &error.to_string()))
         }
+    }
+}
+
+/// Opens or reconnects CraftersLogin's dedicated database pool.
+fn configure_login_store(envelope: &Envelope) -> Decision {
+    let seq = envelope.seq;
+    let config = match StoreConfig::from_args(&envelope.args) {
+        Ok(config) => config,
+        Err(error) => {
+            return Decision::deny(seq, error.code())
+                .with_effect(login::failure(error.code(), &error.to_string()));
+        }
+    };
+
+    let mut slot = login_store_slot()
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let outcome = slot.runtime.block_on(async {
+        let store = Store::connect(&config).await?;
+        store.migrate().await?;
+        gate_store::login::ensure_upgrade_columns(&store).await;
+        Ok::<Store, StoreError>(store)
+    });
+
+    match outcome {
+        Ok(store) => {
+            let backend = store.backend();
+            slot.store = Some(store);
+            Decision::allow(seq)
+                .with_effect(login::ack(backend.code(), &config.describe()))
+                .with_effect(login::notice("login.store-ready", &config.describe()))
+        }
+        Err(error) => {
+            slot.store = None;
+            Decision::deny(seq, error.code())
+                .with_effect(login::failure(error.code(), &error.to_string()))
+        }
+    }
+}
+
+/// Evaluates one CraftersLogin database envelope against CraftersLogin's dedicated SQL pool.
+fn handle_login_store(envelope: &Envelope) -> Decision {
+    if envelope.kind == login::event::STORE_CONFIG {
+        return configure_login_store(envelope);
+    }
+
+    let (handle, store) = {
+        let slot = login_store_slot()
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        (slot.runtime.handle().clone(), slot.store.clone())
+    };
+
+    let Some(store) = store else {
+        return Decision::deny(envelope.seq, "login.store-offline").with_effect(login::failure(
+            "login.store-offline",
+            "the CraftersLogin database has not been configured yet",
+        ));
+    };
+
+    match catch_unwind(AssertUnwindSafe(|| {
+        handle.block_on(async { gate_store::login::handle(&store, envelope).await })
+    })) {
+        Ok(decision) => decision,
+        Err(_) => core_failure("panic in the login store pass"),
     }
 }
 
@@ -613,6 +703,36 @@ fn route(envelope: &Envelope) -> Decision {
 
     if ban::is_store_kind(envelope.kind) {
         return handle_ban_store(envelope);
+    }
+
+    if login::is_store_kind(envelope.kind) {
+        return handle_login_store(envelope);
+    }
+
+    if envelope.kind == login::event::CONFIG {
+        let version = envelope
+            .args
+            .first()
+            .and_then(Arg::as_text)
+            .unwrap_or("3.1");
+        let telemetry_enabled = !matches!(envelope.args.get(1), Some(Arg::Int(0)));
+        telemetry::report_satellite("CraftersLogin", true, telemetry_enabled, version);
+        return Decision::allow(envelope.seq);
+    }
+
+    if login::is_state_kind(envelope.kind) {
+        let mut guard = login_state()
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let mut working = guard.clone();
+
+        return match catch_unwind(AssertUnwindSafe(|| login::handle(&mut working, envelope))) {
+            Ok(decision) => {
+                *guard = working;
+                decision
+            }
+            Err(_) => core_failure("panic in the login pass"),
+        };
     }
 
     if envelope.kind == ban::event::EVALUATE_EXTERNAL_FORM {

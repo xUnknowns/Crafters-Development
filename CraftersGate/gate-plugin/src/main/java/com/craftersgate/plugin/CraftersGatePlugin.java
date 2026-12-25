@@ -10,6 +10,7 @@ import com.craftersgate.plugin.actuator.GateEffectRegistry;
 import com.craftersgate.plugin.actuator.GateMessages;
 import com.craftersgate.plugin.actuator.GateThreads;
 import com.craftersgate.plugin.actuator.effects.NoticeEffectHandler;
+import com.craftersgate.plugin.auth.AuthSessionGuard;
 import com.craftersgate.plugin.bus.BackendBus;
 import com.craftersgate.plugin.bus.BackendObservers;
 import com.craftersgate.plugin.bus.StaffCommandBridge;
@@ -43,12 +44,13 @@ import java.nio.file.Path;
 public final class CraftersGatePlugin extends JavaPlugin {
 
     /** Must match {@code project.version}; the banner prints this, not the descriptor. */
-    public static final String VERSION = "2.5";
+    public static final String VERSION = "2.6";
 
     private GatePlatform platform = GatePlatform.UNSUPPORTED;
     private BackendPlatform backendPlatform;
     private boolean nativeReady;
     private GateActuator actuator;
+    private AuthSessionGuard authGuard;
     /** Staged binary, kept only so the startup block can name the file it mapped. */
     private Path library;
     /** Start of {@link #onLoad()}, so the Ready row measures the whole boot. */
@@ -155,6 +157,8 @@ public final class CraftersGatePlugin extends JavaPlugin {
         // The only effect CraftersGate can apply on its own. Satellites add theirs through
         // CraftersGateApi#registerEffect once they have their own message files.
         built.registerEffect(new NoticeEffectHandler(messages));
+        authGuard = AuthSessionGuard.install(this);
+        built.registerEffect(authGuard);
         actuator = built;
 
         GateRuntime runtime = new GateRuntime(platform, actuator);
@@ -189,7 +193,7 @@ public final class CraftersGatePlugin extends JavaPlugin {
         if (getServer().getPluginManager().getPlugin("CraftersStaff") != null) {
             return "&aStandalone &7- CraftersStaff is local, proxy bus off";
         }
-        BackendBus bus = BackendBus.install(this, actuator);
+        BackendBus bus = BackendBus.install(this, actuator, authGuard);
         BackendObservers.install(this, bus);
         // The satellite lives on the proxy, so the commands it completes are replayed here.
         StaffCommandBridge.install(this);

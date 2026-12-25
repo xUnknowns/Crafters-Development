@@ -1,105 +1,86 @@
 package dev.xunknown.crafterslogin.managers;
 
+import com.craftersgate.api.wire.GateDecision;
 import dev.xunknown.crafterslogin.CraftersLogin;
-
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
+import dev.xunknown.crafterslogin.gate.LoginEnvelopes;
+import dev.xunknown.crafterslogin.gate.LoginGate;
 
 /**
- * BruteForceManager — Tracks failed login attempts per IP and applies dynamic temporary or permanent bans.
+ * BruteForceManager — Delegates per-IP failed login tracking and temporary/permanent lockouts
+ * to CraftersGate's native Rust core.
  */
 public class BruteForceManager {
 
     private final CraftersLogin plugin;
-    
-    // IP -> Failed attempts
-    private final Map<String, Integer> failedAttempts = new ConcurrentHashMap<>();
-    
-    // IP -> Ban expiration timestamp (Long.MAX_VALUE for perm ban)
-    private final Map<String, Long> bannedIps = new ConcurrentHashMap<>();
 
     public BruteForceManager(CraftersLogin plugin) {
         this.plugin = plugin;
     }
 
-    /**
-     * Checks if the IP is currently banned from logging in.
-     * @return The error message key to display, or null if allowed.
-     */
     public String checkIp(String ip) {
-        if (!plugin.getConfig().getBoolean("security.brute-force.enabled", true)) {
+        if (!plugin.getConfig().getBoolean("security.brute-force.enabled", true) || ip == null || ip.isBlank()) {
             return null;
         }
 
-        if (bannedIps.containsKey(ip)) {
-            long expireTime = bannedIps.get(ip);
-            if (System.currentTimeMillis() > expireTime) {
-                // Ban expired
-                bannedIps.remove(ip);
-                failedAttempts.remove(ip);
-                return null;
-            } else {
-                if (expireTime == Long.MAX_VALUE) {
-                    return "security.brute-force-perm-ban";
-                } else {
-                    return "security.brute-force-temp-ban";
-                }
-            }
+        LoginGate gate = plugin.getLoginGate();
+        if (gate == null) return null;
+
+        GateDecision decision = gate.send(LoginEnvelopes.bruteForceCheck(ip, System.currentTimeMillis()));
+        LoginEnvelopes.BruteForceStatus status = LoginEnvelopes.extractBruteForceStatus(decision);
+        if (!status.blocked()) {
+            return null;
         }
-        return null;
+        return status.permanent() ? "security.brute-force-perm-ban" : "security.brute-force-temp-ban";
     }
 
-    /**
-     * Checks if the IP has any failed attempts on record.
-     */
     public boolean hasFailedAttempts(String ip) {
-        return failedAttempts.getOrDefault(ip, 0) > 0;
+        if (ip == null || ip.isBlank()) return false;
+        LoginGate gate = plugin.getLoginGate();
+        if (gate == null) return false;
+
+        GateDecision decision = gate.send(LoginEnvelopes.bruteForceCheck(ip, System.currentTimeMillis()));
+        return LoginEnvelopes.extractBruteForceStatus(decision).failedAttempts() > 0;
     }
 
-    /**
-     * Records a failed login attempt for an IP.
-     */
     public void recordFailedAttempt(String ip) {
-        if (!plugin.getConfig().getBoolean("security.brute-force.enabled", true)) {
+        if (!plugin.getConfig().getBoolean("security.brute-force.enabled", true) || ip == null || ip.isBlank()) {
             return;
         }
-
-        int attempts = failedAttempts.getOrDefault(ip, 0) + 1;
-        failedAttempts.put(ip, attempts);
+        LoginGate gate = plugin.getLoginGate();
+        if (gate == null) return;
 
         int maxBeforeWarn = plugin.getConfig().getInt("security.brute-force.max-attempts-before-warning", 3);
         int tempBanMins = plugin.getConfig().getInt("security.brute-force.minutes-ban-after-5-fails", 5);
         boolean permBan = plugin.getConfig().getBoolean("security.brute-force.perm-ban-after-10-fails", true);
 
-        if (attempts >= 10 && permBan) {
-            bannedIps.put(ip, Long.MAX_VALUE);
-            plugin.getLogger().warning("[Security] IP " + ip + " permanently banned for brute force (10+ fails).");
-        } else if (attempts >= 5) {
-            long expire = System.currentTimeMillis() + (tempBanMins * 60L * 1000L);
-            bannedIps.put(ip, expire);
-            plugin.getLogger().warning("[Security] IP " + ip + " temporarily banned for " + tempBanMins + " mins (5+ fails).");
-        } else if (attempts >= maxBeforeWarn) {
-            plugin.getLogger().info("[Security] IP " + ip + " has failed " + attempts + " times.");
+        GateDecision decision = gate.send(LoginEnvelopes.bruteForceFail(
+                ip, System.currentTimeMillis(), maxBeforeWarn, tempBanMins, permBan));
+        LoginEnvelopes.BruteForceStatus status = LoginEnvelopes.extractBruteForceStatus(decision);
+
+        if (status.permanent()) {
+            plugin.getLogger().warning("[Security] Blocked repeat brute-force attempts (" + status.failedAttempts() + " failures, permanent lock).");
+        } else if (status.blocked()) {
+            plugin.getLogger().warning("[Security] Temporary login lock applied for " + tempBanMins + " mins (" + status.failedAttempts() + " failures).");
+        } else if (status.failedAttempts() >= maxBeforeWarn) {
+            plugin.getLogger().info("[Security] Brute-force warning threshold reached (" + status.failedAttempts() + " failed attempts).");
         }
     }
 
-    /**
-     * Clears failed attempts for an IP (call on successful login).
-     */
     public void recordSuccessfulLogin(String ip) {
-        failedAttempts.remove(ip);
-    }
-    
-    /**
-     * Gets the remaining minutes of a ban.
-     */
-    public long getRemainingMinutes(String ip) {
-        if (bannedIps.containsKey(ip)) {
-            long expire = bannedIps.get(ip);
-            if (expire == Long.MAX_VALUE) return -1;
-            long remaining = expire - System.currentTimeMillis();
-            return remaining / (60L * 1000L) + 1; // Round up
+        if (ip == null || ip.isBlank()) return;
+        LoginGate gate = plugin.getLoginGate();
+        if (gate != null) {
+            gate.send(LoginEnvelopes.bruteForceSuccess(ip));
         }
-        return 0;
+    }
+
+    public long getRemainingMinutes(String ip) {
+        if (ip == null || ip.isBlank()) return 0;
+        LoginGate gate = plugin.getLoginGate();
+        if (gate == null) return 0;
+
+        GateDecision decision = gate.send(LoginEnvelopes.bruteForceCheck(ip, System.currentTimeMillis()));
+        LoginEnvelopes.BruteForceStatus status = LoginEnvelopes.extractBruteForceStatus(decision);
+        return status.blocked() ? status.remainingMinutes() : 0;
     }
 }

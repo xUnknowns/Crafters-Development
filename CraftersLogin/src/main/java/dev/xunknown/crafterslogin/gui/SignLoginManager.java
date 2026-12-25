@@ -214,8 +214,7 @@ public class SignLoginManager {
                 }
 
                 PlayerAccount account = accountOpt.get();
-                boolean matches = at.favre.lib.crypto.bcrypt.BCrypt.verifyer()
-                    .verify(password.toCharArray(), account.getPassword()).verified;
+                boolean matches = dev.xunknown.crafterslogin.utils.PasswordUtils.verifyPassword(password, account.getPassword());
 
                 Bukkit.getScheduler().runTask(plugin, () -> {
                     if (matches) {
@@ -229,6 +228,9 @@ public class SignLoginManager {
                         }
                         activeSignModes.remove(uuid);
                         player.sendMessage(messages.getMessageNoPrefix("login.success", "player", player.getName()));
+                        if (plugin.getSentinelBridge() != null) {
+                            plugin.getSentinelBridge().emitAuthUpdate(player, true);
+                        }
                         Bukkit.getPluginManager().callEvent(
                             new dev.xunknown.crafterslogin.api.events.PlayerLoginSuccessEvent(player, false));
                     } else {
@@ -291,8 +293,7 @@ public class SignLoginManager {
 
             Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
                 try {
-                    String hash = at.favre.lib.crypto.bcrypt.BCrypt.withDefaults()
-                        .hashToString(12, password.toCharArray());
+                    String hash = dev.xunknown.crafterslogin.utils.PasswordUtils.hashPassword(password, "BCRYPT", 12);
 
                     PlayerAccount account = new PlayerAccount();
                     account.setUsername(player.getName());
@@ -321,6 +322,9 @@ public class SignLoginManager {
                         firstPinCache.remove(uuid);
                         
                         player.sendMessage(messages.getMessageNoPrefix("register.success", "player", player.getName()));
+                        if (plugin.getSentinelBridge() != null) {
+                            plugin.getSentinelBridge().emitAuthUpdate(player, true);
+                        }
                         Bukkit.getPluginManager().callEvent(
                             new dev.xunknown.crafterslogin.api.events.PlayerRegisterEvent(player));
                         Bukkit.getPluginManager().callEvent(

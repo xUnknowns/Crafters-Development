@@ -200,6 +200,9 @@ public class ProxyMessagingManager implements PluginMessageListener {
                 if (player.isOnline()) {
                     plugin.setAuthenticated(uuid, true);
                     networkSessionManager.refreshSession(uuid);
+                    if (plugin.getSentinelBridge() != null) {
+                        plugin.getSentinelBridge().emitAuthUpdate(player, true);
+                    }
                     player.sendMessage(plugin.getMessageManager().getMessageNoPrefix("network-session.restored"));
                     plugin.getLogger().info("[NetworkSession] Auto-login via network session for " + player.getName());
 

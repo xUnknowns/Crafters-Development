@@ -289,6 +289,10 @@ public class NetworkBridge implements PluginMessageListener {
     public boolean isProxyPluginVerified(UUID uuid) {
         return verifiedProxyPlugin.getOrDefault(uuid, false);
     }
+
+    public boolean hasAnyVerifiedProxy() {
+        return !verifiedProxyPlugin.isEmpty() || !confirmedProxyConnections.isEmpty();
+    }
     
     /**
      * Check if a player has a pending proxy verification

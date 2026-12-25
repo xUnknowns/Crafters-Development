@@ -2,6 +2,7 @@ package com.craftersgate.proxy.bungee;
 
 import com.craftersgate.api.GatePlatform;
 import com.craftersgate.api.GateVersions;
+import com.craftersgate.api.wire.GateEnvelope;
 import com.craftersgate.api.wire.GateWire;
 import com.craftersgate.plugin.GateConsole;
 import com.craftersgate.plugin.StartupLog;
@@ -10,8 +11,12 @@ import com.craftersgate.plugin.natives.GateTelemetryReporter;
 import com.craftersgate.plugin.natives.NativeGate;
 import com.craftersgate.plugin.natives.NativeLoader;
 import com.craftersgate.proxy.ProxyGate;
+import net.md_5.bungee.api.event.PlayerDisconnectEvent;
+import net.md_5.bungee.api.event.ServerConnectedEvent;
+import net.md_5.bungee.api.plugin.Listener;
 import net.md_5.bungee.api.plugin.Plugin;
 import net.md_5.bungee.api.scheduler.ScheduledTask;
+import net.md_5.bungee.event.EventHandler;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -28,10 +33,10 @@ import java.util.concurrent.TimeUnit;
  * message event have been stable for far longer than that, so the same class runs on older
  * proxies too.</p>
  */
-public final class CraftersGateBungee extends Plugin {
+public final class CraftersGateBungee extends Plugin implements Listener {
 
     /** Must match {@code project.version}; a plugin.yml cannot carry Maven properties here. */
-    public static final String VERSION = "2.5";
+    public static final String VERSION = "2.6";
 
     private ProxyGate gate;
     private BungeeTransport transport;
@@ -82,6 +87,7 @@ public final class CraftersGateBungee extends Plugin {
                     TimeUnit.SECONDS);
 
             getProxy().getPluginManager().registerCommand(this, new GateBungeeCommand(this));
+            getProxy().getPluginManager().registerListener(this, this);
             getProxy().getPluginManager().registerListener(this, transport);
             getProxy().registerChannel(GateBusFrame.CHANNEL);
             gate.announce(VERSION);
@@ -103,6 +109,22 @@ public final class CraftersGateBungee extends Plugin {
         }
     }
 
+    @EventHandler
+    public void onServerConnected(ServerConnectedEvent event) {
+        if (gate == null || event.getPlayer() == null) return;
+        java.util.UUID uuid = event.getPlayer().getUniqueId();
+        getProxy().getScheduler().schedule(this, () ->
+                gate.dispatch(GateEnvelope.of(GateWire.LoginEvent.QUERY_AUTH_STATE, uuid)),
+                200, TimeUnit.MILLISECONDS);
+    }
+
+    @EventHandler
+    public void onPlayerDisconnect(PlayerDisconnectEvent event) {
+        if (gate != null && event.getPlayer() != null) {
+            gate.dispatch(GateEnvelope.of(GateWire.LoginEvent.AUTH_PLAYER_QUIT, event.getPlayer().getUniqueId()));
+        }
+    }
+
     @Override
     public void onDisable() {
         if (telemetryTask != null) {
@@ -119,6 +141,14 @@ public final class CraftersGateBungee extends Plugin {
     /** The proxy gate, for a satellite that wants to dispatch envelopes. */
     public ProxyGate gate() {
         return gate;
+    }
+
+    /** Class-loader neutral proxy dispatch entry point used by proxy satellites. */
+    public byte[] dispatchBusBytes(byte[] request) {
+        if (gate == null) {
+            return com.craftersgate.api.wire.GateDecision.cancel(0L, "gate.error.proxy_offline").encode();
+        }
+        return gate.dispatchBytes(request);
     }
 
     private GateTelemetryReporter.LogSink telemetrySink() {

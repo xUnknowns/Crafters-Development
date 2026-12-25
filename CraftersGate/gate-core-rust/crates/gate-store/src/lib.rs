@@ -14,6 +14,7 @@
 pub mod ban;
 pub mod config;
 pub mod events;
+pub mod login;
 pub mod notes;
 pub mod reports;
 pub mod rows;

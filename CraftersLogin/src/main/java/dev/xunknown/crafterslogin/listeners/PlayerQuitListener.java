@@ -21,6 +21,9 @@ public class PlayerQuitListener implements Listener {
         plugin.clearPremiumAuthentication(player.getUniqueId());
         plugin.clearPremiumAuthenticationByName(player.getName());
         plugin.getSignLoginManager().cleanup(player.getUniqueId());
+        if (plugin.getSentinelBridge() != null) {
+            plugin.getSentinelBridge().emitPlayerQuit(player.getUniqueId());
+        }
 
         // Notify proxy to clear network session
         if (plugin.getConfig().getBoolean("network-sessions.enabled", true)) {

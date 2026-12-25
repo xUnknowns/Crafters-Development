@@ -19,6 +19,7 @@
 pub mod alerts;
 pub mod ban;
 pub mod engine;
+pub mod login;
 pub mod records;
 pub mod staff;
 pub mod staff_mode;

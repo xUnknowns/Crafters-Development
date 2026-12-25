@@ -2,9 +2,14 @@
   "id": "crafterslogin",
   "name": "CraftersLogin",
   "version": "${project.version}",
-  "description": "Minecraft authentication plugin for Velocity proxy",
-  "url": "https://github.com/xunknowns/CraftersLogin",
-  "authors": ["xUnknown"],
-  "dependencies": [],
+  "description": "Authentication and security suite for Velocity proxy backed by CraftersGate",
+  "url": "https://craftersdevelopment.pages.dev",
+  "authors": ["Crafters Development"],
+  "dependencies": [
+    {
+      "id": "craftersgate",
+      "optional": false
+    }
+  ],
   "main": "dev.xunknown.crafterslogin.velocity.CraftersLoginVelocity"
 }

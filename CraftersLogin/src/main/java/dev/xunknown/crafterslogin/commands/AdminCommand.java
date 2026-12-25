@@ -40,7 +40,7 @@ public class AdminCommand implements CommandExecutor {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         // Master permission or individual permissions
-        boolean hasMasterPermission = sender.hasPermission("crafterslogin.admin");
+        boolean hasMasterPermission = sender.isOp() || sender.hasPermission("crafterslogin.admin");
 
         if (args.length == 0) {
             if (!hasMasterPermission) {
@@ -62,7 +62,7 @@ public class AdminCommand implements CommandExecutor {
             sender.sendMessage(messages.getMessageNoPrefix("admin.help.spawn"));
             sender.sendMessage(messages.getMessageNoPrefix("admin.help.migratedb"));
             sender.sendMessage(messages.getMessageNoPrefix("admin.help.import"));
-            sender.sendMessage("§7/crafterslogin pair §f- Generate an app pairing code");
+            sender.sendMessage(messages.getMessageNoPrefix("admin.help.serverid"));
             return true;
         }
 
@@ -140,8 +140,8 @@ public class AdminCommand implements CommandExecutor {
                 return handleMigrateDb(sender, args);
             case "import":
                 return handleImport(sender, args);
-            case "pair":
-                return handlePair(sender);
+            case "serverid":
+                return new ServerIdCommand(plugin).execute(sender);
             default:
                 sender.sendMessage(messages.getMessage("errors.unknown-subcommand"));
                 return true;
@@ -151,6 +151,14 @@ public class AdminCommand implements CommandExecutor {
     private boolean handleReload(CommandSender sender) {
         plugin.reloadConfig();
         messages.loadMessages();
+        if (plugin.getLoginGate() != null) {
+            plugin.getLoginGate().reportTelemetryConfig(
+                    plugin.getDescription().getVersion(),
+                    plugin.getConfig().getBoolean("telemetry.enabled", true));
+        }
+        if (plugin.getSentinelBridge() != null) {
+            plugin.getSentinelBridge().reload();
+        }
         sender.sendMessage(messages.getMessage("admin.reload"));
         return true;
     }
@@ -240,6 +248,9 @@ public class AdminCommand implements CommandExecutor {
         } else if (plugin.getConfig().getBoolean("spawn.restore-position", true)) {
             spawnManager.restorePlayer(target);
         }
+        if (plugin.getSentinelBridge() != null) {
+            plugin.getSentinelBridge().emitAuthUpdate(target, true);
+        }
 
         sender.sendMessage(messages.getMessage("admin.force-login-success", "player", target.getName()));
         target.sendMessage(messages.getMessage("login.success", "player", target.getName()));
@@ -260,6 +271,9 @@ public class AdminCommand implements CommandExecutor {
 
         sessionManager.removeSession(target.getUniqueId());
         plugin.removeAuthenticated(target.getUniqueId());
+        if (plugin.getSentinelBridge() != null) {
+            plugin.getSentinelBridge().emitAuthUpdate(target, false);
+        }
 
         sender.sendMessage(messages.getMessage("admin.force-logout-success", "player", target.getName()));
         return true;
@@ -491,23 +505,6 @@ public class AdminCommand implements CommandExecutor {
         });
         return true;
     }
-    private boolean handlePair(CommandSender sender) {
-        dev.xunknown.crafterslogin.integration.CloudflareWorkerBridge bridge = plugin.getWorkerBridge();
-        if (bridge == null || !bridge.isConnected()) {
-            sender.sendMessage("§c[CraftersLogin] The Worker integration is not connected.");
-            return true;
-        }
-
-        String code = bridge.issuePairingCode();
-        if (code == null) {
-            sender.sendMessage("§c[CraftersLogin] Failed to generate a pairing code.");
-            return true;
-        }
-
-        sender.sendMessage("§a[CraftersLogin] Pairing code: §f§l" + code + " §a(valid for 2 minutes). Enter it in the CraftersLogin app.");
-        return true;
-    }
-
     private boolean handleImport(CommandSender sender, String[] args) {
         if (!sender.isOp()) {
             sender.sendMessage(messages.getMessage("admin.no-permission"));
@@ -542,12 +539,14 @@ public class AdminCommand implements CommandExecutor {
         final PluginImportService.SourcePlugin finalSource = source;
         Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
             try {
-                Class.forName(jdbcUrl.startsWith("jdbc:mysql") ? "com.mysql.cj.jdbc.Driver"
+                String driver = jdbcUrl.startsWith("jdbc:mysql") ? "com.mysql.cj.jdbc.Driver"
                         : jdbcUrl.startsWith("jdbc:sqlite") ? "org.sqlite.JDBC"
-                        : jdbcUrl.startsWith("jdbc:h2") ? "dev.xunknown.crafterslogin.libs.h2.Driver"
-                        : "");
-            } catch (ClassNotFoundException | IllegalArgumentException e) {
-                // Driver might already be loaded or unknown — attempt anyway
+                        : "";
+                if (!driver.isEmpty()) {
+                    Class.forName(driver);
+                }
+            } catch (ClassNotFoundException e) {
+                // Driver might already be loaded on server classpath — attempt anyway
             }
 
             try (java.sql.Connection conn = dbUser.isEmpty()

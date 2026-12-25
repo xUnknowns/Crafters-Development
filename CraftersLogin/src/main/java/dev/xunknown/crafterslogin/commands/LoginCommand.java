@@ -156,6 +156,9 @@ public class LoginCommand implements CommandExecutor {
                     if (spawnManager.hasSpawn(dev.xunknown.crafterslogin.models.SpawnType.JOIN)) {
                         spawnManager.teleportToSpawn(player, dev.xunknown.crafterslogin.models.SpawnType.JOIN);
                     }
+                    if (plugin.getSentinelBridge() != null) {
+                        plugin.getSentinelBridge().emitAuthUpdate(player, true);
+                    }
 
                     Bukkit.getPluginManager().callEvent(new dev.xunknown.crafterslogin.api.events.PlayerLoginSuccessEvent(player, false));
 

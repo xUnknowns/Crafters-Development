@@ -335,6 +335,14 @@ public class ProxyValidator {
     public ProxyMode getProxyMode() {
         return proxyMode;
     }
+
+    /**
+     * Switches runtime detection to standalone mode when no proxy responds during startup.
+     */
+    public void switchToStandalone() {
+        this.proxyMode = ProxyMode.NONE;
+        this.detectedSource = "standalone-fallback";
+    }
     
     /**
      * Check if BungeeGuard token is configured

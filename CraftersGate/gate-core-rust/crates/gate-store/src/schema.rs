@@ -92,6 +92,45 @@ const SQLITE: &[&str] = &[
         ip TEXT NOT NULL,\
         last_seen INTEGER NOT NULL,\
         PRIMARY KEY (uuid, ip))",
+    "CREATE TABLE IF NOT EXISTS crafterslogin_accounts (\
+        id INTEGER PRIMARY KEY AUTOINCREMENT,\
+        username TEXT NOT NULL,\
+        username_lower TEXT NOT NULL UNIQUE,\
+        offline_uuid TEXT NOT NULL UNIQUE,\
+        mojang_uuid TEXT,\
+        password TEXT,\
+        premium INTEGER NOT NULL DEFAULT 0,\
+        email TEXT,\
+        last_ip TEXT,\
+        registration_ip TEXT,\
+        auto_login_enabled INTEGER NOT NULL DEFAULT 0,\
+        auto_login_until INTEGER NOT NULL DEFAULT 0,\
+        last_seen INTEGER NOT NULL DEFAULT 0,\
+        registration_date INTEGER NOT NULL DEFAULT 0,\
+        total_logins INTEGER NOT NULL DEFAULT 0,\
+        failed_attempts INTEGER NOT NULL DEFAULT 0,\
+        settings TEXT,\
+        totp_secret TEXT,\
+        secret_answer TEXT)",
+    "CREATE INDEX IF NOT EXISTS idx_cl_accounts_username ON crafterslogin_accounts (username_lower)",
+    "CREATE INDEX IF NOT EXISTS idx_cl_accounts_ip ON crafterslogin_accounts (last_ip, registration_ip)",
+    "CREATE TABLE IF NOT EXISTS crafterslogin_sessions (\
+        uuid TEXT NOT NULL PRIMARY KEY,\
+        session_token TEXT NOT NULL,\
+        ip TEXT NOT NULL,\
+        created_at INTEGER NOT NULL,\
+        expires_at INTEGER NOT NULL)",
+    "CREATE INDEX IF NOT EXISTS idx_cl_sessions_expires ON crafterslogin_sessions (expires_at)",
+    "CREATE TABLE IF NOT EXISTS crafterslogin_meta (\
+        meta_key TEXT NOT NULL PRIMARY KEY,\
+        meta_value TEXT NOT NULL,\
+        created_at INTEGER NOT NULL DEFAULT 0)",
+    "CREATE TABLE IF NOT EXISTS premium_users (\
+        username TEXT NOT NULL PRIMARY KEY,\
+        mojang_uuid TEXT,\
+        enabled INTEGER NOT NULL DEFAULT 0,\
+        updated_at INTEGER NOT NULL DEFAULT 0)",
+    "CREATE INDEX IF NOT EXISTS idx_cl_premium_enabled ON premium_users (enabled)",
 ];
 
 const MYSQL: &[&str] = &[
@@ -175,6 +214,45 @@ const MYSQL: &[&str] = &[
         ip VARCHAR(45) NOT NULL,\
         last_seen BIGINT NOT NULL,\
         PRIMARY KEY (uuid, ip)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+    "CREATE TABLE IF NOT EXISTS crafterslogin_accounts (\
+        id INT NOT NULL PRIMARY KEY AUTO_INCREMENT,\
+        username VARCHAR(16) NOT NULL,\
+        username_lower VARCHAR(16) NOT NULL UNIQUE,\
+        offline_uuid VARCHAR(36) NOT NULL UNIQUE,\
+        mojang_uuid VARCHAR(36),\
+        password VARCHAR(255),\
+        premium BOOLEAN NOT NULL DEFAULT 0,\
+        email VARCHAR(255),\
+        last_ip VARCHAR(45),\
+        registration_ip VARCHAR(45),\
+        auto_login_enabled BOOLEAN NOT NULL DEFAULT 0,\
+        auto_login_until BIGINT NOT NULL DEFAULT 0,\
+        last_seen BIGINT NOT NULL DEFAULT 0,\
+        registration_date BIGINT NOT NULL DEFAULT 0,\
+        total_logins INT NOT NULL DEFAULT 0,\
+        failed_attempts INT NOT NULL DEFAULT 0,\
+        settings TEXT,\
+        totp_secret VARCHAR(32),\
+        secret_answer VARCHAR(255),\
+        KEY idx_cl_accounts_username (username_lower),\
+        KEY idx_cl_accounts_ip (last_ip, registration_ip)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+    "CREATE TABLE IF NOT EXISTS crafterslogin_sessions (\
+        uuid VARCHAR(36) NOT NULL PRIMARY KEY,\
+        session_token VARCHAR(64) NOT NULL,\
+        ip VARCHAR(45) NOT NULL,\
+        created_at BIGINT NOT NULL,\
+        expires_at BIGINT NOT NULL,\
+        KEY idx_cl_sessions_expires (expires_at)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+    "CREATE TABLE IF NOT EXISTS crafterslogin_meta (\
+        meta_key VARCHAR(64) NOT NULL PRIMARY KEY,\
+        meta_value VARCHAR(255) NOT NULL,\
+        created_at BIGINT NOT NULL DEFAULT 0) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+    "CREATE TABLE IF NOT EXISTS premium_users (\
+        username VARCHAR(32) NOT NULL PRIMARY KEY,\
+        mojang_uuid VARCHAR(36),\
+        enabled BOOLEAN NOT NULL DEFAULT 0,\
+        updated_at BIGINT NOT NULL DEFAULT 0,\
+        KEY idx_cl_premium_enabled (enabled)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
 ];
 
 /// Statements that create every table this domain touches.
@@ -228,6 +306,52 @@ pub fn player_ip_upsert(backend: Backend) -> &'static str {
             "INSERT INTO craftersban_player_ips (uuid, name, ip, last_seen) \
              VALUES (?, ?, ?, ?) ON CONFLICT(uuid, ip) DO UPDATE SET \
              name = excluded.name, last_seen = excluded.last_seen"
+        }
+    }
+}
+
+/// Portable upsert for `crafterslogin_sessions`.
+pub fn login_session_upsert(backend: Backend) -> &'static str {
+    match backend {
+        Backend::MySql => {
+            "INSERT INTO crafterslogin_sessions (uuid, session_token, ip, created_at, expires_at) \
+             VALUES (?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE \
+             session_token = VALUES(session_token), ip = VALUES(ip), \
+             created_at = VALUES(created_at), expires_at = VALUES(expires_at)"
+        }
+        Backend::Sqlite => {
+            "INSERT INTO crafterslogin_sessions (uuid, session_token, ip, created_at, expires_at) \
+             VALUES (?, ?, ?, ?, ?) ON CONFLICT(uuid) DO UPDATE SET \
+             session_token = excluded.session_token, ip = excluded.ip, \
+             created_at = excluded.created_at, expires_at = excluded.expires_at"
+        }
+    }
+}
+
+/// Idempotent insert for `crafterslogin_meta`.
+pub fn login_meta_insert_ignore(backend: Backend) -> &'static str {
+    match backend {
+        Backend::MySql => {
+            "INSERT IGNORE INTO crafterslogin_meta (meta_key, meta_value, created_at) VALUES (?, ?, ?)"
+        }
+        Backend::Sqlite => {
+            "INSERT OR IGNORE INTO crafterslogin_meta (meta_key, meta_value, created_at) VALUES (?, ?, ?)"
+        }
+    }
+}
+
+/// Portable upsert for `premium_users`.
+pub fn login_premium_upsert(backend: Backend) -> &'static str {
+    match backend {
+        Backend::MySql => {
+            "INSERT INTO premium_users (username, mojang_uuid, enabled, updated_at) \
+             VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE \
+             mojang_uuid = VALUES(mojang_uuid), enabled = VALUES(enabled), updated_at = VALUES(updated_at)"
+        }
+        Backend::Sqlite => {
+            "INSERT INTO premium_users (username, mojang_uuid, enabled, updated_at) \
+             VALUES (?, ?, ?, ?) ON CONFLICT(username) DO UPDATE SET \
+             mojang_uuid = excluded.mojang_uuid, enabled = excluded.enabled, updated_at = excluded.updated_at"
         }
     }
 }

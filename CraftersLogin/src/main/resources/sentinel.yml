@@ -1,0 +1,16 @@
+# CraftersSentinel Remote Console Bridge
+# Allows CraftersSentinel Desktop & Mobile apps to monitor and manage sessions in real time.
+
+# Disabled by default. Set to true after configuring your secret-token.
+enabled: false
+
+# Create your own strong secret token/password (minimum 12 characters recommended).
+# Enter your /serverid and this exact token in CraftersSentinel Desktop or Mobile.
+secret-token: ""
+
+# Advanced: Official Cloudflare Workers WebSocket Relay.
+# Developers can self-host their own Cloudflare Worker and replace this URL.
+relay-url: "wss://crafterslogin-relay.ripdeath56.workers.dev"
+
+# Keep-alive heartbeat interval in seconds (20-30s recommended).
+keep-alive-seconds: 25

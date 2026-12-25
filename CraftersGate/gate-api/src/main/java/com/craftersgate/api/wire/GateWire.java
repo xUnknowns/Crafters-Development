@@ -571,4 +571,104 @@ public final class GateWire {
             throw new AssertionError("No instances.");
         }
     }
+
+    /**
+     * Event kinds owned by the CraftersLogin domain, mirrored from {@code gate_protocol::login::event}.
+     *
+     * <p>Range {@code 0x0300..0x031F} runs in memory; {@code 0x0320..0x033F} runs against {@code gate-store}.</p>
+     */
+    public static final class LoginEvent {
+        /** {@code Text(version), Int(telemetryEnabled)} */
+        public static final int CONFIG = 0x0300;
+        /** {@code Text(ip), Int(nowMs)} */
+        public static final int BRUTEFORCE_CHECK = 0x0301;
+        /** {@code Text(ip), Int(nowMs), Int(maxBeforeWarn), Int(tempBanMins), Int(permBanAfter10)} */
+        public static final int BRUTEFORCE_FAIL = 0x0302;
+        /** {@code Text(ip)} */
+        public static final int BRUTEFORCE_SUCCESS = 0x0303;
+        /** {@code Text(username), Text(password), Int(enabled), Int(minLen), Int(requireNumber), Int(requireSpecial), Int(preventUsername)} */
+        public static final int PASSWORD_VALIDATE = 0x0304;
+        /** {@code Int(enforced), Text(allowedCommandsCsv)} */
+        public static final int SET_AUTH_ENFORCED = 0x0305;
+        /** {@code Int(authenticated)} - subject is player UUID. */
+        public static final int SET_AUTH_STATE = 0x0306;
+        /** No args - subject is player UUID; answers with {@link LoginEffect#AUTH_STATE}. */
+        public static final int QUERY_AUTH_STATE = 0x0307;
+        /** No args - subject is player UUID; clears session state on network quit. */
+        public static final int AUTH_PLAYER_QUIT = 0x0308;
+
+        // Database-backed operations (0x0320..0x033F)
+        /** {@code Int(backend), Text(host), Int(port), Text(database), Text(user), Text(password), Int(useSsl), Text(sqlitePath)} */
+        public static final int STORE_CONFIG = 0x0320;
+        /** 18 args matching PlayerAccount fields. */
+        public static final int ACCOUNT_CREATE = 0x0321;
+        /** 18 args matching PlayerAccount fields. */
+        public static final int ACCOUNT_UPDATE = 0x0322;
+        /** {@code Text(uuid)} */
+        public static final int ACCOUNT_DELETE = 0x0323;
+        /** {@code Text(uuid)} */
+        public static final int ACCOUNT_GET_BY_UUID = 0x0324;
+        /** {@code Text(username)} */
+        public static final int ACCOUNT_GET_BY_NAME = 0x0325;
+        /** {@code Text(ip)} */
+        public static final int ACCOUNT_BY_IP = 0x0326;
+        /** {@code Text(ip)} */
+        public static final int ACCOUNT_COUNT_BY_IP = 0x0327;
+        /** No args. */
+        public static final int ACCOUNT_COUNTS = 0x0328;
+        /** {@code Int(limit), Int(offset)} */
+        public static final int ACCOUNT_LIST_PAGE = 0x0329;
+        /** {@code Text(uuid)} */
+        public static final int ACCOUNT_INCREMENT_FAILED = 0x032a;
+        /** {@code Text(uuid)} */
+        public static final int ACCOUNT_RESET_FAILED = 0x032b;
+        /** {@code Text(uuid), Text(ip), Int(nowMs)} */
+        public static final int ACCOUNT_UPDATE_LAST_SEEN = 0x032c;
+        /** {@code Text(uuid)} */
+        public static final int ACCOUNT_INCREMENT_LOGINS = 0x032d;
+        /** {@code Int(cutoffMs)} */
+        public static final int ACCOUNT_PURGE_INACTIVE = 0x032e;
+        /** {@code Text(uuid), Text(sessionToken), Text(ip), Int(createdAt), Int(expiresAt)} */
+        public static final int SESSION_CREATE = 0x032f;
+        /** {@code Text(uuid)} */
+        public static final int SESSION_DELETE = 0x0330;
+        /** {@code Text(uuid), Int(nowMs)} */
+        public static final int SESSION_GET = 0x0331;
+        /** {@code Int(nowMs)} */
+        public static final int SERVER_ID_GET_OR_CREATE = 0x0332;
+        /** {@code Text(username), Text(mojangUuid), Int(enabled), Int(nowMs)} */
+        public static final int PREMIUM_SET = 0x0333;
+        /** {@code Text(username)} */
+        public static final int PREMIUM_GET = 0x0334;
+
+        private LoginEvent() {
+            throw new AssertionError("No instances.");
+        }
+    }
+
+    /** Effect kinds owned by the CraftersLogin domain, mirrored from {@code gate_protocol::login::effect}. */
+    public static final class LoginEffect {
+        /** {@code Text(key), Text(detail)} */
+        public static final int NOTICE = 0x0300;
+        /** {@code Text(code), Text(detail)} */
+        public static final int FAILURE = 0x0301;
+        /** {@code Int(value), Text(detail)} */
+        public static final int ACK = 0x0302;
+        /** 19 args matching AccountSnapshot. */
+        public static final int ACCOUNT_RECORD = 0x0303;
+        /** {@code Text(uuid), Text(sessionToken), Text(ip), Int(createdAt), Int(expiresAt)} */
+        public static final int SESSION_RECORD = 0x0304;
+        /** {@code Int(totalAccounts), Int(premiumAccounts), Int(sessionCount)} */
+        public static final int ACCOUNT_COUNTS = 0x0305;
+        /** {@code Int(blocked), Int(remainingMinutes), Int(permanent), Int(failedAttempts)} */
+        public static final int BRUTEFORCE_STATUS = 0x0306;
+        /** {@code Int(enabled), Text(mojangUuid)} */
+        public static final int PREMIUM_INFO = 0x0307;
+        /** {@code Int(authenticated), Int(enforced), Text(allowedCommandsCsv)} */
+        public static final int AUTH_STATE = 0x0308;
+
+        private LoginEffect() {
+            throw new AssertionError("No instances.");
+        }
+    }
 }

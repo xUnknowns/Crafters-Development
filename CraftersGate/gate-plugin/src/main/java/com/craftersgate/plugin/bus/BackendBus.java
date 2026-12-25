@@ -3,6 +3,7 @@ package com.craftersgate.plugin.bus;
 import com.craftersgate.api.wire.GateEnvelope;
 import com.craftersgate.plugin.GateConsole;
 import com.craftersgate.plugin.actuator.GateActuator;
+import com.craftersgate.plugin.auth.AuthSessionGuard;
 import com.craftersgate.plugin.menu.MenuService;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
@@ -48,13 +49,15 @@ public final class BackendBus implements Listener, PluginMessageListener {
     private final GateActuator actuator;
     private final MenuService menus;
     private final BackendEffects effects;
+    private final AuthSessionGuard authGuard;
 
-    private BackendBus(Plugin plugin, GateActuator actuator) {
+    private BackendBus(Plugin plugin, GateActuator actuator, AuthSessionGuard authGuard) {
         this.plugin = Objects.requireNonNull(plugin, "plugin");
         this.logger = plugin.getLogger();
         this.actuator = Objects.requireNonNull(actuator, "actuator");
         this.menus = new MenuService(logger, this::relay);
         this.effects = BackendEffects.install(actuator, plugin);
+        this.authGuard = authGuard;
     }
 
     /**
@@ -63,8 +66,8 @@ public final class BackendBus implements Listener, PluginMessageListener {
      * <p>Called from {@code onEnable}; a second call after a reload is harmless because the
      * messenger reports an already registered channel instead of throwing.</p>
      */
-    public static BackendBus install(Plugin plugin, GateActuator actuator) {
-        BackendBus bus = new BackendBus(plugin, actuator);
+    public static BackendBus install(Plugin plugin, GateActuator actuator, AuthSessionGuard authGuard) {
+        BackendBus bus = new BackendBus(plugin, actuator, authGuard);
 
         Bukkit.getMessenger().registerOutgoingPluginChannel(plugin, GateBusFrame.CHANNEL);
         PluginMessageListenerRegistration registration =
@@ -102,9 +105,14 @@ public final class BackendBus implements Listener, PluginMessageListener {
 
     @EventHandler
     public void onJoin(PlayerJoinEvent event) {
+        Player player = event.getPlayer();
+        if (authGuard != null) {
+            authGuard.markPendingOnBackendJoin(player.getUniqueId());
+        }
         // The greeting needs a carrier and a player connection is the only one plugin messaging
         // offers, so the first thing a backend does for a player is introduce itself.
-        send(event.getPlayer(), GateBusFrame.hello(GateBusFrame.PROTOCOL, serverName()));
+        send(player, GateBusFrame.hello(GateBusFrame.PROTOCOL, serverName()));
+        send(player, GateBusFrame.authQuery(player.getUniqueId()));
     }
 
     /**

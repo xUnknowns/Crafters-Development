@@ -64,7 +64,7 @@ public class UpdateChecker implements Listener {
      */
     public void checkForUpdate() {
         try {
-            URL url = new URL(MODRINTH_API_URL + "?game_versions=[%221.21.5%22]&featured=true&loaders=[%22paper%22,%22spigot%22,%22bukkit%22]");
+            URL url = new URL(MODRINTH_API_URL + "?game_versions=[%221.21.5%22]&featured=true&loaders=[%22paper%22,%22purpur%22,%22velocity%22,%22bungeecord%22,%22waterfall%22]");
             HttpURLConnection conn = (HttpURLConnection) url.openConnection();
             conn.setConnectTimeout(6000);
             conn.setReadTimeout(6000);

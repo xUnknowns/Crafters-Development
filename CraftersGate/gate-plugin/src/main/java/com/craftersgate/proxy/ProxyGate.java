@@ -124,6 +124,23 @@ public final class ProxyGate {
     }
 
     /**
+     * Class-loader neutral entry point for proxy satellites: decodes, evaluates in Rust, and
+     * propagates physical effects down the proxy-to-backend bus.
+     */
+    public byte[] dispatchBytes(byte[] request) {
+        if (request == null || request.length == 0 || request.length > GateWire.MAX_MESSAGE_BYTES) {
+            return GateDecision.cancel(0L, "gate.error.invalid_request").encode();
+        }
+        GateEnvelope envelope;
+        try {
+            envelope = GateEnvelope.decode(request);
+        } catch (RuntimeException malformed) {
+            return GateDecision.cancel(0L, "gate.error.malformed_envelope: " + malformed.getMessage()).encode();
+        }
+        return dispatch(envelope).encode();
+    }
+
+    /**
      * Splits a decision between the backend that owns the subject and the satellite here.
      *
      * <p>A physical effect is sent <em>only</em> to the subject's backend: that is the server whose
@@ -232,6 +249,7 @@ public final class ProxyGate {
                 }
                 case GateBusFrame.HELLO -> hello(GateBusFrame.helloBody(frame));
                 case GateBusFrame.WHERE_IS -> whereIs(source, frame);
+                case GateBusFrame.AUTH_QUERY -> authQuery(source, frame);
                 default -> log.info("[CraftersGate] Ignoring frame type " + frame.type()
                         + " on a proxy.");
             }
@@ -260,6 +278,16 @@ public final class ProxyGate {
             transport.send(source, GateBusFrame.atServer(player, server == null ? "" : server));
         } catch (Exception malformed) {
             log.warn("[CraftersGate] Unreadable WHERE_IS frame: " + malformed.getMessage(), malformed);
+        }
+    }
+
+    /** A backend asked whether a player is authenticated on the proxy; reply with AUTH_STATE. */
+    private void authQuery(UUID source, GateBusFrame.Frame frame) {
+        try (var in = frame.stream()) {
+            UUID player = UUID.fromString(in.readUTF());
+            dispatch(GateEnvelope.of(GateWire.LoginEvent.QUERY_AUTH_STATE, player));
+        } catch (Exception malformed) {
+            log.warn("[CraftersGate] Unreadable AUTH_QUERY frame: " + malformed.getMessage(), malformed);
         }
     }
 

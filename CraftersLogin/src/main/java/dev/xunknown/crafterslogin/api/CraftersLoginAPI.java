@@ -62,7 +62,11 @@ public class CraftersLoginAPI {
         
         // Teleport to spawn if set
         plugin.getSpawnManager().teleportToSpawn(player, dev.xunknown.crafterslogin.models.SpawnType.JOIN);
-        
+
+        if (plugin.getSentinelBridge() != null) {
+            plugin.getSentinelBridge().emitAuthUpdate(player, true);
+        }
+
         // Call the Bukkit event for other plugins to know
         Bukkit.getPluginManager().callEvent(new PlayerLoginSuccessEvent(player, false));
     }

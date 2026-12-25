@@ -1,19 +1,22 @@
 name: CraftersLogin
 version: "${project.version}"
 main: dev.xunknown.crafterslogin.CraftersLogin
-api-version: "1.13"
-author: xUnknown
+api-version: "1.16"
+author: Crafters Development
 website: https://craftersdevelopment.pages.dev
-description: Minecraft authentication plugin for Paper/Spigot servers
-softdepend: [PlaceholderAPI, FastLogin, CraftersStaff, ProtocolLib]
+description: Authentication and security suite for Paper/Purpur servers backed by CraftersGate
+depend: [CraftersGate]
+softdepend: [PlaceholderAPI, FastLogin, CraftersStaff, ProtocolLib, floodgate, Multiverse-Core]
 
 commands:
   register:
     description: Register a new account
     usage: /register <password> <confirmPassword>
+    aliases: [reg]
   login:
     description: Login to your account
     usage: /login <password>
+    aliases: [l]
   changepassword:
     description: Change your password
     usage: /changepassword <oldPassword> <newPassword> <confirmNewPassword>
@@ -21,9 +24,6 @@ commands:
     description: "Delete your CraftersLogin account"
     usage: "/unregister <password>"
     aliases: [unreg]
-  recovery:
-    description: "Recover your account password"
-    usage: "/recovery <set|request|confirm>"
   premium:
     description: Mark account as premium for auto-login
     usage: /premium
@@ -34,6 +34,10 @@ commands:
     description: Admin commands for CraftersLogin
     usage: /crafterslogin <subcommand>
     aliases: [cl]
+  serverid:
+    description: Display the permanent 8-character Server ID for CraftersSentinel
+    permission: crafterslogin.admin.serverid
+    usage: /serverid
   2fa:
     description: Set up or verify Google Authenticator 2FA
     usage: /2fa <start|confirm|verify> [code]
@@ -63,10 +67,13 @@ permissions:
       crafterslogin.admin.spawns: true
       crafterslogin.admin.convert: true
       crafterslogin.admin.migratedb: true
-      crafterslogin.admin.pair: true
+      crafterslogin.admin.serverid: true
       crafterslogin.notify: true
       crafterslogin.bypass.ip-limit: true
       crafterslogin.admin.2fa: true
+  crafterslogin.admin.serverid:
+    description: View the permanent 8-character Server ID for CraftersSentinel
+    default: op
   crafterslogin.admin.2fa:
     description: Allows managing staff 2FA requests
     default: op
@@ -129,7 +136,4 @@ permissions:
     default: op
   crafterslogin.admin.migratedb:
     description: Permission to migrate data to another configured database
-    default: op
-  crafterslogin.admin.pair:
-    description: Permission to generate an app pairing code
     default: op

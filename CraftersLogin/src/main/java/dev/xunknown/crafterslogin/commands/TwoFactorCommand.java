@@ -194,6 +194,9 @@ public class TwoFactorCommand implements CommandExecutor, TabCompleter {
                 } else if (plugin.getConfig().getBoolean("spawn.restore-position", true)) {
                     plugin.getSpawnManager().restorePlayer(player);
                 }
+                if (plugin.getSentinelBridge() != null) {
+                    plugin.getSentinelBridge().emitAuthUpdate(player, true);
+                }
 
                 Bukkit.getPluginManager().callEvent(new dev.xunknown.crafterslogin.api.events.PlayerLoginSuccessEvent(player, false));
 

@@ -2,6 +2,7 @@ package com.craftersgate.proxy.velocity;
 
 import com.craftersgate.api.GatePlatform;
 import com.craftersgate.api.GateVersions;
+import com.craftersgate.api.wire.GateEnvelope;
 import com.craftersgate.api.wire.GateWire;
 import com.craftersgate.plugin.StartupLog;
 import com.craftersgate.plugin.bus.GateBusFrame;
@@ -12,6 +13,8 @@ import com.craftersgate.proxy.ProxyGate;
 import com.google.inject.Inject;
 import com.velocitypowered.api.command.CommandMeta;
 import com.velocitypowered.api.event.Subscribe;
+import com.velocitypowered.api.event.connection.DisconnectEvent;
+import com.velocitypowered.api.event.player.ServerConnectedEvent;
 import com.velocitypowered.api.event.proxy.ProxyInitializeEvent;
 import com.velocitypowered.api.event.proxy.ProxyShutdownEvent;
 import com.velocitypowered.api.plugin.Plugin;
@@ -44,7 +47,7 @@ import java.time.Duration;
 public final class CraftersGateVelocity {
 
     /** Must match {@code project.version}; the annotation cannot read Maven properties. */
-    public static final String VERSION = "2.5";
+    public static final String VERSION = "2.6";
 
     private static final String PREFIX = "[CraftersGate] ";
 
@@ -135,6 +138,23 @@ public final class CraftersGateVelocity {
     }
 
     @Subscribe
+    public void onServerConnected(ServerConnectedEvent event) {
+        if (gate == null || event.getPlayer() == null) return;
+        java.util.UUID uuid = event.getPlayer().getUniqueId();
+        server.getScheduler().buildTask(this, () ->
+                gate.dispatch(GateEnvelope.of(GateWire.LoginEvent.QUERY_AUTH_STATE, uuid)))
+                .delay(Duration.ofMillis(200))
+                .schedule();
+    }
+
+    @Subscribe
+    public void onDisconnect(DisconnectEvent event) {
+        if (gate != null && event.getPlayer() != null) {
+            gate.dispatch(GateEnvelope.of(GateWire.LoginEvent.AUTH_PLAYER_QUIT, event.getPlayer().getUniqueId()));
+        }
+    }
+
+    @Subscribe
     public void onProxyShutdown(ProxyShutdownEvent event) {
         if (telemetryTask != null) {
             telemetryTask.cancel();
@@ -150,6 +170,14 @@ public final class CraftersGateVelocity {
     /** The proxy gate, for a satellite that wants to dispatch envelopes. */
     public ProxyGate gate() {
         return gate;
+    }
+
+    /** Class-loader neutral proxy dispatch entry point used by proxy satellites. */
+    public byte[] dispatchBusBytes(byte[] request) {
+        if (gate == null) {
+            return com.craftersgate.api.wire.GateDecision.cancel(0L, "gate.error.proxy_offline").encode();
+        }
+        return gate.dispatchBytes(request);
     }
 
     private GateTelemetryReporter.LogSink telemetrySink() {

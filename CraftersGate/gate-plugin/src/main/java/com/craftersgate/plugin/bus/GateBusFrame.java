@@ -55,6 +55,8 @@ public final class GateBusFrame {
     public static final byte WHERE_IS = 6;
     /** {@code Text(uuid), Text(serverName)} - answer to {@link #WHERE_IS}. */
     public static final byte AT_SERVER = 7;
+    /** {@code Text(uuid)} - backend asks the proxy for the player's current auth lock state. */
+    public static final byte AUTH_QUERY = 8;
 
     private static final byte MAGIC = 'G';
     private static final byte VERSION = 1;
@@ -145,6 +147,11 @@ public final class GateBusFrame {
             out.writeUTF(player.toString());
             out.writeUTF(serverName == null ? "" : serverName);
         });
+    }
+
+    /** Backend asks proxy for the player's auth lock state. */
+    public static byte[] authQuery(java.util.UUID player) {
+        return write(AUTH_QUERY, out -> out.writeUTF(player.toString()));
     }
 
     // -----------------------------------------------------------------------------------------
