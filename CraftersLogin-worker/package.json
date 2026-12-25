@@ -1,0 +1,7 @@
+{
+    "name": "crafterslogin-relay",
+    "private": true,
+    "devDependencies": {
+        "wrangler": "^3.99.0"
+    }
+}
