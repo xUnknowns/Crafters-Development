@@ -1,7 +1,0 @@
-// Compatibility bridge for Android projects that still apply this file from android/build.gradle.
-// Capacitor normally generates the same values under capacitor-cordova-android-plugins.
-ext {
-  cdvMinSdkVersion = project.hasProperty('minSdkVersion') ? rootProject.ext.minSdkVersion : 24
-  cdvPluginPostBuildExtras = []
-  cordovaConfig = [:]
-}

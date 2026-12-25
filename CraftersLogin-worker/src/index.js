@@ -32,10 +32,13 @@ export class CraftersLoginRoom extends DurableObject {
         const savedToken = await this.ctx.storage.get("token");
 
         if (role === "server") {
-            if (!savedToken) {
+            // Always update the stored token if the server owner changed it in sentinel.yml
+            if (savedToken !== token) {
                 await this.ctx.storage.put("token", token);
-            } else if (savedToken !== token) {
-                return new Response("Invalid authentication token", { status: 403 });
+                // Disconnect any active admin sessions using the old revoked token
+                for (const oldAdmin of this.ctx.getWebSockets("admin")) {
+                    oldAdmin.close(4003, "Server authentication token rotated");
+                }
             }
         } else if (role === "admin") {
             if (!savedToken || savedToken !== token) {
