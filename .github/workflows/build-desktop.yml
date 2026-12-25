@@ -1,0 +1,109 @@
+name: Build
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'CraftersSentinel-Desktop/**'
+      - '.github/workflows/build-desktop.yml'
+    tags:
+      - 'desktop-v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: ${{ matrix.label }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: Windows (x64)
+            platform: windows-latest
+            args: ''
+            rust-targets: ''
+          - label: macOS (Universal)
+            platform: macos-latest
+            args: '--target universal-apple-darwin'
+            rust-targets: 'aarch64-apple-darwin,x86_64-apple-darwin'
+          - label: Linux (x64)
+            platform: ubuntu-22.04
+            args: ''
+            rust-targets: ''
+
+    runs-on: ${{ matrix.platform }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12.3.4
+          run_install: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'pnpm'
+          cache-dependency-path: 'CraftersSentinel-Desktop/pnpm-lock.yaml'
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.rust-targets }}
+
+      - name: Cache Rust build artifacts
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: './CraftersSentinel-Desktop/src-tauri -> target'
+
+      - name: Install Linux system dependencies
+        if: matrix.platform == 'ubuntu-22.04'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libayatana-appindicator3-dev \
+            libgtk-3-dev \
+            librsvg2-dev \
+            libssl-dev \
+            patchelf \
+            libxdo-dev \
+            build-essential \
+            curl \
+            wget \
+            file
+
+      - name: Install frontend dependencies
+        working-directory: ./CraftersSentinel-Desktop
+        run: pnpm install --no-frozen-lockfile
+
+      - name: Type-check frontend
+        working-directory: ./CraftersSentinel-Desktop
+        run: pnpm typecheck
+
+      - name: Build installers and publish GitHub release
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          projectPath: './CraftersSentinel-Desktop'
+          tagName: desktop-v__VERSION__
+          releaseName: 'CraftersSentinel Desktop v__VERSION__'
+          releaseBody: |
+            Installers generated automatically by GitHub Actions.
+
+            - **Windows (x64):** `.msi` and `.exe` (NSIS)
+            - **macOS (Universal):** `.dmg` (Apple Silicon + Intel)
+            - **Linux (x64):** `.AppImage` and `.deb`
+
+            Download the installer for your system from the attached files of this release.
+          releaseDraft: true
+          prerelease: false
+          args: ${{ matrix.args }}

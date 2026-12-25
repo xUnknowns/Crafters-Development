@@ -1,0 +1,94 @@
+name: Build Android APK
+
+# Expects the mobile app to live in CraftersSentinel-Apk/ at the repository root
+# (next to CraftersSentinel-Desktop/ and CraftersLogin-worker/).
+# If the folder moves, update `defaults.run.working-directory`, the path filters
+# and the cache-dependency-path entries below.
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - "apk-v*"
+    paths:
+      - "CraftersSentinel-Apk/**"
+      - ".github/workflows/build-apk.yml"
+  pull_request:
+    paths:
+      - "CraftersSentinel-Apk/**"
+      - ".github/workflows/build-apk.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-apk:
+    name: Assemble debug APK
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: CraftersSentinel-Apk
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: CraftersSentinel-Apk/package-lock.json
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+          cache-dependency-path: |
+            CraftersSentinel-Apk/android/build.gradle
+            CraftersSentinel-Apk/android/app/build.gradle
+            CraftersSentinel-Apk/android/variables.gradle
+            CraftersSentinel-Apk/android/settings.gradle
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Type-check and build web assets
+        run: npm run build
+
+      - name: Sync Capacitor Android project
+        run: npx cap sync android
+
+      - name: Make Gradle wrapper executable
+        run: chmod +x android/gradlew
+
+      - name: Build debug APK
+        run: ./gradlew assembleDebug --no-daemon --stacktrace
+        working-directory: CraftersSentinel-Apk/android
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: CraftersSentinel-debug-apk
+          path: CraftersSentinel-Apk/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Attach APK to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/apk-v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: CraftersSentinel-Apk/android/app/build/outputs/apk/debug/app-debug.apk
+          generate_release_notes: true
+          fail_on_unmatched_files: true

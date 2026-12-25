@@ -1,0 +1,28 @@
+# dependencies
+/node_modules
+
+# frontend build output
+/dist
+
+# tauri / rust build output
+/src-tauri/target
+/src-tauri/gen
+
+# debug
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# env files
+.env*
+!.env.example
+
+# vercel
+.vercel
+
+# typescript
+*.tsbuildinfo
+
+# os
+.DS_Store
+Thumbs.db
